@@ -102,6 +102,9 @@ struct GenBase {
     int index = 0;
     int value = 0;
     bool port = false;
+    //! Minutes between timetable rows (480 / row count). Ports use 15-minute
+    //! berths, the two largest airfield classes 1-minute slots, the rest 2.
+    int slot_minutes = 2;
 };
 
 struct GenMobile {

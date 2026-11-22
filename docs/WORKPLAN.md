@@ -14,21 +14,26 @@ long-term gaps; this file is updated as each step lands, in the spirit of the
 - [x] Decode the per-base 9-byte row format and the timetable skeleton
       (`0xca990`), the writer (`0xc0b44`) and the reservation helpers
       (`0xc2a80`, `0xc2aac`, `0xc34f0`).
-- [ ] Derive the reservation order per role and base.
-- [x] Confirm the per-base slot spacing (2 min for the western bases, 1 min
-      for the Russian base in the sample) and the takeoff/landing pairing.
-- [x] Decode the slot search (`0xc34c8`) and the CAP/strike preferred-time
-      constants and RNG jitter (`0xc3bd4`, `0xc45cc`).
-- [x] Implement the per-base timetable and reservation: 2-minute rows, 8-hour
-      window, CAP alternating waves, takeoff/landing rows reserved.
-- [x] CAP parity: 162/162 takeoffs at the right hour, 150/162 at the exact
-      minute, 424 rows against 450.
-- [ ] Decode the strike target-arrival preferred time; the remaining 12 CAP
-      minute offsets are base-specific (the 1-minute Russian base).
-- [ ] Determine the timetable window (24 hours?) and its tie to the campaign
-      clock (`0 0 0 2 16 336`).
-- [ ] Implement the scheduler in `src/campaigngen.cpp`.
-- [ ] Re-measure the takeoff distribution and update the parity tables.
+- [x] Derive the reservation order per role and base: sea convoys, INTC,
+      AWACS, CAP, then the remaining support and strike packages (the global
+      mission creation order).
+- [x] Confirm the per-base slot spacing (15-minute port berths, 2-minute
+      rows on ordinary airfields, 1-minute rows at Andoya and Vaernes) and the
+      takeoff/landing pairing.
+- [x] Decode the slot search (`0xc34c8`) and the CAP preferred-time
+      constants and RNG jitter (`0xc3bd4`); `0xc45cc` is the patrol-role
+      helper, not the strike formula.
+- [x] Implement the per-base timetable and reservation: fixed row arrays, the
+      8-hour window, CAP alternating waves, takeoff/landing rows reserved and
+      overflowing landings overwriting the last row.
+- [x] CAP parity: **162/162 takeoffs at the exact captured minute**, 103/103
+      captured landing minutes reproduced (two bases swap a landing because
+      CAP basing still differs), 461 rows against 450.
+- [ ] Decode the strike target-arrival preferred time (strike preferred times
+      still use a wrapped wave offset).
+- [ ] Determine whether the timetable window is always 8 hours or follows the
+      campaign clock (`0 0 0 2 16 336`).
+- [x] Implement the scheduler in `src/campaigngen.cpp`.
 
 ## Parked
 

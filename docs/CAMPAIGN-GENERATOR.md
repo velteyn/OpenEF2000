@@ -804,41 +804,50 @@ The skeleton is built when the base is created (`0xca990`):
   minutes and 24 hours,
 * action, role, id and wave start at zero.
 
-In the fixed-clock capture the row count varies by base: Vaxjo, Rygge and
-Gardemoen use 240 rows (a slot every two minutes), while the Russian base at
-id 6 uses 480 rows (one-minute slots). CAP wave 1 occupies the first slots
-from 0:00 and wave 2 starts at 252 minutes. Support flights take the next free
-rows; strike and interdiction takeoffs come later and are **target-arrival
-driven**, not simply the next free row (Rygge AF_KILL: 1:24, 3:00, 3:52,
-4:58, 6:18). Each flight reserves a takeoff row and a landing row at
-`takeoff + duration`.
+In the fixed-clock capture the row count varies by base: ports use 32
+fifteen-minute berths, ordinary airfields 240 two-minute rows, and the two
+large airfield classes (Andoya, class 43; Vaernes, class 44) 480 one-minute
+rows. CAP wave 1 occupies the first slots from 0:00 and wave 2 starts at 252
+minutes. Support flights take the next free rows; strike and interdiction
+takeoffs come later and are **target-arrival driven**, not simply the next
+free row (Rygge AF_KILL: 1:24, 3:00, 3:52, 4:58, 6:18). Each flight reserves
+a takeoff row and a landing row at `takeoff + duration`.
 
 `0xc2a80` returns the first free row, `0xc2aac` fills one row (action, role,
 id, wave), and `0xc34f0`/`0xc34c8` find a free row near a preferred index.
 `0xc34c8` scans forward from the preferred row and accepts the first free row
-that leaves enough free rows in the following window; it falls back to the
-last row of the base. `0xc30b4` converts the row count to the slot spacing:
-`480 / rows` minutes.
+that leaves enough free rows in the following window; when the preferred row
+is past the end, or no row qualifies, it returns the last row of the base.
+`0xc30b4` converts the row count to the slot spacing: `480 / rows` minutes.
 
-The same slot spacing feeds the preferred takeoff. In `0xc3bd4` (CAP) the
-preferred landing is `takeoff + round(252 / spacing)`; the base start is a
-type/side constant (30, 270, 315, 350 or 320 minutes) plus `wave * 90`
-(plus 45 minutes for waves 4..7), then a campaign-RNG jitter of `% 5 + 10`
-minutes and a `% 360` phase. `0xc45cc` (strike/interdiction/SEAD) selects
-type-specific altitude and speed constants and applies a `% 10` jitter to the
-start. Exact takeoff parity therefore also depends on reproducing the full
-tasking RNG order, not just the formula.
+The timetable is a fixed array of rows, and filling a row replaces whatever
+was written there before. A landing that overflows the turn is therefore
+written on the last row, where a later mission overwrites it. That is why the
+capture holds only one 7:58/7:59 landing per base even though several wave-two
+sorties overflow: every overflow lands on the same final row and only the last
+writer survives.
 
-The generator now builds this timetable: two-minute rows over the eight-hour
-turn, takeoff and landing rows reserved, CAP sorties alternating between the
-two 252-minute waves, and rows beyond the window omitted except for a takeoff
-whose landing falls outside it. It writes 424 rows against the capture's 450.
-All 162 CAP takeoffs land at the right hour (81 at 0:00, 81 at 4:xx) and
-**150/162 at the exact minute**; each successive CAP sortie is one slot longer
-(252/254/256/258 minutes for a two-minute base), which spaces the landings
-and leaves the intermediate slots free for the second wave. Strike and interdiction preferred times remain
-approximate: they use our wave offset instead of the decoded target-arrival
-formula.
+In `0xc3bd4` (CAP) the sortie time is a constant 252 minutes. The apparent
+252/254/256/258 progression in the capture is not a longer sortie: it is the
+landing row being pushed past the wave-two takeoffs and the earlier landings.
+The base start is a type/side constant (30, 270, 315, 350 or 320 minutes) plus
+`wave * 90` (plus 45 minutes for waves 4..7), then a campaign-RNG jitter of
+`% 5 + 10` minutes and a `% 360` phase. `0xc45cc` covers the AWACS, refueller
+and JSTARS patrol roles (0xf/0x10/0x11) and applies a `% 10` jitter; strike,
+interdiction and SEAD packages go through `0xc6044` instead. Exact strike
+takeoff parity therefore also depends on reproducing the full tasking RNG
+order, not just the formula.
+
+The generator now builds this timetable: per-base rows (fifteen, two or one
+minute), a fixed row array with takeoff and landing reservations, CAP sorties
+alternating between the two 252-minute waves, and landings that overflow onto
+the last row where later missions overwrite them. It writes 461 rows against
+the capture's 450; the residual gap is the known tasking difference (our run
+makes 28 AF_KILL and 22 INTERD packages against the capture's 32 and 16). All
+162 CAP takeoffs are at the exact captured minute, and the 103 captured CAP
+landing minutes are reproduced apart from two bases whose CAP basing still
+differs. Strike and interdiction preferred times remain approximate: they use
+our wave offset instead of the decoded target-arrival formula.
 
 ### 8.4 Tasking totals
 

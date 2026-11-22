@@ -865,6 +865,13 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         base.y = area.y;
         base.value = area.value;
         base.port = is_port_type(area.type);
+        // The original derives the row count from the installation class and
+        // its capacity: 32 fifteen-minute berths for a port, 480 one-minute
+        // rows for the two large airfield classes (43 Andoya, 44 Vaernes), and
+        // 240 two-minute rows for every other airfield.
+        base.slot_minutes = base.port ? 15 : (area.type == 43 || area.type == 44)
+                                                ? 1
+                                                : 2;
         base.index = static_cast<int>(campaign.bases.size());
         campaign.bases.push_back(std::move(base));
     }
@@ -877,6 +884,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         base.y = vp.y;
         base.value = 1000;
         base.port = true;
+        base.slot_minutes = 15;
         base.index = static_cast<int>(campaign.bases.size());
         campaign.bases.push_back(std::move(base));
     }
@@ -2158,37 +2166,62 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                            Number(base.index), Number(base.value), "0.000000",
                            base.port ? "255" : "0"});
         emit.addv("3DP", {Number(base.x), Number(base.y), "0", "0", "0", "0"});
-        const auto& slots = schedule[base.index];
+        const auto& schedule_slots = schedule[base.index];
+        // The base's mission list preserves global creation order in the
+        // original: sea convoys, interceptors, AWACS, CAP, then the remaining
+        // support and strike packages. Sorting by that rank reproduces the
+        // order in which the scheduler reserves rows on this base.
+        auto role_rank = [](const std::string& role) {
+            if (role == "SEA_SUPPLY") return 0;
+            if (role == "INTC") return 1;
+            if (role == "AWACS_PATROL") return 2;
+            if (role == "CAP") return 3;
+            if (role == "REFUELLER_PATROL") return 4;
+            if (role == "JSTARS_PATROL") return 5;
+            if (role == "REFUELLER_KILL") return 6;
+            if (role == "AWACS_KILL") return 7;
+            if (role == "AF_KILL") return 8;
+            if (role == "INTERD") return 9;
+            if (role == "SEAD") return 10;
+            return 11;
+        };
+        std::vector<std::pair<int, std::string>> slots = schedule_slots;
+        std::stable_sort(slots.begin(), slots.end(),
+                         [&](const auto& a, const auto& b) {
+                             return role_rank(a.second) < role_rank(b.second);
+                         });
         struct Slot {
-            int minute;
-            const char* action;
-            const std::string* role;
-            int id;
-            int flight;
+            const char* action = nullptr;
+            const std::string* role = nullptr;
+            int id = 0;
+            int flight = 0;
         };
-        std::vector<Slot> rows;
-        // Per-base timetable. The original spaces rows by 480/rows minutes;
-        // two-minute slots (240 rows) are the common case in the capture.
-        constexpr int kSlotMinutes = 2;
+        // Per-base timetable. The original spaces rows by 480/rows minutes:
+        // two-minute slots on ordinary airfields, one-minute rows on the two
+        // large airfield classes and fifteen-minute berths in ports.
+        const int kSlotMinutes = base.slot_minutes;
         constexpr int kDayMinutes = 8 * 60;
-        std::vector<char> busy(kDayMinutes / kSlotMinutes, 0);
-        auto align_slot = [](int minute) {
-            return ((minute + kSlotMinutes - 1) / kSlotMinutes) * kSlotMinutes;
+        const int row_count = kDayMinutes / kSlotMinutes;
+        // The timetable is a fixed array of rows (0xca990). A reservation
+        // writes one record into a row, so a later landing that overflows the
+        // window overwrites the previous one at the last row.
+        std::vector<Slot> rows(row_count);
+        std::vector<char> busy(row_count, 0);
+        auto align_row = [&](int minute) {
+            return (std::max(0, minute) + kSlotMinutes - 1) / kSlotMinutes;
         };
-        auto reserve = [&](int preferred, int duration) {
-            int takeoff = align_slot(std::max(0, preferred));
-            for (; takeoff < kDayMinutes; takeoff += kSlotMinutes) {
-                if (busy[takeoff / kSlotMinutes]) continue;
-                const int landing = align_slot(takeoff + duration);
-                // A landing beyond the eight-hour window is not written, but
-                // the takeoff still is.
-                if (landing < kDayMinutes && busy[landing / kSlotMinutes])
-                    continue;
-                busy[takeoff / kSlotMinutes] = 1;
-                if (landing < kDayMinutes) busy[landing / kSlotMinutes] = 1;
-                return takeoff;
+        // `0xc34c8`: first free row at or after the preferred index, else the
+        // last row of the base (which is how late landings clamp to 7:58/7:59).
+        auto reserve_row = [&](int row) {
+            for (; row < row_count; ++row) {
+                if (!busy[row]) {
+                    busy[row] = 1;
+                    return row;
+                }
             }
-            return -1;
+            const int last = row_count - 1;
+            busy[last] = 1;
+            return last;
         };
 
         constexpr int kWave = 4;
@@ -2201,7 +2234,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             const std::string& role = slots[i].second;
             const int within = static_cast<int>(i) % kWave;
             if (i != 0 && within == 0) {
-                wave_start += wave_duration + 2;
+                wave_start += wave_duration + kSlotMinutes;
                 wave_duration = 0;
             }
             int flights = 1;
@@ -2232,7 +2265,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 duration = std::clamp(
                     static_cast<int>(std::lround(a * len + b)), 60, 300);
             }
-            const int spacing = role == "SEA_SUPPLY" ? 15 : 2;
+            const int spacing = kSlotMinutes;
             const bool support_role =
                 role == "AWACS_PATROL" || role == "REFUELLER_PATROL" ||
                 role == "JSTARS_PATROL" || role == "REFUELLER_KILL" ||
@@ -2248,21 +2281,24 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 } else if (role == "SEA_SUPPLY") {
                     preferred = ship_start + f * spacing;
                 } else if (support_role) {
-                    preferred = f * 2;
+                    preferred = f * kSlotMinutes;
                 } else {
-                    preferred = wave_start + within * spacing + f * 2;
+                    preferred = wave_start + within * spacing + f * kSlotMinutes;
+                    // Strike preferred times remain an approximation until the
+                    // target-arrival formula is decoded; wrap them into the
+                    // turn instead of collapsing every overflow on the last row.
+                    if (role == "AF_KILL" || role == "INTERD" || role == "SEAD")
+                        preferred %= kDayMinutes;
                 }
-                // The capture lengthens each successive CAP sortie by one
-                // slot, which spaces the landings and leaves room for the
-                // second wave.
-                if (role == "CAP")
-                    duration = 252 + kSlotMinutes * (cap_sortie / 2);
-                const int takeoff = reserve(preferred, duration);
-                if (takeoff < 0) continue;
-                const int landing = align_slot(takeoff + duration);
-                rows.push_back({takeoff, "TAKE_OFF", &role, id, f});
-                if (landing < kDayMinutes)
-                    rows.push_back({landing, "LANDING", &role, id, f});
+                // CAP sorties keep a 252-minute sortie time; the landing row
+                // is the first free slot after takeoff + 252, so a wave-two
+                // takeoff or an earlier landing pushes it later.
+                if (role == "CAP") duration = 252;
+                const int takeoff = reserve_row(align_row(preferred));
+                const int landing =
+                    reserve_row(align_row(takeoff * kSlotMinutes + duration));
+                rows[takeoff] = {"TAKE_OFF", &role, id, f};
+                rows[landing] = {"LANDING", &role, id, f};
             }
             if (role == "SEA_SUPPLY") {
                 ship_start += 45;
@@ -2271,18 +2307,20 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 if (span > wave_duration) wave_duration = span;
             }
         }
-        std::stable_sort(rows.begin(), rows.end(),
-                         [](const Slot& a, const Slot& b) {
-                             return a.minute < b.minute;
-                         });
-        emit.addv("TIMESLOTS", {Number(static_cast<int>(rows.size()))});
-        for (const auto& row : rows) {
+        int row_count_used = 0;
+        for (const auto& row : rows)
+            if (row.action != nullptr) ++row_count_used;
+        emit.addv("TIMESLOTS", {Number(row_count_used)});
+        for (int i = 0; i < row_count; ++i) {
+            const auto& row = rows[i];
+            if (row.action == nullptr) continue;
             const char* action = row.action;
             if (std::string(*row.role) == "SEA_SUPPLY" &&
                 std::string(action) == "TAKE_OFF")
                 action = "LAUNCH";
+            const int minute = i * kSlotMinutes;
             emit.addv("TIMESLOT",
-                      {"0", Number(row.minute / 60), Number(row.minute % 60),
+                      {"0", Number(minute / 60), Number(minute % 60),
                        action, *row.role, Number(row.id), Number(row.flight)});
         }
         emit.blank();
