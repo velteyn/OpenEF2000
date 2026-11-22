@@ -31,8 +31,9 @@ long-term gaps; this file is updated as each step lands, in the spirit of the
       CAP basing still differs), 461 rows against 450.
 - [ ] Decode the strike target-arrival preferred time (strike preferred times
       still use a wrapped wave offset).
-- [ ] Determine whether the timetable window is always 8 hours or follows the
-      campaign clock (`0 0 0 2 16 336`).
+- [x] Determine the timetable window: it is always eight hours, starting at
+      the campaign clock hour/minute and wrapping the hour at 24 without
+      advancing the day byte.
 - [x] Implement the scheduler in `src/campaigngen.cpp`.
 
 ## Parked

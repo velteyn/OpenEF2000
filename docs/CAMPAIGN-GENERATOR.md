@@ -804,6 +804,13 @@ The skeleton is built when the base is created (`0xca990`):
   minutes and 24 hours,
 * action, role, id and wave start at zero.
 
+The row grid starts at the **campaign clock hour and minute**
+(`DAT_001907c0`/`c2`) and covers `480` minutes (eight hours). On wrap the hour
+returns to zero but the day byte is not advanced, so a window that crosses
+midnight keeps the current campaign day. All captured runs start at 0:00, so
+the capture comparison exercises the zero offset; `--campaign-advance N`
+moves the whole grid, e.g. one step starts the rows at 8:00.
+
 In the fixed-clock capture the row count varies by base: ports use 32
 fifteen-minute berths, ordinary airfields 240 two-minute rows, and the two
 large airfield classes (Andoya, class 43; Vaernes, class 44) 480 one-minute
@@ -837,6 +844,14 @@ and JSTARS patrol roles (0xf/0x10/0x11) and applies a `% 10` jitter; strike,
 interdiction and SEAD packages go through `0xc6044` instead. Exact strike
 takeoff parity therefore also depends on reproducing the full tasking RNG
 order, not just the formula.
+
+The strike path is a pair scheduler. `0xca100` dispatches the tasking mode,
+`0xccdcc` creates each package twice with a pair counter of 0 and 1, and the
+counter becomes the preferred row `counter * round(252 / spacing)` on its way
+through `0xcbf44` and `0xc2474` into `0xc3260`. The absolute start of each pair
+comes from the campaign-level tasking buffers at `0x190778`/`0x190784`/
+`0x1907a0`, which the earlier tasking draws fill. Until that RNG order matches,
+the strike pair offsets are decoded but the pair's place in the turn is not.
 
 The generator now builds this timetable: per-base rows (fifteen, two or one
 minute), a fixed row array with takeoff and landing reservations, CAP sorties

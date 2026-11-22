@@ -2311,6 +2311,11 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         for (const auto& row : rows)
             if (row.action != nullptr) ++row_count_used;
         emit.addv("TIMESLOTS", {Number(row_count_used)});
+        // `0xca990` starts the row grid at the campaign clock hour and minute
+        // (`DAT_001907c0`/`c2`), wrapping the hour at 24 without advancing the
+        // day byte.
+        const int window_start_minute =
+            (campaign.world_status[1] * 60 + campaign.world_status[2]) % (24 * 60);
         for (int i = 0; i < row_count; ++i) {
             const auto& row = rows[i];
             if (row.action == nullptr) continue;
@@ -2318,10 +2323,11 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             if (std::string(*row.role) == "SEA_SUPPLY" &&
                 std::string(action) == "TAKE_OFF")
                 action = "LAUNCH";
-            const int minute = i * kSlotMinutes;
+            const int minute = (window_start_minute + i * kSlotMinutes) % (24 * 60);
             emit.addv("TIMESLOT",
-                      {"0", Number(minute / 60), Number(minute % 60),
-                       action, *row.role, Number(row.id), Number(row.flight)});
+                      {Number(campaign.world_status[0]), Number(minute / 60),
+                       Number(minute % 60), action, *row.role, Number(row.id),
+                       Number(row.flight)});
         }
         emit.blank();
     }
