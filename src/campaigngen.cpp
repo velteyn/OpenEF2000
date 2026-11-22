@@ -1022,17 +1022,29 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 if (side < 0) continue;
                 const int groups = static_cast<int>(area.sites.size());
                 const int units = units_per_group(area.type, rng);
+                const bool dump_detail =
+                    std::getenv("OPENEF2000_DUMP_GROUND_DETAIL") != nullptr;
                 for (int g = 0; g < groups; ++g) {
                     const int pick = low16(rng) % 10;
+                    if (dump_detail)
+                        std::fprintf(stderr, "GD %s type%d g%d/%d units%d pick%d\n",
+                                     area.name.c_str(), area.type, g, groups,
+                                     units, pick);
                     for (int u = 0; u < units; ++u) {
                         int type = 0;
-                        if ((low16(rng) & 1) != 0) {
+                        const int parity = low16(rng);
+                        if ((parity & 1) != 0) {
                             if (side == 0 || side == 2) {
                                 type = pick < 5 ? 14 : (pick < 8 ? 17 : 8);
                             } else if (side == 1 || side == 3 || side == 4) {
                                 type = pick < 5 ? 23 : (pick < 8 ? 22 : 26);
                             }
                         }
+                        if (dump_detail)
+                            std::fprintf(stderr,
+                                         "GD %s g%d u%d parity%d type%d\n",
+                                         area.name.c_str(), g, u, parity & 1,
+                                         type);
                         ScenarioMobile unit;
                         const auto it = templates.find(type);
                         if (it != templates.end()) unit = it->second;
@@ -1288,20 +1300,24 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             int ships;
         };
         static const RoleRequest kRoles[] = {
-            {"CAP", "RUSSIAN", 96, 2},   {"CAP", "SWEDISH", 24, 2},
-            {"CAP", "FINNISH", 24, 2},   {"CAP", "NATO", 18, 2},
+            // Creation order follows the captured mission ids: interceptors,
+            // AWACS, CAP, then the remaining support and strike packages,
+            // with strikes grouped side-major (AF_KILL, INTERD, SEAD).
             {"INTC", "RUSSIAN", 15, 2},  {"INTC", "NATO", 5, 2},
             {"INTC", "SWEDISH", 3, 2},   {"INTC", "FINNISH", 3, 2},
-            {"AF_KILL", "NATO", 9, 4},   {"AF_KILL", "RUSSIAN", 6, 4},
-            {"INTERD", "NATO", 11, 4},   {"INTERD", "RUSSIAN", 1, 4},
-            {"SEAD", "RUSSIAN", 2, 4},   {"REFUELLER_PATROL", "NATO", 3, 1},
-            {"REFUELLER_PATROL", "RUSSIAN", 3, 1},
-            {"REFUELLER_KILL", "NATO", 1, 2},
-            {"REFUELLER_KILL", "RUSSIAN", 1, 2},
             {"AWACS_PATROL", "NATO", 1, 1},
             {"AWACS_PATROL", "RUSSIAN", 1, 1},
-            {"AWACS_KILL", "RUSSIAN", 1, 2},
+            {"CAP", "RUSSIAN", 96, 2},   {"CAP", "SWEDISH", 24, 2},
+            {"CAP", "FINNISH", 24, 2},   {"CAP", "NATO", 18, 2},
+            {"REFUELLER_PATROL", "NATO", 3, 1},
+            {"REFUELLER_PATROL", "RUSSIAN", 3, 1},
             {"JSTARS_PATROL", "NATO", 1, 1},
+            {"REFUELLER_KILL", "NATO", 1, 2},
+            {"AWACS_KILL", "RUSSIAN", 1, 2},
+            {"REFUELLER_KILL", "RUSSIAN", 1, 2},
+            {"AF_KILL", "NATO", 9, 4},   {"INTERD", "NATO", 11, 4},
+            {"AF_KILL", "RUSSIAN", 6, 4}, {"INTERD", "RUSSIAN", 1, 4},
+            {"SEAD", "RUSSIAN", 2, 4},
         };
 
         std::vector<const ScenarioPilot*> pilots;
@@ -1443,7 +1459,6 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         // gives the leftovers to the lower ones. This reproduces all four
         // sides exactly.
         std::map<std::string, std::vector<const GenBase*>> cap_plan;
-        std::map<std::string, std::size_t> cap_cursor;
         std::map<std::string, int> support_serial;
         {
             std::map<std::string, int> quota;
@@ -1850,6 +1865,37 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             emit.blank();
         };
 
+        // CAP and INTC are created in base-index order in the capture, not
+        // grouped by side. Merge each side's plan and sort by base index.
+        std::vector<const GenBase*> cap_order;
+        for (const auto& [side, plan] : cap_plan)
+            for (const GenBase* b : plan) cap_order.push_back(b);
+        std::stable_sort(cap_order.begin(), cap_order.end(),
+                         [](const GenBase* a, const GenBase* b) {
+                             return a->index < b->index;
+                         });
+        std::size_t cap_cursor_all = 0;
+
+        std::vector<const GenBase*> intc_order;
+        {
+            std::map<std::string, std::size_t> cursor;
+            for (const auto& req : kRoles) {
+                if (std::string(req.role) != "INTC") continue;
+                auto it = bases_by_side.find(req.side);
+                if (it == bases_by_side.end() || it->second.empty()) continue;
+                for (int n = 0; n < req.count; ++n) {
+                    std::size_t& c = cursor[req.side];
+                    intc_order.push_back(it->second[c % it->second.size()]);
+                    ++c;
+                }
+            }
+            std::stable_sort(intc_order.begin(), intc_order.end(),
+                             [](const GenBase* a, const GenBase* b) {
+                                 return a->index < b->index;
+                             });
+        }
+        std::size_t intc_cursor_all = 0;
+
         std::map<std::string, int> role_serial;
         for (const auto& req : kRoles) {
             auto it = bases_by_side.find(req.side);
@@ -1878,9 +1924,11 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 }
                 const int serial = role_serial[role]++;
                 if (role == "CAP") {
-                    const auto& plan = cap_plan[req.side];
-                    if (!plan.empty())
-                        base = plan[cap_cursor[req.side]++ % plan.size()];
+                    if (cap_cursor_all < cap_order.size())
+                        base = cap_order[cap_cursor_all++];
+                } else if (role == "INTC") {
+                    if (intc_cursor_all < intc_order.size())
+                        base = intc_order[intc_cursor_all++];
                 } else if (role == "AWACS_PATROL") {
                     const char* want = std::string(req.side) == "RUSSIAN" ? "A50" : "E767";
                     if (const GenBase* b =
@@ -1929,6 +1977,10 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                             base = oit->second[cursor];
                     }
                 }
+                // The flying base determines the mission's side; CAP and INTC
+                // are consumed in base order, so this can differ from the
+                // request's side grouping.
+                const std::string side = base->side;
                 schedule[base->index].emplace_back(id, role);
                 // The mission line carries the flying base and the number of
                 // flights in the package, as the captured files do.
@@ -1940,7 +1992,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 const bool strike_role = role == "AF_KILL" || role == "INTERD" ||
                                          role == "SEAD";
                 int strike_ships = 4;
-                const std::string enemy = enemy_of(req.side);
+                const std::string enemy = enemy_of(side);
                 if (strike_role && !enemy.empty()) {
                     const auto& list =
                         role == "AF_KILL"
@@ -1954,7 +2006,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     // Orland instead of jumping to Bodo.
                     if (role == "AF_KILL" && !list.empty()) {
                         const std::size_t block =
-                            afkill_packages[req.side]++ / 3;
+                            afkill_packages[side]++ / 3;
                         const std::size_t wanted = block % list.size();
                         const auto reachable = [&](const GenArea* area) {
                             return std::max(std::abs(base->x - area->x),
@@ -2063,7 +2115,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     flight_count = 1 + (interd_sead ? 1 : 0) +
                                    (interd_escort ? 1 : 0);
                 else if (role == "SEAD") flight_count = 3;
-                emit.addv("MISSION", {"PLANE", req.side, role, "OK",
+                emit.addv("MISSION", {"PLANE", side, role, "OK",
                                       Number(base->index), Number(id),
                                       Number(flight_count)});
 

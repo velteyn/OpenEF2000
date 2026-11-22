@@ -36,6 +36,24 @@ long-term gaps; this file is updated as each step lands, in the spirit of the
       advancing the day byte.
 - [x] Implement the scheduler in `src/campaigngen.cpp`.
 
+## Tasking order and the RNG stream
+
+- [x] Decode the captured mission creation order: INTC (base order), AWACS,
+      CAP (base order), refueller patrol, JSTARS, the kill packages, then
+      side-major AF_KILL/INTERD and SEAD.
+- [x] Create INTC and CAP from merged, base-index-sorted plans; run the
+      remaining roles in the captured block order. Mission ids now match the
+      capture up to a constant `+3` (the air-defence surplus) through the
+      support blocks.
+- [ ] Fix the last three air-defence missions (479 vs 476). They trace to the
+      ground type draws at class 63 (EWR), stations 192/194/195 and one
+      class-101 town, which still differ while unit totals match. This is the
+      remaining key to id alignment.
+- [ ] Align the per-mission RNG draws (CAP boxes, corridors, route jitter) so
+      the corridor choice, not just the mission order, matches. The capture's
+      corridor choice is a uniform draw pair; ours sits at a different stream
+      position because these formulas still differ.
+
 ## Parked
 
 - [ ] Ground edge cases: class 63 (EWR, 29/31), stations 192/194/195 and one

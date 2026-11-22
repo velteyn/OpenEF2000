@@ -409,6 +409,31 @@ target sequence now matches the captured NATO block exactly (3-3-3 across
 Vaernes, Orland, Bodo); the remaining difference is the number of packages
 each base contributes, not which target a package receives.
 
+### 5.3a-1 Tasking creation order
+
+Mission ids are assigned in creation order, and the capture exposes that order
+exactly. It is **not** role-major across sides:
+
+| Block | Ranges | Shape |
+|---|---|---|
+| INTC | 489–514 | one per airfield, base index order |
+| AWACS_PATROL | 515–516 | NATO, then Russian |
+| CAP | 517–678 | one block per airfield, base index order |
+| REFUELLER_PATROL | 679–684 | NATO bases, then Russian |
+| JSTARS_PATROL | 685 | NATO |
+| REFUELLER_KILL / AWACS_KILL | 686–688 | NATO refueller, Russian AWACS, Russian refueller |
+| AF_KILL / INTERD | 689–712 | side-major: NATO AF_KILL, NATO INTERD, Russian AF_KILL, Russian INTERD |
+| SEAD | 713–714 | Russian |
+
+CAP and INTC are consumed in **base index order**, so the sides interleave
+(base 0 Swedish, 1–5 NATO, 6 Russian, 7 Swedish, …); a per-side loop cannot
+reproduce the ids. The generator now creates INTC and CAP from a merged,
+index-sorted plan and runs the remaining roles in the block order above.
+Against the capture the ids differ only by a constant `+3`, because our
+air-defence pass still emits 479 missions instead of 476; the ordering and
+per-block counts then line up through the support blocks. Strike blocks still
+differ where the package counts differ (`AF_KILL`/`INTERD` 29 vs 26).
+
 ### 5.3b Corridor source: `NAVIG.NAV`
 
 Strike corridors are not invented geometry. Every intermediate fix in the
