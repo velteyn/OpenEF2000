@@ -931,8 +931,15 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         // (e.g. 982) and fall back to the class heuristic only when the input
         // has none, which is what the round CONFLICT.CG seed does.
         int site = area.value % 1000;
+        // Damage applies to every installation: the captures hold 295 areas
+        // below 1000 (986-999), not just the valued airfields/ports. Only the
+        // thousands draw is restricted to the valued classes.
+        // Only a fresh campaign synthesises the damage; a state replay keeps a
+        // carried round value's site worth at 1000.
         if (site == 0)
-            site = valued ? 1000 - damage_for(area.type, area.side) : 1000;
+            site = previous == nullptr
+                       ? 1000 - damage_for(area.type, area.side)
+                       : 1000;
         if (!valued) {
             area.value = site;
         } else {
