@@ -331,6 +331,11 @@ the same SU35. The same byte explains the strike base order: `0xccdcc` gets
 the `0x190778` list (cleared at `0xbec79`, built by `0x106ab0`'s caller chain)
 and keeps only `+0xc == '1'` bases.
 
+The role byte is parsed from the input record, not the OOB: `0x1f514` reads a
+kind into `+0xb` (0/1/2) and then stores the result of `0x1e384`/`0x1e3d8`/
+`0x1e428` into `+0xc`. So `+0xc` is another field of the same input table,
+which is why it cannot be derived from the aircraft types.
+
 So `0xca100`/`0x109d44` do not carry the strike base order. Correction to the
 earlier note: `0xccdcc` receives its own base list at `0x190778`, not the
 `+0xb`-sorted site list at `0x1907a8`. That list is built before the scheduler
