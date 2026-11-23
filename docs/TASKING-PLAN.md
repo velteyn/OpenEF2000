@@ -363,7 +363,21 @@ strike type when the strike flight has taken the primary. Base 8 therefore
 stops after its two Su-35 packages and base 6 flies three (Su-35, Su-35,
 Su-34). The Russian flights are 3,2,3,3,2 against the capture's 2,2,3,3,3
 (13 each). Fresh role counts and strike total are now exact (28/28) and the
-fresh timetable is 451/451. The fixed run is 452 vs 450 because its NATO
+fresh timetable is 451/451. **The `MISSION` sortie field is a reservation count, not a quota.** The
+`MISSION PLANE ... %hd %hd %hd` writer (`0xc07ac`) prints `[record+0x12]`,
+which `0xcbf44` sets from `0xcb5c0()`. `0xcb5c0` counts the non-zero 10-byte
+entries in the mission's flight array (`record+6`), and those entries are
+filled by the per-type reservation `0xcb32c`. `0xccdcc` only sets the
+*attempt* count: `0xcc8bc` returns the `0x109d44` composition-list length
+before `%` (at most 8), divided by `site+0x4e` (1/2/4/6), then by 4 (or 8),
+clamped to 4 (or 8) and capped at 2 when `site+0xb == 0`. Because the list is
+eight bytes the quota is at most 2, so the capture's three-sortie packages
+come from the reservation path (each `0xcb5f0` builds two groups) or the
+alternate scheduler `0xce930`, not from the simple quota. The deciding input
+is `capacity[type] - committed[type]` (`base+0x33`/`base+0x37`), which is the
+runtime base record.
+
+The fixed run is 452 vs 450 because its NATO
 `INTERD` quota is still 11 against the capture's 9 (the two extra packages
 are `Malm Tn` and `Steinkjer Tn`). That cap is downstream of the NATO
 `AF_KILL` flight composition: the capture flies 19 `AF_KILL` sorties
