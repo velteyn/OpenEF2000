@@ -336,6 +336,16 @@ kind into `+0xb` (0/1/2) and then stores the result of `0x1e384`/`0x1e3d8`/
 `0x1e428` into `+0xc`. So `+0xc` is another field of the same input table,
 which is why it cannot be derived from the aircraft types.
 
+**The strike count is target-driven, not base-major.** The capture's NATO
+`AF_KILL` packages per base are Rygge 5, Gardemoen 1, Molde 3, while the
+generator's eligible sums are Rygge 32, Gardemoen 34, Molde 38. Gardemoen has
+*more* eligible airframes than Rygge yet one package, so the count is not
+`eligible / divisor` and the base-major `0xccdcc` cannot set it. The count is
+the per-target `quota[slot]` (3 per airfield area), and the base is first-fit
+per package; the residual (the third Kristiansand package) is the `0xda39c`
+per-target pool, not the scheduler. This removes the base-major scheduler as
+a route to the strike-count parity.
+
 So `0xca100`/`0x109d44` do not carry the strike base order. Correction to the
 earlier note: `0xccdcc` receives its own base list at `0x190778`, not the
 `+0xb`-sorted site list at `0x1907a8`. That list is built before the scheduler
