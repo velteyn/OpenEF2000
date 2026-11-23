@@ -178,6 +178,33 @@ class 98) is a model whose `.ssd` is not in the shipped archives
 (`ss\v_pwrtwn.ssd` is absent), so its element types/strengths cannot be built
 — a data gap, not a rule error.
 
+**Base choice, decoded from the capture.** The captured strike bases are the
+first fit over candidates ranked by the role's strike-type list, then by base
+index — not by area order and not by nearest distance:
+
+| side | role | captured base sequence |
+|---|---|---|
+| NATO | `AF_KILL` | Rygge (Vaernes, Orland), Molde (Bodo) |
+| NATO | `INTERD` | Gardemoen for most, Molde for Bodo Dock and Rokland |
+| Russian | `AF_KILL` | Orland (Kristiansand), Vaernes (Rygge) |
+| Russian | `INTERD` | Narvic (Oppdal is its only in-range area) |
+| Russian | `SEAD` | Bodo (Blaho, Salekinna) |
+
+This falls out of the ranked first fit with the `0xcb750` condition
+`4 < base+0x32` (>4 eligible airframes). Rygge has `TORNADO` 20 and ranks
+first for `AF_KILL`; Gardemoen has `F117A` 22 and ranks first for `INTERD`;
+Molde has `F111R`/`HARRIER_GR6` 24. Kristiansand (only 2 `TORNADO`) and
+Bergen (fighters only) are correctly skipped. The captured base also changes
+*within* an area — the fixed run's sixth `AF_KILL` package leaves Rygge for
+Gardemoen when Rygge's eligible stock falls to four — so the base is chosen
+per package and stock is consumed as packages are built.
+
+A first attempt to apply this (area-major target plus dynamic stock) lowered
+the scoreboard because our reservation granularity differs: `unused_at` counts
+whole airframes per type, while `0xcb32c` reserves against `base+0x37` as the
+package is committed. The refactor was reverted; the exact reservation
+granularity is the next A1 step.
+
 **Implemented.** `campaigngen.cpp` now builds each area's full label-kind
 list and carries the `CV` health from the previous state, and applies
 `0xcc624` + `0xca2e0` before adding an area to the airfield/interdiction/radar
