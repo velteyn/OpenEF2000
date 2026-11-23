@@ -336,6 +336,15 @@ kind into `+0xb` (0/1/2) and then stores the result of `0x1e384`/`0x1e3d8`/
 `0x1e428` into `+0xc`. So `+0xc` is another field of the same input table,
 which is why it cannot be derived from the aircraft types.
 
+**The `;class` → slot → representative route is ruled out.** Mapping the
+shipped `;class` through `0xcc4c0` and taking the 24-word representative
+array gives a slot distribution of `{0:455, 8:1, 13:18, 19:69}`; 455 areas
+land on representative 49, which is in the `0xd88b4` special set. That would
+draw 455 thousands, not the 9/5/4 inter-pass counts, and would make the
+thousands uniform over 1–5 rather than the captured 298/195/50 skew. So
+`site+0xb` is not the target `;class` or its slot representative; it is the
+`loadtarg` record[0] field.
+
 **The extra Russian `AF_KILL` package is not label-derived.** Kristiansand
 (2 packages) and the 3-package airfields have these `.ssd` statistics:
 
