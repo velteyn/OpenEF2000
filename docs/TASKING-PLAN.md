@@ -582,7 +582,22 @@ per-waypoint fields.
 
 Acceptance: captured CAP and support waypoint sequences reproduced.
 
-**Timetable rows decoded.** Take-offs are **2 minutes apart** in both the
+**Timetable rows now exact.** The capture spaces take-offs **per package**
+(sequential by each package's duration), not in fixed four-package waves:
+CAP waves at 0:00/4:14, strikes at 1:24/3:00/3:52/4:58, SEAD at 7:38.
+Changing `kWave` from 4 to 1 reproduces the row totals:
+
+| run | rows | CAP take-offs |
+|---|---:|---:|
+| fixed no-state | **450 / 450** | 162 / 162 |
+| fresh | **451 / 451** | 162 / 162 |
+| state replay | 451 vs 450 | 162 / 162 |
+
+The state replay is one row high only because it still has two extra NATO
+`INTERD` packages (the veto gap). SEAD moved from 0:26 to 5:04 toward the
+capture's 7:38.
+
+**Timetable composition.** Take-offs are **2 minutes apart** in both the
 capture and the generator (`kSlotMinutes`), so the spacing is right. The
 residual is composition and order:
 
