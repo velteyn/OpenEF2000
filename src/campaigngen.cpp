@@ -790,20 +790,25 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
     GeneratedCampaign campaign;
     CampaignRng rng(settings.seed);
     for (int i = 0; i < settings.draw_offset; ++i) rng.next();
+    // The clock is drawn from the same generator in both paths: day phase
+    // (`% 3`), minute of day (`% 360`) and day (`% 46`), in that order. A
+    // regeneration keeps the previous values but still advances the stream by
+    // the same three draws, which is why a state replay needs no offset.
+    auto clock_draw = [&]() {
+        return static_cast<int>(((rng.next() >> 16) & 0xFFFFu) >> 1);
+    };
+    const int clock_phase = clock_draw() % 3;
+    const int clock_minute = clock_draw() % 360;
+    const int clock_day = clock_draw() % 46;
     if (previous != nullptr) {
         campaign.world_status = previous->world_status;
     } else {
         campaign.world_status = {settings.world_status[0], settings.world_status[1],
                                  settings.world_status[2], settings.world_status[3],
                                  settings.clock[0], settings.clock[1]};
-        // A fresh campaign draws the clock from the same generator: day phase
-        // (`% 3`), minute of day (`% 360`) and day (`% 46`), in that order.
-        auto aa900 = [&]() {
-            return static_cast<int>(((rng.next() >> 16) & 0xFFFFu) >> 1);
-        };
-        campaign.world_status[3] = aa900() % 3;
-        campaign.world_status[5] = aa900() % 360;
-        campaign.world_status[4] = aa900() % 46;
+        campaign.world_status[3] = clock_phase;
+        campaign.world_status[5] = clock_minute;
+        campaign.world_status[4] = clock_day;
     }
     for (int i = 0; i < settings.advance_steps; ++i) {
         advance_campaign_clock(&campaign.world_status);
