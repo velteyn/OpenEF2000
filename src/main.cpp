@@ -2287,6 +2287,43 @@ int main(int argc, char** argv) {
                   text("awacs") == "No" && text("jstars") == "Yes" &&
                       text("refuel") == "No");
         }
+        // The 0xbd96c mapping is side-locked: western sides only field
+        // Patriot/Rapier/Vulcan, eastern sides only SA-11/SA-6/ZSU.
+        check("defence weapons follow the side", [&] {
+            for (const auto& m : campaign.state_mobiles) {
+                if (m.kind != "GB") continue;
+                const bool west = m.side == "NATO" || m.side == "SWEDISH" ||
+                                  m.side == "NORWEGIAN" || m.side == "DANISH" ||
+                                  m.side == "US" || m.side == "UK";
+                const bool west_weapon = m.type == "PATRIOT_1" ||
+                                         m.type == "RAPIER" ||
+                                         m.type == "M_163_VULCAN";
+                const bool east_weapon = m.type == "SA_11" || m.type == "SA_6" ||
+                                         m.type == "ZSU_23_4_SHILKA";
+                if (west && east_weapon) return false;
+                if (!west && west_weapon) return false;
+            }
+            return true;
+        }());
+        // The generator must be a pure function of (scenario, state, table,
+        // settings): a second run has to reproduce the same campaign.
+        check("campaign generation is deterministic", [&] {
+            ef::GeneratedCampaign again;
+            std::string e2;
+            if (!ef::generate_campaign(scenario, have_state ? &state : nullptr,
+                                       table, settings, &again, &e2))
+                return false;
+            if (again.areas.size() != campaign.areas.size() ||
+                again.bases.size() != campaign.bases.size())
+                return false;
+            for (std::size_t i = 0; i < campaign.areas.size(); ++i) {
+                const auto& a = campaign.areas[i];
+                const auto& b = again.areas[i];
+                if (a.name != b.name || a.value != b.value || a.side != b.side)
+                    return false;
+            }
+            return again.state_mobiles.size() == campaign.state_mobiles.size();
+        }());
         // A CV block carries one value per element (31 for Vaernes), not a
         // fixed 30; a short read misaligns the whole token stream.
         check("CV element count round-trips", [&] {
