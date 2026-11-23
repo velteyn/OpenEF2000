@@ -413,6 +413,23 @@ when `DAT_001907b2 != 0`. The campaign-generation branch of `0x581d8` sets
 fixed-clock capture (it has 9, the fresh run 11). This is the same carried
 input as B3.
 
+**Corridor stream probe.** `build_strike_route` picks the outbound and egress
+corridor with two `rng.range(corridors.size())` draws. `OPENEF2000_TASK_SKIP`
+advances the stream just before air tasking; scanning it against the
+fixed-clock capture gives:
+
+| pre-tasking skip | outbound exact | egress exact |
+|---:|---:|---:|
+| 0 | 5/21 | 5/21 |
+| 38 | **9/21** | 5/21 |
+| 50 | **9/21** | 6/21 |
+
+So the corridor rule is close and the tasking stream is offset by roughly
+38-50 draws; the residual 12 is per-package, i.e. the number of draws the
+original consumes per package before the two corridor picks differs from ours.
+This is the first concrete corridor signal and is independent of the missing
+runtime records.
+
 ### A2. Corridor draw order
 
 With A1 exact, locate the first strike corridor draw and align the number of

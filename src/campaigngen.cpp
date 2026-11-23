@@ -1459,6 +1459,10 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
     out->aircraft = 0;
     // 8. Air tasking. The role totals are invariant across runs; the split per
     //    side follows the side's share of the air order of battle.
+    if (const char* skip = std::getenv("OPENEF2000_TASK_SKIP")) {
+        const int n = std::max(0, std::atoi(skip));
+        for (int i = 0; i < n; ++i) rng.next();
+    }
     {
         struct RoleRequest {
             const char* role;
