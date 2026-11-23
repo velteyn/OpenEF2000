@@ -356,14 +356,17 @@ captures.** Fixed, fresh and tactcom all fly exactly:
 | SEAD | Blaho, Salekinna | 9 | EWR sites |
 
 So the Russian `AF_KILL` count is **5**, not the hard-coded 6, and the bases
-are 8×2 then 6×3. Setting `kRoles` to 5 alone makes the fresh role counts and
-strike total match (28/28), but the generator then flies 4 packages from base
-8 (switching SU35→SU25) and 1 from base 6, and the fixed timetable drops
-450→446. The base must advance when the *primary* strike type (SU35) is
-exhausted, not when every type is: at base 8 the capture stops after the two
-SU35 packages and moves to base 6 rather than using the base's SU25s. Count
-and per-type stock order therefore have to change together; reverting the
-count keeps the exact 450/450 fixed timetable.
+are 8×2 then 6×3. This is now implemented: `kRoles` uses 5, the base cursor
+advances when the *fighter-bomber* types (`SU35/SU34/SU27/MIG29`) are gone
+rather than when every strike type is, and the escort falls back to the next
+strike type when the strike flight has taken the primary. Base 8 therefore
+stops after its two Su-35 packages and base 6 flies three (Su-35, Su-35,
+Su-34). The Russian flights are 3,2,3,3,2 against the capture's 2,2,3,3,3
+(13 each). Fresh role counts and strike total are now exact (28/28) and the
+fresh timetable is 451/451. The fixed run is 452 vs 450 because its NATO
+`INTERD` quota is still 11 against the capture's 9 (the two extra packages
+are `Malm Tn` and `Steinkjer Tn`); closing that two-package stock gap brings
+the fixed timetable back to 450.
 
 **The fresh 543/543 was a self-replay, not a fresh result.** The
 `EF2000OLD DOS/CAMPAIGN.CG` is byte-identical to the fresh capture (same

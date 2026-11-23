@@ -1537,7 +1537,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             {"AWACS_KILL", "RUSSIAN", 1, 2},
             {"REFUELLER_KILL", "RUSSIAN", 1, 2},
             {"AF_KILL", "NATO", 9, 4},   {"INTERD", "NATO", 11, 4},
-            {"AF_KILL", "RUSSIAN", 6, 4}, {"INTERD", "RUSSIAN", 1, 4},
+            {"AF_KILL", "RUSSIAN", 5, 4}, {"INTERD", "RUSSIAN", 1, 4},
             {"SEAD", "RUSSIAN", 2, 4},
         };
 
@@ -2174,6 +2174,15 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     const auto oit = role_base_order.find(key);
                     if (oit != role_base_order.end()) {
                         const auto types = strike_types(req.side);
+                        // Airfield denial only keeps a base while it can fly
+                        // the fighter-bomber class. The Russian Su-25/MiG-27
+                        // attack types are not used for AF_KILL: base 8 stops
+                        // after its Su-35s and the packages move to base 6,
+                        // which continues on Su-35 then Su-34.
+                        auto viable = types;
+                        if (role == "AF_KILL" &&
+                            std::string(req.side) == "RUSSIAN")
+                            viable = {"SU35", "SU34", "SU27", "MIG29"};
                         auto& cursor = role_base_cursor[key];
                         auto has_strike = [&](const GenBase* b) {
                             for (const auto& gm : campaign.mobiles) {
@@ -2184,8 +2193,8 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                     continue;
                                 const std::string& t =
                                     campaign.state_mobiles[gm.source].type;
-                                if (std::find(types.begin(), types.end(), t) !=
-                                    types.end())
+                                if (std::find(viable.begin(), viable.end(), t) !=
+                                    viable.end())
                                     return true;
                             }
                             return false;
@@ -2340,10 +2349,25 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 bool interd_sead = false;
                 bool interd_escort = false;
                 int escort_ships = 4;
+                std::string af_escort = escort;
                 if (role == "AF_KILL") {
                     af_ww = unused_at(base, type) >= strike_ships + 2;
-                    int available = unused_at(base, escort);
-                    if (escort == type)
+                    // The strike flight reserves the primary type first. If
+                    // that leaves fewer than two airframes, the escort takes
+                    // the next type the base still holds (base 6 flies its
+                    // third Rygge package on Su-34 once the Su-35s are gone).
+                    if (af_escort == type &&
+                        unused_at(base, type) - strike_ships < 2) {
+                        for (const auto& t : strike_types(req.side)) {
+                            if (t == type) continue;
+                            if (unused_at(base, t) >= 2) {
+                                af_escort = t;
+                                break;
+                            }
+                        }
+                    }
+                    int available = unused_at(base, af_escort);
+                    if (af_escort == type)
                         available -= strike_ships + (af_ww ? 2 : 0);
                     escort_ships = std::clamp(std::min(4, available), 0, 4);
                     // A Russian airfield package always flies its escort; a
@@ -2352,6 +2376,15 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     af_extra = escort_ships > 0 &&
                                (req.side == std::string("RUSSIAN") ||
                                 serial % 4 == 0);
+                    if (std::getenv("OPENEF2000_DUMP_AFKILL") != nullptr) {
+                        std::fprintf(stderr, "AFK\t%s\tbase%d\t%s\tserial%d\tavail%d\tships%d\t",
+                                     req.side, base->index, type.c_str(), serial,
+                                     unused_at(base, type), strike_ships);
+                        for (const auto& t : strike_types(req.side))
+                            std::fprintf(stderr, "%s=%d ", t.c_str(),
+                                         unused_at(base, t));
+                        std::fprintf(stderr, "\n");
+                    }
                 } else if (role == "INTERD") {
                     const bool port = target != nullptr &&
                                       is_port_type(target->type);
