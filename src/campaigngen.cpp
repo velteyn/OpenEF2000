@@ -580,6 +580,18 @@ std::string base_type_for(int type) {
     return "PORT";
 }
 
+//! Installation class written in a strike mission's `TARGET_AREA` line.
+//! The capture distinguishes airfields, ports, EWR sites, rigs, chokepoints
+//! and political/industrial targets; `base_type_for` only knows the first two.
+const char* area_class_name(int type) {
+    if (is_airfield_type(type)) return "AIRFIELD";
+    if (type == 63) return "EWR_SITE";
+    if (type == 79) return "POL_TYPE";
+    if (type == 127 || type == 142 || type == 143) return "CHOKE_POINT";
+    if (type == 96 || type == 204) return "POLITICAL_INDUSTRIAL";
+    return "PORT";
+}
+
 }  // namespace
 
 CampaignOutcome evaluate_campaign(const GeneratedCampaign& campaign) {
@@ -1747,7 +1759,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 emit.addv("TARGET", {"MISSION", "0", "GROUP", "0"});
                 if ((r == "STRIKE" || r == "SEAD_STRIKE") && target_area) {
                     emit.addv("TARGET_AREA",
-                              {base_type_for(target->type),
+                              {area_class_name(target->type),
                                "\"" + target->name + "\""});
                     emit.addv("3DP", {Number(target->x), Number(target->y), "0",
                                       "0", "0", "0"});

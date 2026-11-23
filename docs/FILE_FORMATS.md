@@ -481,7 +481,8 @@ lines are a banner and may be ignored.
 - `TEXTBOX … ENDTEXT` embeds displayed text.
 - Mission records include `WP_ROUTE`, `WAYPOINT <x> <y> <z> <a> <b> <role>`,
   `FLIGHT <count> <type> <role> <status>`, and
-  `TARGET_AREA <id> "<description>"`.
+  `TARGET_AREA <class> "<name>"`. Observed classes are `AIRFIELD`, `PORT`,
+  `EWR_SITE`, `POL_TYPE`, `CHOKE_POINT` and `POLITICAL_INDUSTRIAL`.
 - `TIMESLOTS <n>` is followed by `TIMESLOT <day> <hour> <minute> <action>
   <role> <mission> <wave>` rows. Every flight of a package has its own
   take-off and landing slot; the briefing time is the earliest `TAKE_OFF` row
