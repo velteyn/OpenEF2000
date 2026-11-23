@@ -1677,6 +1677,8 @@ int main(int argc, char** argv) {
     bool campaign_brief = false;
     std::string ssd_name;
     std::string ssd_find;
+    std::string ssd_dump;
+    std::string ssd_dump_path;
     unsigned campaign_seed = 0x31415926u;
     std::string archive_override;
     std::string dump_palette;
@@ -1845,6 +1847,9 @@ int main(int argc, char** argv) {
             ssd_name = argv[++i];
         } else if (std::strcmp(argv[i], "--ssd-find") == 0 && i + 1 < argc) {
             ssd_find = argv[++i];
+        } else if (std::strcmp(argv[i], "--ssd-dump") == 0 && i + 2 < argc) {
+            ssd_dump = argv[++i];
+            ssd_dump_path = argv[++i];
         } else if (std::strcmp(argv[i], "--campaign-brief") == 0) {
             campaign_brief = true;
         } else if (std::strcmp(argv[i], "--campaign-status") == 0) {
@@ -1885,7 +1890,7 @@ int main(int argc, char** argv) {
         !conflict_out.empty() || !campaign_src.empty() || !campaign_state.empty() ||
         !campaign_out.empty() || !mission_in.empty() || !mission_out.empty() ||
         campaign_selftest || campaign_status || campaign_brief ||
-        !ssd_name.empty() || !ssd_find.empty() || campaign_advance > 0 || campaign_offset != 0;
+        !ssd_name.empty() || !ssd_find.empty() || !ssd_dump.empty() || campaign_advance > 0 || campaign_offset != 0;
     // A plain `openef2000 --data DIR` is the documented entry point, so open
     // the campaign shell instead of silently printing statistics (and exiting
     // before the user can see them when started from Explorer).
@@ -2020,6 +2025,26 @@ int main(int argc, char** argv) {
         }
         std::printf("%zu entries contain a label near %d,%d\n", hits, fx, fy);
         return 0;
+    }
+    if (!ssd_dump.empty()) {
+        namespace fs = std::filesystem;
+        for (const char* archive : {"DID1ST.DAT", "DID.DAT"}) {
+            const fs::path path = fs::path(data) / archive;
+            if (!fs::exists(path)) continue;
+            ef::DidArchive did(path);
+            auto entry = did.resolve(ssd_dump, "ss\\", ".ssd");
+            if (!entry) continue;
+            auto bytes = did.read(*entry);
+            if (!bytes) continue;
+            std::ofstream out(ssd_dump_path, std::ios::binary);
+            out.write(reinterpret_cast<const char*>(bytes->data()),
+                      static_cast<std::streamsize>(bytes->size()));
+            std::printf("%s: %s entry %u, %zu bytes -> %s\n", ssd_dump.c_str(),
+                        archive, entry->index, bytes->size(), ssd_dump_path.c_str());
+            return 0;
+        }
+        std::fprintf(stderr, "%s: no ss\\%s.ssd\n", ssd_dump.c_str(), ssd_dump.c_str());
+        return 1;
     }
     if (!ssd_name.empty()) {
         // Prints the supershape label table for a model, trying the later
@@ -2167,6 +2192,32 @@ int main(int argc, char** argv) {
                 if (base.port) ++ports; else ++airfields;
             }
             check("28 airfields and 49 ports", airfields == 28 && ports == 49);
+            // The loadtarg element count (`site+0x2a`) is the `TARGPOS` run's
+            // header count in the `.ssd` model, not the number of records.
+            // Airfields carry 30-32 elements; the captured SSNAME counts match
+            // this header exactly.
+            check("airfield element counts come from the TARGPOS header", [&] {
+                namespace fs = std::filesystem;
+                const std::pair<const char*, std::size_t> want[] = {
+                    {"trond", 31}, {"airfld_1", 30}, {"orland", 32},
+                    {"ryggeq", 32}, {"bodo", 30}};
+                for (const auto& [model, count] : want) {
+                    bool ok = false;
+                    for (const char* archive : {"DID1ST.DAT", "DID.DAT"}) {
+                        const fs::path path = fs::path(data) / archive;
+                        if (!fs::exists(path)) continue;
+                        ef::DidArchive did(path);
+                        auto entry = did.resolve(model, "ss\\", ".ssd");
+                        if (!entry) continue;
+                        auto bytes = did.read(*entry);
+                        if (!bytes) continue;
+                        ok = ef::parse_ssd_labels(*bytes).size() == count;
+                        break;
+                    }
+                    if (!ok) return false;
+                }
+                return true;
+            }());
             check("air defence missions in range",
                   campaign.counts.gbased >= 400 && campaign.counts.gbased <= 560);
             check("229 air missions", campaign.counts.plane == 229);

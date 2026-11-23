@@ -702,6 +702,16 @@ the shape's element count (`shape->[2]`, `site+0x2a`) from the `.ssd`
 template rather than the label-table count, then apply the relation and the
 RNG coupling the A/B series also shows in neighbouring areas.
 
+**The element list is the `.ssd` `TARGPOS` run.** Each `.ssd` ends in a run of
+20-byte `TARGPOS` records (`name[8], pad, kind, x, pad, y, z`) preceded by a
+four-byte header `{class, pad, count}`. The header `count` is exactly the
+`SSNAME` element count for every airfield (trond 31, airfld_1 30, orland 32,
+ryggeq 32, bodo 30) and for most installations (portdok 15, suplydok 23,
+powerdok 19, politdok 19); `armydok` reads 21 against the capture's 20, the one
+unresolved case. `parse_ssd_labels` now returns exactly `count` records, which
+is the list `0x4b970` allocates (`count * 0x15` bytes) and `0xd8ac0` damages.
+The kinds in that run are the element types `0xd9bd0` maps to strengths.
+
 **Where the count lives.** The effective count is the shape's element count
 (`site+0x2a = shape->[2]`), not the label-table count: `airfld_1` has 30
 labels but Vaxjo's damage 18 implies 36 elements, while `trond` has 31 labels

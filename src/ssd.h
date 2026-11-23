@@ -18,6 +18,12 @@
 // The coordinates are in model space. The campaign generator uses the `51`
 // entries as a target's sub-elements and the `0xFFFF` entries as its defence
 // ring, rotated by the area's heading.
+//
+// The four-byte record header immediately before the `TARGPOS` run is
+// `{uint8 class; uint8 pad; uint16 count}`. `count` is the element count the
+// generator stores at `site+0x2a`; for a port or town it is smaller than the
+// number of records because the trailing entries are defence points the
+// target loop never reads. The parser returns exactly `count` records.
 
 #include <cstdint>
 #include <span>
