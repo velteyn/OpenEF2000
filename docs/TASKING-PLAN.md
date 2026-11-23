@@ -264,8 +264,17 @@ and the true `0xd88b4`/`0xd8ac0` counts need the runtime record. `0xd94ac`, `0xd
 `0xd9af8` and the rest consume none. The captured `CAMPAIGN.CG` is all `ALL`
 (0 `CV` areas), so the fixed run's repair draws live only in the missing
 `campstat.cg`; the fresh/tactcom 5/4 are the `0xd88b4` special-class draws.
-Deriving them needs the runtime class byte `+0xb` (which is not the target
-class — no area has 49/73/11/86), i.e. the rebuilt site records.
+Deriving them needs the runtime class byte `+0xb`. The chain is now traced:
+`0x4bd00` → `0x4b948` sets `area+0xb = record[0]` and `area+0x2a =
+record[+2]` from `0x4b910` → `0xaf9d0`/`0xafa20` (the `ss\loadtarg` table in
+`DAT_00475a90`). The shipped table is a text block in `DID1ST.DAT` whose rows
+end in a `;class` comment (`;40`, `;47`, ...), but using that comment would
+make the special set match no area and leave every value at 1000, while the
+captures draw thousands for ~50 areas. So `record[0]` is the **shape/model
+class**, not the `;class`, and `+0x2a` is the shape's element count. Mapping
+`record[0]` needs the shape-table builder (`0x4b748`/`0x4b8a8`), which is the
+next read target; the text table alone cannot supply the inter-pass count or
+the `0xda39c` limit.
 
 Turning off the knob requires a guest memory dump of the site records /
 victory loop at generation (`0xca2e0`, `0xcd620`, `+0xb`, `+0x2e`), because
