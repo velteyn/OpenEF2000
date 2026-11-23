@@ -180,6 +180,15 @@ the shape's element count (`shape->[2]`, `site+0x2a`) from the `.ssd`
 template rather than the label-table count, then apply the relation and the
 RNG coupling the A/B series also shows in neighbouring areas.
 
+**Where the count lives.** The effective count is the shape's element count
+(`site+0x2a = shape->[2]`), not the label-table count: `airfld_1` has 30
+labels but Vaxjo's damage 18 implies 36 elements, while `trond` has 31 labels
+and Vaernes's damage 13 implies 31. The `.ssd` header starts
+`3a1f/3a21/3a22/361d e803 ca03 ffff 04xx ...` for
+`airfld_1/ryggeq/trond/orland`; those first words are offsets/sizes, not the
+count. Next: decode the template records or call the shape loader
+(`0xf8340`/`0xaf9d0`) with a prepared shape and read `[2]`.
+
 **Implemented carry rule.** `campstat.cg` supplies the low component, so the
 generator now carries the input area value instead of inventing one:
 a nonzero input low part survives the thousands draw, unvalued areas with no
