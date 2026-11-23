@@ -91,6 +91,12 @@ struct GenArea {
     int map_cell = 0;
     std::vector<DefenceSite> sites;
     std::vector<AreaElement> elements;
+    //! Every label kind of the model, in label order, and the element health
+    //! carried from `campstat.cg` (100 when the area is `ALL` or the state is
+    //! absent). Used only by the `0xca2e0` target veto.
+    std::vector<int> model_kinds;
+    std::vector<int> model_values;
+    bool has_cv = false;
 };
 
 struct GenBase {

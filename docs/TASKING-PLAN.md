@@ -178,6 +178,16 @@ class 98) is a model whose `.ssd` is not in the shipped archives
 (`ss\v_pwrtwn.ssd` is absent), so its element types/strengths cannot be built
 — a data gap, not a rule error.
 
+**Implemented.** `campaigngen.cpp` now builds each area's full label-kind
+list and carries the `CV` health from the previous state, and applies
+`0xcc624` + `0xca2e0` before adding an area to the airfield/interdiction/radar
+target lists. The veto is gated on `CV` data: `ALL` areas are undamaged, and a
+few models (`ctydoccr` reports all-zero kinds) are not parsed reliably, so an
+unconditional veto would drop valid targets. Set `OPENEF2000_DUMP_VETO=1` to
+print each dropped area. Fresh and fixed-clock outputs are unchanged
+(ground 2519/2519) because neither has `CV` data; a state that carries `CV`
+blocks now filters correctly.
+
 **Replay result.** Feeding the fixed-clock capture as `--campaign-state` and
 setting `--campaign-offset 3` reproduces **all 543 area values exactly**
 (thousands drawn fresh, lows carried), and ground stays 2519/2519. Air defence

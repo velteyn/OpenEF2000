@@ -296,6 +296,83 @@ int side_code(const std::string& name) {
 
 bool is_western(int side) { return side == 0 || side == 2 || side == 5 || side >= 6; }
 
+//! Element strength by target-element class, from `0xd9bd0`. The class is the
+//! `.ssd` label kind. A zero entry is never live; `DISPERSED` (56) is dead.
+int element_strength(int kind) {
+    static constexpr int kStrength[107] = {
+          0,  95, 100, 100, 100,   0, 100,  85,  90,  90, 100,   0,  95,  95,  50,  40,
+         50, 100,  50,   0, 100, 100, 100, 100, 100,  95,  95,  95,  50,   0,  40,  95,
+         40,  95,  50,  40,  40,  40,   0,  95,  60, 100, 100,   0,  40,  40, 100,  85,
+         50,   0,  90,  95,  90, 100,  95, 100,   0,   0,  95,  95,  95,  95,  95,  95,
+         95,  95,  85,  95,   0,   0,   0,   0,   0,   0,  40, 100, 100, 100,  60,   0,
+         60,  60,   0,  50,   0,   0,   0,   0,   0,   0,  60,  60,  85,  85,  85,  85,
+         85,  85,  85,  85,  85, 100, 100,   0, 100,   0,   0,
+    };
+    if (kind < 0 || kind >= 107) return 0;
+    return kStrength[kind];
+}
+
+//! `0xcc624`/`0xcc650` liveness and the `0xca2e0` veto for one area.
+//!
+//! Liveness needs value > 50, a nonzero strength and a real element class.
+//! The veto is class-dependent: generic areas need at least one live element
+//! and at most 40% of the live elements below 26; class 49 (transport-like)
+//! needs a live 55/53 element or under 65% low of 54/50/52/51; class 73 needs
+//! a live 75/77 element or under 50% low overall.
+bool area_vetoed(const GenArea& area) {
+    // Only judge areas whose state supplied explicit element health. An `ALL`
+    // area is undamaged, and several models are not parsed reliably yet (for
+    // example `ctydoccr` reports all-zero kinds), so an unconditional veto
+    // would drop valid targets.
+    if (!area.has_cv) return false;
+    const std::size_t n = area.model_kinds.size();
+    if (n == 0) return false;  // model not in the archives: cannot judge
+    auto value_at = [&](std::size_t i) {
+        return i < area.model_values.size()
+                   ? area.model_values[i]
+                   : 100;
+    };
+    auto live_at = [&](std::size_t i) {
+        const int kind = area.model_kinds[i];
+        return value_at(i) > 50 && element_strength(kind) != 0;
+    };
+    if (area.type == 49) {
+        int special = 0, total = 0, low = 0;
+        for (std::size_t i = 0; i < n; ++i) {
+            const int kind = area.model_kinds[i];
+            if ((kind == 55 || kind == 53) && value_at(i) > 99) {
+                ++special;
+            } else if (kind == 54 || kind == 50 || kind == 52 || kind == 51) {
+                ++total;
+                if (value_at(i) < 26) ++low;
+            }
+        }
+        return !(total != 0 && (special != 0 ||
+                                static_cast<double>(low) / total < 0.65));
+    }
+    if (area.type == 73) {
+        int special = 0, low = 0;
+        for (std::size_t i = 0; i < n; ++i) {
+            const int kind = area.model_kinds[i];
+            if ((kind == 75 || kind == 77) && value_at(i) > 99) {
+                ++special;
+            } else if (kind != 0xFF && kind != 0xFE &&
+                       element_strength(kind) != 0 && value_at(i) < 26) {
+                ++low;
+            }
+        }
+        return special == 0 && n != 0 &&
+               static_cast<double>(low) / n >= 0.5;
+    }
+    int live = 0, low = 0;
+    for (std::size_t i = 0; i < n; ++i) {
+        if (!live_at(i)) continue;
+        ++live;
+        if (value_at(i) < 26) ++low;
+    }
+    return live == 0 || static_cast<double>(low) / live > 0.4;
+}
+
 //! Site readiness by weapon class, from the 0xd9bd0 class table.
 int site_readiness(int weapon_class) {
     switch (weapon_class) {
@@ -923,6 +1000,23 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
     for (auto& area : campaign.areas) {
         const auto it = model_labels.find(area.model);
         if (it == model_labels.end()) continue;
+        // Every label kind, plus the health carried from the previous state,
+        // feed the 0xca2e0 veto. `ALL` areas (and a missing state) are 100.
+        const ScenarioArea* prev_area = previous ? previous->find_area(area.name)
+                                                 : nullptr;
+        if (prev_area != nullptr && prev_area->cv &&
+            !prev_area->cv_values.empty()) {
+            area.has_cv = true;
+        }
+        for (std::size_t i = 0; i < it->second.size(); ++i) {
+            area.model_kinds.push_back(it->second[i].kind);
+            if (prev_area != nullptr && prev_area->cv &&
+                i < prev_area->cv_values.size()) {
+                area.model_values.push_back(prev_area->cv_values[i]);
+            } else {
+                area.model_values.push_back(100);
+            }
+        }
         std::vector<const SsLabel*> candidates;
         for (const auto& label : it->second) {
             // Only real target elements: valid type-table entries, and not the
@@ -1553,6 +1647,16 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         std::map<std::string, std::vector<const GenArea*>> ewr_of;
         for (const auto& area : campaign.areas) {
             if (area.side != "NATO" && area.side != "RUSSIAN") continue;
+            // The 0xca2e0 veto drops dead and mostly-damaged installations
+            // before tasking. Areas whose model is not in the archives have no
+            // element list and are kept.
+            if (area_vetoed(area)) {
+                if (std::getenv("OPENEF2000_DUMP_VETO") != nullptr) {
+                    std::fprintf(stderr, "VETO\t%s\t%d\t%d\n", area.name.c_str(),
+                                 area.type, area.has_cv ? 1 : 0);
+                }
+                continue;
+            }
             if (is_airfield_type(area.type)) {
                 airfields_of[area.side].push_back(&area);
             } else if (area.type == 63) {
