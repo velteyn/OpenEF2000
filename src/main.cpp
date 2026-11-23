@@ -2305,6 +2305,23 @@ int main(int argc, char** argv) {
                 if (m.kind == "GB") ++gb;
             return gb == 2519;
         }());
+        // Damage applies to every installation: a fresh campaign must put a
+        // large share of areas below 1000 (the captures have 295).
+        check("fresh damage lowers values below 1000", [&] {
+            ef::GenSettings s;
+            s.seed = 829929601u;
+            s.difficulty = scenario.difficulty;
+            s.world_status = {0, 0, 0, 2};
+            s.between_draws = 9;
+            ef::GeneratedCampaign c;
+            std::string e;
+            if (!ef::generate_campaign(scenario, nullptr, table, s, &c, &e))
+                return false;
+            int below = 0;
+            for (const auto& a : c.areas)
+                if (a.value < 1000) ++below;
+            return below > 200;
+        }());
         // The 0xbd96c mapping is side-locked: western sides only field
         // Patriot/Rapier/Vulcan, eastern sides only SA-11/SA-6/ZSU.
         check("defence weapons follow the side", [&] {

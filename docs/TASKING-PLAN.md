@@ -344,7 +344,12 @@ list** at `0x190778` (the same list `0xcc84c` counts), not the site list. Its
 records carry a type byte at `+0xb` matching the mission code (5/6/7) and the
 `+0x2e` count; they are flight-plan/target entries built by the list builder
 (`0x106ab0`'s chain), not target elements. The `+0x2e` field is therefore on
-those entries and needs the list builder's data.
+those entries and needs the list builder's data. The four lists
+`0x190778/77c/780/784` are only ever *cleared* by direct stores
+(`0xbec79`, `0xbee99`, `0xbf082`); the builder appends through the address
+(`*ptr`), which the disassembly does not resolve to a direct store, so the
+populating function is `0xaa913`/`0xbb150`/`0x106ab0` writing via their
+pointer arguments.
 
 **The strike count is target-driven, not base-major.** The capture's NATO
 `AF_KILL` packages per base are Rygge 5, Gardemoen 1, Molde 3, while the
