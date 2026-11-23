@@ -43,6 +43,33 @@ probe is the other strike scheduler `0xcc6ac`/`0xcc4c0`; `0x109d44` with class
 documented F14/F22/F18/SEA_HARRIER/F15/F16/F18/EFA list), which is the right
 eligible set but not the whole quota story.
 
+Decoded after the first probe (REA, `0xcc6ac`/`0xcc84c`):
+
+- Strike tasking iterates **target areas**, per side, in campaign order.
+- For each target: `slot = 0xcc4c0(target class)` and
+  `mission = 0x108ef0(target class)`; the target class `'1'` is the only
+  AF_KILL producer, ports/chokes/oil/political classes produce INTERD, and
+  radar classes produce SEAD.
+- The package count is `side->quota[slot]`, a 24-entry int16 table on the
+  allegiance record (`+0x18`). The table is **in `CONFLICT.CG`**, in the
+  "Allegiance Arrays" rows: `side, 18 matrix values, 24 quotas, 9 shorts,
+  3 bytes`. In the shipped scenario NATO and Russian `quota[0] = 3`; every
+  other slot and every other side is 1. This alone gives NATO AF_KILL
+  3 airfields × 3 = 9 and Russian AF_KILL 2 × 3 = 6 attempts.
+- Each attempt creates at most one package; a failed attempt still consumes
+  the quota slot, which is why Russian AF_KILL is 5 (6 attempts, one base
+  failure).
+- The base is a **first-fit scan** of the friendly airfield list: type `'1'`,
+  more than four aircraft groups, friendly, not on the target's own
+  coordinates, within the Euclidean distance window (west 100/145, east
+  120/200, extended when the base hosts a refueller patrol), and with the
+  aircraft/time-slot stock to fly the package. Nothing assigns a fixed
+  number of packages to a base.
+
+Implementation next: build a `(base, target)` plan per side/role from this
+loop, then emit the strike missions from that plan instead of the hardcoded
+`kRoles` counts.
+
 ### A2. Corridor draw order
 
 With A1 exact, locate the first strike corridor draw and align the number of
