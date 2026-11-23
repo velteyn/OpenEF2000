@@ -46,10 +46,40 @@ eligible set but not the whole quota story.
 Decoded after the first probe (REA, `0xcc6ac`/`0xcc84c`):
 
 - Strike tasking iterates **target areas**, per side, in campaign order.
-- For each target: `slot = 0xcc4c0(target class)` and
-  `mission = 0x108ef0(target class)`; the target class `'1'` is the only
-  AF_KILL producer, ports/chokes/oil/political classes produce INTERD, and
-  radar classes produce SEAD.
+- For each target: `slot = 0xcc4c0(target class)`, a pure area-class-to-quota-
+  slot switch (exact table below). The mission type is **not** taken from the
+  area class: `0x108ef0` maps the chosen **element type** to the flight/mission
+  code (5/6/7/9/10/11/18/19), which is why one airfield can mix `AF_KILL`
+  elements with other roles. The area class only selects the quota slot.
+
+Exact `0xcc4c0` slot table (classes not listed map to 0):
+
+| slot | classes |
+|---:|---|
+| 0 | 1–4, 6–10, 12–18, 20–28, 30–37, 39–42, 44–56, 58–67, 72, 74–78, 80–85, 90–100, 106+ |
+| 1 | 57 |
+| 2 | 73 |
+| 3 | 86 |
+| 4 | 38 |
+| 5 | 11 |
+| 6 | 19 |
+| 7 | 5 |
+| 8 | 43 |
+| 9 | 68 |
+| 10 | 69 |
+| 11 | 70 |
+| 12 | 71 |
+| 13 | 79 |
+| 14 | 29 |
+| 15 | 0 |
+| 16 | 87 |
+| 17 | 88 |
+| 18 | 89 |
+| 19 | 101 |
+| 20 | 102 |
+| 21 | 103 |
+| 22 | 104 |
+| 23 | 105 |
 - The package count is `side->quota[slot]`, a 24-entry int16 table on the
   allegiance record (`+0x18`). The table is **in `CONFLICT.CG`**, in the
   "Allegiance Arrays" rows: `side, 18 matrix values, 24 quotas, 9 shorts,
@@ -61,10 +91,14 @@ Decoded after the first probe (REA, `0xcc6ac`/`0xcc84c`):
   failure).
 - The base is a **first-fit scan** of the friendly airfield list: type `'1'`,
   more than four aircraft groups, friendly, not on the target's own
-  coordinates, within the Euclidean distance window (west 100/145, east
-  120/200, extended when the base hosts a refueller patrol), and with the
+  coordinates, within the Euclidean distance window, and with the
   aircraft/time-slot stock to fly the package. Nothing assigns a fixed
   number of packages to a base.
+- `0xcadd4` is the window. By the base's alliance byte `+0xb`: groups
+  `{0,2,5}` use `[100,145]`, groups `{1,3,4}` use `[120,200]`; a mission of
+  type `0x19` uses `[200,500]`. The **lower bound only sets a flag** (`+4`);
+  the call still returns 1 when the distance is below it. Only `d > hi` is
+  rejected, so the effective acceptance is `d <= hi`.
 
 Implementation next: build a `(base, target)` plan per side/role from this
 loop, then emit the strike missions from that plan instead of the hardcoded
@@ -128,12 +162,60 @@ bytes before the label table are shape geometry/bytecode. So the type chars and
 `shape->[2]` must come from the loader, either emulated or dumped from guest
 memory, not parsed directly.
 
-**Route 1 (label kind as element type) fails.** Applying `0xd9bd0` to the
-`.ssd` label kind drops the captured `Rokland`/`Trofors Tn` bridges while
-keeping a dozen non-captured rigs and bridges; the label kind is the element
-*name index*, not the shape template's type char. The target filter therefore
-needs the template records (`0xf8340`/`0xaf9d0`), not the label table. This is
-the same `.ssd` decode as `shape->[2]`.
+**Correction: the label kind *is* the element type char.** An earlier note
+claimed the opposite. It was a script error (wrong airfield-class set and side
+mapping), not a property of the format. The evidence is direct: the captured
+`LEAD TARGET` names match the label kinds exactly — `trond` (Vaernes) carries
+`HANGAR8` (51), `HANGAR4` (52), `RUNWAY` (55), `TILE_ROOF_BUILDING` (30) and
+`CYLINDRICAL_VESSELS` (44), which are precisely the names in the Vaernes strike
+missions. `0xd9bd0` therefore indexes label kind, and `0xcc624`/`0xcc650`
+liveness is computable from the label table: `strength != 0` for a healthy
+element. `bridge1` (kinds 21/22, strength 95/50) and `early1` (1/2/3/4/9, all
+live) are live, matching the captured `Rokland`/`Ruyrvik`/`Malm`,
+`Blaho`/`Salekinna` targets. Only the element **value** (the low component) is
+not in the label table.
+
+**Fresh-campaign oracle.** The `fresh-20261121-140151` and
+`tactcom-20261121-140602` captures are first campaigns with no prior state, so
+they are the correct acceptance target for a round `CONFLICT.CG`. Both give
+strike totals **9 / 11 / 5 / 1 / 2** (NATO `AF_KILL` 9, NATO `INTERD` 11,
+Russian `AF_KILL` 5, Russian `INTERD` 1, `SEAD` 2), 28 packages in all. The
+generator gives 9 / 11 / **6** / 1 / 2, 29 packages; the only residual is the
+third Russian `AF_KILL` attempt at Kristiansand.
+
+The fresh target sets are area-major in campaign order, one package per
+non-airfield area:
+
+| side | role | targets (campaign order) |
+|---|---|---|
+| NATO | `AF_KILL` | Vaernes ×3, Orland ×3, Bodo ×3 |
+| NATO | `INTERD` | Trondheim, Bodo Dock, Molde Dock, Albuskjell, Bukkavik, Rokland, Ruyrvik, Malm, Trofors Tn, Malm Tn, Steinkjer Tn |
+| Russian | `AF_KILL` | Kristiansand ×2, Rygge ×3 |
+| Russian | `INTERD` | Oppdal |
+| Russian | `SEAD` | Blaho, Salekinna |
+
+Each area's package count is `quota[slot]` attempts; a non-airfield yields one.
+The strike-flight size varies per package (Vaernes 4, Orland 2, Bodo 4, Rygge 6)
+and Kristiansand's second package carries only **two** target elements before a
+third attempt finds nothing. The element pool per installation is therefore
+finite and partly consumed by earlier packages; the exact size is the runtime
+template count (`shape->[2]`, `site+0x2a`), which is not stored as a raw table
+in the `.ssd`. That pool is what makes Russian `AF_KILL` 5 rather than 6: the
+generator emits the full quota of three Kristiansand packages while the
+original's third attempt has no element left. The flying base is the first
+friendly base that can reach the area. The Russian
+`INTERD` base is Narvic (214,301), for which Oppdal is the only enemy
+interdiction area within 200; the `SEAD` base is Bodo (158,234), and the two
+nearest live NATO radar sites are Blaho and Salekinna. The Russian `AF_KILL`
+split is Orland (103,159) for Kristiansand and Vaernes (121,154) for Rygge.
+
+**Why the fixed-clock set is smaller.** `0xd88b4` only forces `e[5] = 100`
+when `DAT_001907b2 != 0`. The campaign-generation branch of `0x581d8` sets
+`b2 = 0, b4 = 1`, so element values are *not* reset: they are whatever
+`campstat.cg` loaded. The `0xca2e0` veto thresholds (generic 40%/26, `'1'`
+65%, `'I'` 50%) then remove the two extra NATO `INTERD` areas in the
+fixed-clock capture (it has 9, the fresh run 11). This is the same carried
+input as B3.
 
 ### A2. Corridor draw order
 
