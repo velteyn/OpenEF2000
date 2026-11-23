@@ -460,7 +460,11 @@ the next 12 positions), so the original consumes a different number of draws
 *between* packages. Using the low 16-bit word for the picks gives 6/6 at skip
 0 but 5/3 globally (`CampaignRng::range` low word), so it is not the rule. A
 per-package pre-draw (`OPENEF2000_CORRIDOR_PRE`) also fails to accumulate:
-`pre=1` gives 8/21, never 21. `OPENEF2000_DUMP_CORRIDOR`
+`pre=1` gives 8/21, never 21. Using the three same-list packages as a stride
+constraint — capture mod 6 `(4,1) (1,4) (4,0)` — and scanning a 400-draw
+window for a start and stride that reproduce the sequence yields only one
+solution, `start=212, stride=77`; a 77-draw stride is implausible, so the two
+streams have already diverged before the picks. `OPENEF2000_DUMP_CORRIDOR`
 prints each package's base/target, candidate count, raw draws and chosen
 indices for per-id comparison. The residual tracks the mission order, which
 still differs (28-29 packages vs 26), so the corridor cannot reach 21/21 until
