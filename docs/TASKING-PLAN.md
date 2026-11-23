@@ -219,6 +219,17 @@ remainders. With those two changes the **fresh oracle's NATO side is exact**:
 difference left is the extra Russian `AF_KILL` package. Missing targets fell
 4 -> 3, bases 20/28.
 
+**The fresh ground gap is a weapon-type redistribution, not a branch.** Both
+first-campaign captures (`fresh` and `tactcom`) mismatch the generator on
+~471 of 501 areas, but the **transport count is exact** (`BEDFORD_1`
+1278/1278 on fresh) and the total unit count differs by only 13. The deltas
+are weapon classes: fresh needs SA-11 +51, SA-6 −27, Vulcan −17, Patriot −7,
+Rapier −7, ZSU −6. The two roster passes give 2544/2510 GB, neither 2497, so
+the first campaign is not simply pass 1. The site count is right; the
+per-site weapon choice differs. That points at the ground pass's defence
+weapon assignment (installation template / allegiance mode), not the RNG
+stream. `OPENEF2000_DUMP_GROUND` now prints the GB count per pass.
+
 **The tasking dispatcher (`0xca100`) runs two passes.** `0xbec20` calls it
 once per mission type (15/16/17 on the stack) with the lists at
 `0x190778/77c/780/784/790/798/a0/a8`. It first calls `0xccdcc`, the
