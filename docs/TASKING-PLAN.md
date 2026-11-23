@@ -586,9 +586,12 @@ Acceptance: captured CAP and support waypoint sequences reproduced.
 capture and the generator (`kSlotMinutes`), so the spacing is right. The
 residual is composition and order:
 
-- the capture flies **2–3 flights per AF_KILL package** (ids 690 and 691 have
-  flights 2,1,0; 689, 692, 693 have 1,0), while the generator emits two
-  (strike + one); that is the 32-vs-29 take-off gap;
+- the capture flies **2–3 flights per AF_KILL package** (689:2, 690:3, 691:3,
+  692:2, 693:2, 694:3, 695:2, 696:1, 697:1), while the generator's pattern
+  differs (689:3, 690:2, 691:2, ...); that is the 32-vs-29 take-off gap. The
+  counts follow base stock (Rygge's Vaernes/Orland packages 2-3, Molde's Bodo
+  2-1-1), not a serial cycle. Making the escort unconditional was tested and
+  **regressed** the total to 456 rows, so it was reverted;
 - the capture orders packages by area/base (690, 689, 692, 693, 691), not by
   mission id, which is the timetable's scheduling order;
 - SEAD takes off at 7:38–7:48 (2-minute spacing) with a **single** landing at
