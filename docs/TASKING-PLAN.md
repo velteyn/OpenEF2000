@@ -228,14 +228,19 @@ parity the west map is `<5 → Patriot (14)`, `5-7 → Rapier (17)`, `8-9 → Vu
 and 86, and `rng % 2 + 1` otherwise; a fixed-clock airfield is 8 groups × 3
 units = 24, confirming it. So the fresh gap is **not** the weapon rule.
 
-The fresh divergence starts at the **first area** (Vaxjo, class 40), so it is
-the RNG seed/stream before the ground pass, not a per-class rule. `--campaign-offset`
-shifts the ground stream (offset 3 lowers the mismatch to 237 but never to 0),
-while changing the clock-turn flag does not, because the first-turn marker
-loop rejects draws until it lands outside {3,5,6} and absorbs the difference.
-The fresh capture's effective seed/stream therefore differs structurally from
-`seed = header timestamp`; a `--campaign-turn` option is now available for
-these experiments.
+The fresh divergence was the **first-turn marker draw count**. The old
+rejection loop (draw until outside `{3,5,6}`) happened to consume the right
+number for the fixed seed but ran long for the fresh one, shifting the whole
+ground stream. The sampled generator consumes **exactly two** marker draws;
+forcing two keeps the fixed ground at 2519/2519 and the state replay at
+543/543, and drops the fresh ground mismatches **471 -> 66** (units 2493 vs
+2497). `OPENEF2000_MARKER_DRAWS` overrides the count for experiments.
+
+The remaining 66 fresh areas are value-level: totals are within 4 units and
+the classes are the `units_per_group` = 3/2 families (airfields, ports,
+204-206). The first area (Vaxjo, 8×3 = 24 units) still has two units mapped
+Rapier vs BEDFORD, so either its group count differs or a parity edge case
+remains.
 
 Both first-campaign captures (`fresh` and `tactcom`) mismatch the generator on
 ~471 of 501 areas, yet `BEDFORD_1` is exact (1278/1278 on fresh) and the total
