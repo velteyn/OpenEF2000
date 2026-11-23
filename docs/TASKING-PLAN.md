@@ -266,15 +266,21 @@ print each dropped area. Fresh and fixed-clock outputs are unchanged
 (ground 2519/2519) because neither has `CV` data; a state that carries `CV`
 blocks now filters correctly.
 
-**Replay result.** Feeding the fixed-clock capture as `--campaign-state` now
-reproduces **all 543 area values exactly at offset 0**, with ground still
-2519/2519. The missing piece was the clock: the original draws the three clock
-values (phase `%3`, minute `%360`, day `%46`) in **both** the fresh and the
-regeneration path. Our state path skipped them, leaving the stream three draws
-short; a `--campaign-offset 3` used to compensate. Drawing them unconditionally
-fixes the stream position. Air defence still collapses (NATO 2 instead of 64)
-because a plain `CAMPAIGN.CG` has no element values, so the state cannot drive
-the site passes; a state with `CV` blocks is required to replay the full file.
+**Replay result (fixed point).** Feeding the fixed-clock capture as
+`--campaign-state` now reproduces **ground 2519/2519 and area
+value/low/side/counts all 543/543 at offset 0, with air defence 476/476**.
+Two fixes made the replay a fixed point:
+
+1. The clock draws are unconditional (see above), which aligned the stream.
+2. The initial 120-unit Russian advance is a **first-campaign** rule. It was
+   re-applied on every regeneration, flipping more areas to Russian:
+   sides fell to 448/543, the ground-to-area side/position link broke, and
+   air defence collapsed to 2 NATO missions. Gating it on
+   `previous == nullptr` restores the state's front.
+
+The only remaining replay deltas are the two strike packages the plain state
+cannot veto and a NATO/Russian sea-supply convoy swap; a state with `CV`
+blocks is still required to replay the element-dependent parts exactly.
 
 **`.ssd` label table is decoded; the template is not raw file data.** The
 label table starts with a `31 00 <count:word>` marker and then `<count>`
