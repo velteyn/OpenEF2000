@@ -319,6 +319,18 @@ roles, gated on the base's per-type capacity/committed arrays
 | `0x10` | `0xcd2dc` | 0x20/0x21 = 32/33 | R767 / IL78M → REFUELLER_KILL |
 | `0x11` | `0xcd384` | 0x22 = 34 | J767 → JSTARS_KILL |
 
+**SEAD is a separate scheduler, and base roles are a capability byte.**
+Before `0xca100`, `0xbec20` calls `0x106ab0` -> `0x1078fc`, which is the SEAD
+tasking. It iterates the base list (`0x190778`) and the EWR/target list
+(`0x1907a0`); a base is considered only when `base+0xc == 'I'`,
+`base+0x50 != 0`, `base+0x32 != 0`, and the target EWR has `+0x25 != 0`. The
+strike scheduler `0xccdcc` instead requires `base+0xc == '1'`. So `+0xc` is a
+**base role/capability char** ('1' strike, 'I' SEAD), not an aircraft-derived
+property — which is why Russian SEAD flies from Bodo even though Vaernes has
+the same SU35. The same byte explains the strike base order: `0xccdcc` gets
+the `0x190778` list (cleared at `0xbec79`, built by `0x106ab0`'s caller chain)
+and keeps only `+0xc == '1'` bases.
+
 So `0xca100`/`0x109d44` do not carry the strike base order. Correction to the
 earlier note: `0xccdcc` receives its own base list at `0x190778`, not the
 `+0xb`-sorted site list at `0x1907a8`. That list is built before the scheduler
