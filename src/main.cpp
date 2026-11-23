@@ -2296,6 +2296,7 @@ int main(int argc, char** argv) {
             s.difficulty = scenario.difficulty;
             s.world_status = {0, 0, 0, 2};  // CLI default turn
             s.between_draws = 9;
+            s.data_dir = data;
             ef::GeneratedCampaign c;
             std::string e;
             if (!ef::generate_campaign(scenario, nullptr, table, s, &c, &e))
@@ -2305,6 +2306,24 @@ int main(int argc, char** argv) {
                 if (m.kind == "GB") ++gb;
             return gb == 2519;
         }());
+        // The fixed-clock run's per-package wave advancement reproduces the
+        // captured 450 TIMESLOT rows exactly.
+        check("fixed seed timetable has 450 rows", [&] {
+            ef::GenSettings s;
+            s.seed = 829929601u;
+            s.difficulty = scenario.difficulty;
+            s.world_status = {0, 0, 0, 2};
+            s.between_draws = 9;
+            s.data_dir = data;
+            ef::GeneratedCampaign c;
+            std::string e;
+            if (!ef::generate_campaign(scenario, nullptr, table, s, &c, &e))
+                return false;
+            int n = 0;
+            for (const auto& l : c.missions.lines)
+                if (l.keyword == "TIMESLOT") ++n;
+            return n == 450;
+        }());
         // Damage applies to every installation: a fresh campaign must put a
         // large share of areas below 1000 (the captures have 295).
         check("fresh damage lowers values below 1000", [&] {
@@ -2313,6 +2332,7 @@ int main(int argc, char** argv) {
             s.difficulty = scenario.difficulty;
             s.world_status = {0, 0, 0, 2};
             s.between_draws = 9;
+            s.data_dir = data;
             ef::GeneratedCampaign c;
             std::string e;
             if (!ef::generate_campaign(scenario, nullptr, table, s, &c, &e))
