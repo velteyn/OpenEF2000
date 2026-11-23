@@ -1199,18 +1199,26 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         if (std::getenv("OPENEF2000_DUMP_GROUND") != nullptr)
             std::fprintf(stderr, "GROUND\tpre\t%08x\n", rng.state());
         state_mobiles = build_roster(false);  // first pass, discarded
-        if (std::getenv("OPENEF2000_DUMP_GROUND") != nullptr)
-            std::fprintf(stderr, "GROUND\tpass1\t%08x\tsize\t%zu\n", rng.state(),
-                         state_mobiles.size());
+        if (std::getenv("OPENEF2000_DUMP_GROUND") != nullptr) {
+            int gb = 0;
+            for (const auto& m : state_mobiles)
+                if (m.kind == "GB") ++gb;
+            std::fprintf(stderr, "GROUND\tpass1\t%08x\tsize\t%zu\tgb\t%d\n",
+                         rng.state(), state_mobiles.size(), gb);
+        }
         // Between the two calls the side/victory evaluation consumes one draw
         // per side (nine side codes in the shipped campaign).
         for (int i = 0; i < 9; ++i) rng.next();
         if (std::getenv("OPENEF2000_DUMP_GROUND") != nullptr)
             std::fprintf(stderr, "GROUND\tbetween\t%08x\n", rng.state());
         state_mobiles = build_roster(true);  // authoritative second pass
-        if (std::getenv("OPENEF2000_DUMP_GROUND") != nullptr)
-            std::fprintf(stderr, "GROUND\tpass2\t%08x\tsize\t%zu\n", rng.state(),
-                         state_mobiles.size());
+        if (std::getenv("OPENEF2000_DUMP_GROUND") != nullptr) {
+            int gb = 0;
+            for (const auto& m : state_mobiles)
+                if (m.kind == "GB") ++gb;
+            std::fprintf(stderr, "GROUND\tpass2\t%08x\tsize\t%zu\tgb\t%d\n",
+                         rng.state(), state_mobiles.size(), gb);
+        }
     }
 
     campaign.state_mobiles = state_mobiles;
@@ -2255,10 +2263,15 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     if (escort == type)
                         available -= strike_ships + (af_ww ? 2 : 0);
                     escort_ships = std::clamp(std::min(4, available), 0, 4);
-                    af_extra = escort_ships > 0 && serial % 4 == 0;
+                    // A Russian airfield package always flies its escort; a
+                    // western one adds it every fourth package (captures:
+                    // Russian 5/5, NATO 4/9).
+                    af_extra = escort_ships > 0 &&
+                               (req.side == std::string("RUSSIAN") ||
+                                serial % 4 == 0);
                 } else if (role == "INTERD") {
                     const bool port = target != nullptr &&
-                                      !is_airfield_type(target->type);
+                                      is_port_type(target->type);
                     interd_sead = port &&
                                   unused_at(base, type) >= strike_ships + 2;
                     int available = unused_at(base, escort);
