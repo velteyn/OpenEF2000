@@ -1,0 +1,152 @@
+# Toolchain and recovery guide
+
+What the project uses, where it lives, and how to run it. Written so a fresh
+session (or a context loss) can pick up without rediscovering the setup.
+
+The **private research workspace** (game install, reconstructed image,
+captures, emulator testbench) is separate from this repository. Its own
+`AGENTS.md` carries the private paths. This file covers the public toolchain
+and the shared workflow.
+
+## Read first after a blackout
+
+1. `AGENTS.md` — repository rules and the clean-room boundary.
+2. `docs/ROADMAP.md` — the product arc (faithful engine, then the fictional
+   game).
+3. `docs/TASKING-PLAN.md` — the active generator checklist and acceptance
+   criteria.
+4. `docs/WORKPLAN.md` — the short current-task list.
+5. This file — public tools, commands and recovery checks.
+
+## Environment
+
+| Tool | Role |
+|---|---|
+| Ghidra 12.2 + OpenJDK 25 | Static analysis behind REA |
+| REA 6.10.1 (MCP `rea`) | Decompilation, xrefs, strings, checkpoints |
+| Python 3.14 | Analysis scripts |
+| Unicorn 2.1.4 + pyelftools 0.33 | Emulator testbench (private workspace) |
+| CMake + GCC | Engine build |
+
+REA's Ghidra provider is healthy; `rea doctor` may report `healthy:false` only
+because optional providers are unconfigured. That is expected.
+
+## Static analysis with REA + Ghidra
+
+Open the reconstructed image from the private workspace at the start of every
+session:
+
+```python
+tools.rea.open_binary({path: "<image>", provider_id: "ghidra"})
+tools.rea.procedure_pseudo_code({procedure: "0xc3bd4"})
+tools.rea.procedure_references({procedure: "0xc2474", direction: "incoming"})
+tools.rea.xrefs({address: "0x16faa0"})
+tools.rea.search_strings({pattern: "unable to alloc"})
+```
+
+Notes:
+
+- The decompiler is lossy for this 1996 register/stack hybrid ABI. It invents
+  misaligned reads such as `[esp+0x22]`. For exact behaviour use
+  `procedure_assembly`/`objdump` on the image.
+- The reconstructed ELF is authoritative for addresses; an objdump listing of
+  the same image can be desynchronised around jump tables.
+- `investigate_feature` can fail by sending empty optional arguments
+  (upstream #52446). Use the REA tools directly, or pass every argument.
+- Function addresses in `docs/` are virtual addresses from that image.
+
+## Runtime capture
+
+Captures come from DOSBox-X running the original with the fixed-clock TSR so
+the generator seed is reproducible. Capture material stays in the private
+workspace and is never committed.
+
+- TSR source: `tools/fixedclock/fixedclock.asm`.
+- The reference run uses seed `829929601`, `DIFFICULTY 6`, and
+  `WORLD_STATUS 0 0 0 2 16 336`.
+- GUI comparisons: `scripts/gui-compare.sh` against DOSBox-X screenshots.
+
+## Emulator testbench
+
+The private workspace carries a Unicorn harness that runs single functions
+from the reconstructed image with crafted records. This is how we stop
+guessing at a routine's behaviour. See the private `AGENTS.md` for the exact
+path and the disposable Python environment.
+
+It has already confirmed:
+
+| Function | Purpose | Confirmed output |
+|---|---|---|
+| `0xd9bd0` | element strength by type char | many container/town types are 0; `'6','2','4','3','7','5','K','M'` are live |
+| `0xcc624` | element liveness | `value > 50 && strength != 0 && counter < 4 && type != 0xFF/0xFE` |
+| `0xcc650` | live-element count for a site | calls `cc624` per element |
+| `0xca2e0` | target veto (1 = reject) | generic: reject if no live or >40% low; `'1'`: reject if no live `'7'/'5'` and >=65% low; `'I'`: reject if no live `'K'/'M'` and >=50% low |
+
+How it works, for anyone extending it:
+
+- Every `PT_LOAD` segment is mapped at its link address; the data segment is
+  large, so stack/scratch live above it.
+- A call pushes a sentinel return address, sets the register arguments, and
+  runs until EIP reaches the sentinel. Unicorn's `until` stops *before*
+  executing it; success is `EIP == sentinel`.
+- x87 works, so the `double` threshold comparisons are exact.
+- No 32-bit libc is needed; these routines are self-contained.
+- Next targets: the site/template builders (`0x4b970`, `0xf8340`, `0xaf9d0`)
+  and the value/strength initialiser (`0xd88b4`).
+
+## Generator and parity tools
+
+Build and test:
+
+```sh
+cmake --build build -j8
+./build/openef2000 --data "$EF2000_DATA" --campaign-selftest
+./build/openef2000 --gui-selftest
+./scripts/check-public-tree.sh
+```
+
+Regenerate a reference run:
+
+```sh
+./build/openef2000 --data "$EF2000_DATA" \
+  --campaign-generate "$EF2000_DATA/CONFLICT.CG" \
+  --campaign-seed 829929601 --campaign-offset 0 --campaign-out /tmp/out
+```
+
+Useful flags: `--campaign-difficulty N`, `--campaign-advance N`,
+`--conflict FILE`, `--targets`, `--did-scan`, `--did-write`, `--ssd-labels`.
+
+Parity scripts (arguments are paths in the private workspace):
+
+```sh
+scripts/ground-compare.py CAPTURE/CAMPAIGN.CG GEN/CAMPAIGN.CG [-v]
+scripts/corridor-compare.py CAPTURE/MISSION.CFG GEN/MISSION.CFG --data DIR
+```
+
+Dump switches:
+
+- `OPENEF2000_DUMP_GROUND=1` — RNG state before/between/after the two ground
+  rosters.
+- `OPENEF2000_DUMP_GROUND_DETAIL=1` — per-area units/pick/parity draws.
+- `OPENEF2000_DUMP_DRAWS=1` — value-pass draws.
+- `OPENEF2000_DUMP_QUOTA=1` — allegiance quota rows and per-base strike quota.
+
+## Evidence hygiene
+
+- The public tree contains no game data, captures, screenshots or decompiled
+  code; `scripts/check-public-tree.sh` enforces it.
+- Keep capture material in the private workspace.
+- Function addresses and format facts belong in `docs/`, not in source
+  comments copied from the binary.
+
+## Blackout checklist
+
+1. `git log --oneline -5` and `git status`; the last commit should match the
+   latest item in `docs/TASKING-PLAN.md`.
+2. `cmake --build build -j8` and run both selftests.
+3. Regenerate the reference run and compare: `scripts/ground-compare.py`
+   should print `mismatch 0`, and CAP takeoffs should be 162/162.
+4. Read the active A-item in `docs/TASKING-PLAN.md`; its acceptance criterion
+   is the current target.
+5. If REA cannot open the image, call `open_binary` again. If the testbench
+   environment is missing, recreate it from the private `AGENTS.md`.

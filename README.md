@@ -499,6 +499,8 @@ committed.
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Two products from one engine: the faithful reconstruction first, then a standalone game with invented assets and the same mechanics |
 | [`docs/CAMPAIGN-GENERATOR.md`](docs/CAMPAIGN-GENERATOR.md) | Campaign generator: phases, inputs, the 543-entry base table, RNG and seed, tasking rules, output invariants and current parity status |
 | [`docs/TOOL-EVALUATION.md`](docs/TOOL-EVALUATION.md) | Tools considered for RE and verification, with decisions and the kvikdos-ng experiment plan |
+| [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md) | **Recovery guide**: every tool, path and command, including the Unicorn testbench that runs original functions |
+| [`docs/TASKING-PLAN.md`](docs/TASKING-PLAN.md) | Generator execution checklist: packages per base, corridors, patrol geometry, timetable |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Clean-room rules, what is accepted, review process |
 | [`docs/ENGINE-NOTES.md`](docs/ENGINE-NOTES.md) | Module map, build targets, viewer controls, limitations |
 | [`AGENTS.md`](AGENTS.md) | Working rules for automated agents: the private/public boundary and pre-commit checks |

@@ -7,6 +7,18 @@ The repository is **public**. The research that produced it is **private**.
 This file defines the boundary between them and the checks that keep it
 intact. Read it before you stage a single file.
 
+## Start here
+
+- [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md) — every public tool, path, command
+  and the blackout checklist. Read this first after a context loss.
+- [`docs/TASKING-PLAN.md`](docs/TASKING-PLAN.md) — the active generator task
+  and its acceptance criterion.
+- [`docs/WORKPLAN.md`](docs/WORKPLAN.md) — the short current-task list.
+
+The private research workspace has its own `AGENTS.md` with the capture,
+image and emulator-testbench paths. Those paths never appear in this
+repository.
+
 ---
 
 ## Contents
