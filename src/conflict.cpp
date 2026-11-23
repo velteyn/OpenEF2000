@@ -121,7 +121,7 @@ bool load_conflict(const std::string& path, Scenario* out, std::string* error) {
             if (head == "NUM_ALLEGIANCES") {
                 for (int row = 0; row < n; ++row) {
                     std::vector<int> values;
-                    for (int i = 0; i < 56; ++i) values.push_back(next_int(0));
+                    for (int i = 0; i < 55; ++i) values.push_back(next_int(0));
                     c.allegiances.push_back(std::move(values));
                 }
                 for (int row = 0; row < 40; ++row) {
