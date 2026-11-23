@@ -710,10 +710,20 @@ ryggeq 32, bodo 30) and for most installations (portdok 15, suplydok 23,
 powerdok 19, politdok 19); `armydok` reads 21 against the capture's 20, the one
 unresolved case. The header `count` is the list `0x4b970` allocates
 (`count * 0x15` bytes) and `0xd8ac0` damages. The kinds in that run are the
-element types `0xd9bd0` maps to strengths. `parse_ssd_labels` still returns the
-whole run: truncating it to `count` changes the fresh timetable by one row
-(package 717 moves from base 5 to base 3), so the downstream element/veto use
-has to be reconciled before the header count is applied.
+element types `0xd9bd0` maps to strengths.
+
+`parse_ssd_labels` now anchors on the `TARGPOS` record boundary and truncates
+to the header `count`. The old generic printable-name scan could start two
+bytes late (`armydok` 0x18ec vs 0x18ea, `ctydoccr`, `rig_1`), misaligning the
+first record. Anchoring moves the fresh NATO `INTERD` package for Steinkjer Tn
+from base 5 to **base 3, which is the captured base**, and lifts the fresh
+strike-base score 22→23 (tactcom 21→22) with the fixed run unchanged at
+450/450 and 21/26. The fresh timetable loses one row (451→450) because the
+capture flies two flights on the two POL_TYPE interdiction packages
+(`Albuskjell`, `Bukkavik`) and one on `Ruyrvik`, while our `serial % 4 == 2`
+escort rule picks `Ruyrvik` instead. The captured extras run `2,2,2,2,2,1…`
+(fixed `2,3,3,1…`, tactcom `2,1,2,2,1…`), i.e. they follow the base's spare
+aircraft, not a fixed serial cycle.
 
 **Where the count lives.** The effective count is the shape's element count
 (`site+0x2a = shape->[2]`), not the label-table count: `airfld_1` has 30

@@ -3,6 +3,8 @@
 
 #include "ssd.h"
 
+#include <cstring>
+
 namespace ef {
 namespace {
 
@@ -29,6 +31,34 @@ std::int16_t read_i16(const std::uint8_t* p) {
 }  // namespace
 
 std::vector<SsLabel> parse_ssd_labels(std::span<const std::uint8_t> data) {
+    // Prefer the explicit `TARGPOS` run: the generic printable-name scan can
+    // start two bytes late and misalign the first record.
+    for (std::size_t start = 0; start + kRecord <= data.size(); ++start) {
+        if (std::memcmp(data.data() + start, "TARGPOS", 7) != 0) continue;
+        std::vector<SsLabel> run;
+        std::size_t p = start;
+        while (p + kRecord <= data.size() &&
+               std::memcmp(data.data() + p, "TARGPOS", 7) == 0) {
+            const std::uint8_t* r = data.data() + p;
+            SsLabel label;
+            label.kind = static_cast<std::uint16_t>(read_i16(r + 10));
+            label.x = read_i16(r + 12);
+            label.y = read_i16(r + 16);
+            label.z = read_i16(r + 18);
+            run.push_back(label);
+            p += kRecord;
+        }
+        // The header immediately before the run carries the generator's
+        // element count (`site+0x2a`). Ports and towns carry trailing defence
+        // points beyond it; the target loop only reads the first `count`.
+        if (start >= 4) {
+            const std::uint16_t count =
+                static_cast<std::uint16_t>(read_i16(data.data() + start - 2));
+            if (count >= kMinRun && count <= run.size()) run.resize(count);
+        }
+        return run;
+    }
+
     // The table is a contiguous run of records whose eight-byte name is
     // printable. Take the longest such run so stray text in the bytecode does
     // not win.

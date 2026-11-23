@@ -2363,6 +2363,17 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     interd_escort = !interd_sead && escort_ships > 0 &&
                                     serial % 4 == 2;
                     if (interd_sead) escort_ships = 0;
+                    if (std::getenv("OPENEF2000_DUMP_INTERD") != nullptr)
+                        std::fprintf(stderr,
+                                     "ID\tbase%d\t%s\tserial%d\tavail%d\tships%d\tescAvail%d\tport%d\tsead%d\tescort%d\tflights%d\t%s\n",
+                                     base->index, type.c_str(), serial,
+                                     unused_at(base, type), strike_ships,
+                                     unused_at(base, escort),
+                                     (target && is_port_type(target->type)) ? 1 : 0,
+                                     interd_sead ? 1 : 0, interd_escort ? 1 : 0,
+                                     1 + (interd_sead ? 1 : 0) +
+                                         (interd_escort ? 1 : 0),
+                                     target ? target->name.c_str() : "-");
                 } else if (role == "SEAD") {
                     int available = unused_at(base, escort);
                     if (escort == type) available -= strike_ships + 4;
