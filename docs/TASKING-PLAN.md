@@ -365,8 +365,15 @@ Su-34). The Russian flights are 3,2,3,3,2 against the capture's 2,2,3,3,3
 (13 each). Fresh role counts and strike total are now exact (28/28) and the
 fresh timetable is 451/451. The fixed run is 452 vs 450 because its NATO
 `INTERD` quota is still 11 against the capture's 9 (the two extra packages
-are `Malm Tn` and `Steinkjer Tn`); closing that two-package stock gap brings
-the fixed timetable back to 450.
+are `Malm Tn` and `Steinkjer Tn`). That cap is downstream of the NATO
+`AF_KILL` flight composition: the capture flies 19 `AF_KILL` sorties
+(2,3,3,2,2,3,2,1,1) against our 17, so its base 3 has four fewer EFA left
+when the 10th `INTERD` area is reached. The roster is not the cause: both the
+`EF2000` and `EF2000OLD DOS` data dirs and both seeds produce 11 `INTERD`
+packages in our model, and the supply threshold (`need` 3/4/6/8) does not
+drop it either. Closing the gap needs the per-type `capacity`/`committed`
+arrays behind `0xcb32c`, i.e. the same runtime record table as the value low
+part.
 
 **The fresh 543/543 was a self-replay, not a fresh result.** The
 `EF2000OLD DOS/CAMPAIGN.CG` is byte-identical to the fresh capture (same
