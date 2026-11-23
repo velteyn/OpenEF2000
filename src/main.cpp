@@ -1672,6 +1672,7 @@ int main(int argc, char** argv) {
     int campaign_offset = 0;
     int campaign_advance = 0;
     int campaign_turn = 2;
+    int campaign_between = 9;
     bool campaign_status = false;
     bool campaign_brief = false;
     std::string ssd_name;
@@ -1858,6 +1859,8 @@ int main(int argc, char** argv) {
             campaign_difficulty = std::atoi(argv[++i]);
         } else if (std::strcmp(argv[i], "--campaign-turn") == 0 && i + 1 < argc) {
             campaign_turn = std::atoi(argv[++i]);
+        } else if (std::strcmp(argv[i], "--campaign-between") == 0 && i + 1 < argc) {
+            campaign_between = std::atoi(argv[++i]);
         } else if (std::strcmp(argv[i], "--interactive") == 0) {
             interactive = true;
         } else if (std::strcmp(argv[i], "--help") == 0 ||
@@ -2335,6 +2338,7 @@ int main(int argc, char** argv) {
         settings.data_dir = data;
         settings.draw_offset = campaign_offset;
         settings.advance_steps = campaign_advance;
+        settings.between_draws = campaign_between;
 
         ef::GeneratedCampaign campaign;
         if (!ef::generate_campaign(scenario, have_state ? &state : nullptr, table,

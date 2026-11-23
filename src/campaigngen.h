@@ -57,6 +57,11 @@ struct GenSettings {
     int advance_steps = 0;
     std::array<int, 4> world_status{0, 0, 0, 0};
     std::array<int, 2> clock{0, 0};  //!< campaign day, 8-hour slot
+    //! Draws consumed between the two ground-roster passes by the victory/
+    //! side evaluation. It is state-dependent (4 on tactcom, 5 on fresh, 9 on
+    //! the turn-2 reference), so it is a replay knob until the evaluation is
+    //! decoded.
+    int between_draws = 9;
 };
 
 //! A ground installation placed around a target area.

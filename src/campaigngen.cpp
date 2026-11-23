@@ -1207,6 +1207,10 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             }
             return rebuilt;
         };
+        if (const char* skip = std::getenv("OPENEF2000_GROUND_SKIP")) {
+            const int n = std::max(0, std::atoi(skip));
+            for (int i = 0; i < n; ++i) rng.next();
+        }
         if (std::getenv("OPENEF2000_DUMP_GROUND") != nullptr)
             std::fprintf(stderr, "GROUND\tpre\t%08x\n", rng.state());
         state_mobiles = build_roster(false);  // first pass, discarded
@@ -1219,7 +1223,10 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         }
         // Between the two calls the side/victory evaluation consumes one draw
         // per side (nine side codes in the shipped campaign).
-        for (int i = 0; i < 9; ++i) rng.next();
+        int between = settings.between_draws;
+        if (const char* b = std::getenv("OPENEF2000_BETWEEN_DRAWS"))
+            between = std::max(0, std::atoi(b));
+        for (int i = 0; i < between; ++i) rng.next();
         if (std::getenv("OPENEF2000_DUMP_GROUND") != nullptr)
             std::fprintf(stderr, "GROUND\tbetween\t%08x\n", rng.state());
         state_mobiles = build_roster(true);  // authoritative second pass
