@@ -336,6 +336,16 @@ kind into `+0xb` (0/1/2) and then stores the result of `0x1e384`/`0x1e3d8`/
 `0x1e428` into `+0xc`. So `+0xc` is another field of the same input table,
 which is why it cannot be derived from the aircraft types.
 
+**`0xda39c`'s list is `0x190778`.** Traced through the call chain:
+`0xca100` passes `esi = 0x190778` to `0xcc84c`; `0xcc84c` counts it with
+`0xca0c0` and calls `0xcc6ac(eax=edi, ecx=esi)`; `0xcc6ac` stores `ecx` and
+hands it to `0xda39c` as `EDX`. So `0xda39c` iterates the **mission/target
+list** at `0x190778` (the same list `0xcc84c` counts), not the site list. Its
+records carry a type byte at `+0xb` matching the mission code (5/6/7) and the
+`+0x2e` count; they are flight-plan/target entries built by the list builder
+(`0x106ab0`'s chain), not target elements. The `+0x2e` field is therefore on
+those entries and needs the list builder's data.
+
 **The strike count is target-driven, not base-major.** The capture's NATO
 `AF_KILL` packages per base are Rygge 5, Gardemoen 1, Molde 3, while the
 generator's eligible sums are Rygge 32, Gardemoen 34, Molde 38. Gardemoen has
