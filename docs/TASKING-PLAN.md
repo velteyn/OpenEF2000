@@ -49,8 +49,12 @@ With A1 exact, locate the first strike corridor draw and align the number of
 preceding tasking draws (CAP boxes, support patrols, package setup). Check
 whether the pick uses the custom RNG's `AX` word and which modulus base.
 
+Measure with `scripts/corridor-compare.py CAPTURE GENERATED --data DIR`, which
+maps each package's outbound and egress fixes back to a NAVIG.NAV route index.
+Current: **5/21 outbound, 6/21 egress** exact.
+
 Acceptance: outbound and egress corridor identity at or near 100% for the
-captured packages (currently 2/26 outbound, 0/26 egress).
+captured packages.
 
 ### A3. Patrol and CAP box geometry
 
