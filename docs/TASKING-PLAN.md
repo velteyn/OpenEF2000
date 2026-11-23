@@ -245,15 +245,22 @@ the ground is exact for every capture:
 | fresh (first campaign) | 5 | 2497/2497 | 0 |
 | fixed-clock (turn 2) | 9 | 2519/2519 | 0 |
 
-`--campaign-between N` exposes it (default 9). The count comes from the
-victory/side evaluation between the two `0xbd96c` calls, but it is **not** a
-side or site count: all three captures have 5 `GB` sides and 4 `PL` sides, and
-none of the 543 target areas has class 49/73/11/86 (the classes `0xd88b4`
-draws for), so the value-pass and side-list counts cannot produce 4/5/9. The
-count is produced by the `0xbe900`/`0xbe968`/`0xd86d8` victory loop and its
-`0xca2e0`/`0xcd620` calls, which need the runtime site records. This proves
-the ground weapon/units/group model itself is correct; only the loop count is
-open.
+`--campaign-between N` exposes it (default 9). The call graph settles where the
+draws come from: the victory loop itself (`0xbe900`, `0xbe968`, `0xd86d8` and
+their `0xca2e0`/`0xcd620`/`0xca084`/`0xbf65c` callees) contains **no** caller
+of `0xb2467`. Across the whole between-pipeline (30 functions from `0xbee2f` to
+the second `0xbd96c`) only two consume RNG:
+
+- `0xd88b4` — one draw per site whose class byte `+0xb` is `'1'`/`'I'`/`0x0b`/`'V'`;
+- `0xd8ac0` — one draw per damaged element (testbench-confirmed).
+
+So the inter-pass count is the net of the value and repair passes, not a
+victory-loop count. `0xd94ac`, `0xd8710`, `0xf8388`, `0xf8358`, `0x1f83c`,
+`0xd9af8` and the rest consume none. The captured `CAMPAIGN.CG` is all `ALL`
+(0 `CV` areas), so the fixed run's repair draws live only in the missing
+`campstat.cg`; the fresh/tactcom 5/4 are the `0xd88b4` special-class draws.
+Deriving them needs the runtime class byte `+0xb` (which is not the target
+class — no area has 49/73/11/86), i.e. the rebuilt site records.
 
 Turning off the knob requires a guest memory dump of the site records /
 victory loop at generation (`0xca2e0`, `0xcd620`, `+0xb`, `+0x2e`), because
