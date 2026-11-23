@@ -517,6 +517,13 @@ when `DAT_001907b2 != 0`. The campaign-generation branch of `0x581d8` sets
 fixed-clock capture (it has 9, the fresh run 11). This is the same carried
 input as B3.
 
+**Mod-n² stride search.** Under the one-draw rule a package's raw draw is
+fixed mod `n²`: the three n=6 packages imply `r ≡ 10, 25, 4 (mod 36)`. A
+600-draw window contains `10,25,4` at only `(start 164, gap 24)` and
+`(430, 43)`, but applying either (`--task-skip` + per-package pre-draw) gives
+2/4, 6/3 and 3/2 corridor matches — worse than the default 7/7. Both are
+coincidences; the tasking streams are not a simple stride apart.
+
 **One draw selects both corridors.** The capture's picks are reproduced
 better by a single draw per package: outbound `= r % n`, egress `= (r / n) % n`.
 Two independent draws gave 5/21 outbound and 5/21 egress; the one-draw rule
