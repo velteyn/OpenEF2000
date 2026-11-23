@@ -76,10 +76,11 @@ Corrected filter chain (REA follow-up):
   accept. `cc650` counts live elements with
   `e[0x14] < 4 && e[5] > 50 && e[6] != 0` and a non-0xFF/0xFE type.
 - `ca2e0` is per site class. Generic classes (`0x00,0x05,0x0b,0x13,0x1d,
-  0x26,0x2b,0x39,'O','V'`) are vetoed when fewer than 40% of live elements
-  have value <= 25; `'1'` uses a 0.65 threshold and a live `'7'/'5'` element;
-  `'I'` passes when a live `'K'/'M'` element exists. On turn 1 most generic
-  classes are vetoed, which is what collapses the interdiction set.
+  0x26,0x2b,0x39,'O','V'`) are vetoed when there are no live elements or more
+  than 40% of live elements are low (value < 26); `'1'` is vetoed when it has
+  no live `'7'/'5'` element and at least 65% low; `'I'` is vetoed when it has
+  no live `'K'/'M'` and at least 50% low. Healthy generic targets therefore
+  pass; the reduction comes from element **strength**, not from the class.
 - The tasking list is the **global site list**, sorted by the 24-class priority
   array at `0x1907ee` (`'1','9','I','V',0x26,...`), not filtered by side.
   Enemy ownership is the 40x40 zone-allegiance map at `0x18db8a`, written over
@@ -90,10 +91,25 @@ Corrected filter chain (REA follow-up):
   Rygge stops when a required type's stock is exhausted, not because of the
   timetable.
 
+Element liveness (`0xcc624`) is `e[5] > 50 && e[6] != 0 && e[0x14] < 4` and a
+non-0xFF/0xFE type. `e[6]` is the per-type strength from `0xd9bd0`; many
+element classes (all the `'1'`/`'I'`/`'V'` container types and most town
+pieces) have strength 0 and are therefore never live. That is what collapses
+the target list.
+
 Consequence: exact target filtering depends on the per-element **value**
-(`e[5]`, the low target-value/damage component) and the zone map. B3 therefore
-moves ahead of A1. The quota table and the base stock bookkeeping can be
-implemented now; the target veto needs the element-value model.
+(`e[5]`, the low target-value/damage component), the per-type strength and the
+zone map. B3 therefore moves ahead of A1. The quota table and the base stock
+bookkeeping can be implemented now; the target veto needs the element model.
+
+### Testbench
+
+`re/tools/emu_testbench.py` (Unicorn + pyelftools, `EF2000_ELF=...`) maps the
+reconstructed image and calls original functions with crafted records. It has
+already confirmed the `0xd9bd0` strength table, `0xcc624`/`0xcc650` liveness
+and the three `0xca2e0` veto branches. The next use is to call the site/template
+builders (`0x4b970`, `0xf8340`, `0xaf9d0`) for each installation model, then
+run `ca2e0`/`cc650` over the real 543 areas to obtain the exact target set.
 
 Architectural dependency: the base split needs the timetable **before**
 tasking. `cb5f0` reserves time-slot rows while it tests a base, so Rygge stops
