@@ -582,6 +582,19 @@ per-waypoint fields.
 
 Acceptance: captured CAP and support waypoint sequences reproduced.
 
+**Timetable rows decoded.** Take-offs are **2 minutes apart** in both the
+capture and the generator (`kSlotMinutes`), so the spacing is right. The
+residual is composition and order:
+
+- the capture flies **2–3 flights per AF_KILL package** (ids 690 and 691 have
+  flights 2,1,0; 689, 692, 693 have 1,0), while the generator emits two
+  (strike + one); that is the 32-vs-29 take-off gap;
+- the capture orders packages by area/base (690, 689, 692, 693, 691), not by
+  mission id, which is the timetable's scheduling order;
+- SEAD takes off at 7:38–7:48 (2-minute spacing) with a **single** landing at
+  7:58; the other five landings are not in the file, i.e. the landing grid
+  overwrites/collapses, whereas the generator keeps six.
+
 ### A4. Timetable residual
 
 After A1–A3, re-measure `TIMESLOT` rows (currently 455 vs 450) and the two
