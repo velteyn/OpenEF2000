@@ -70,6 +70,13 @@ Implementation next: build a `(base, target)` plan per side/role from this
 loop, then emit the strike missions from that plan instead of the hardcoded
 `kRoles` counts.
 
+Experiment (reverted): emitting strikes from a `(base, target)` plan with the
+real quota table but the current 191-reach target lists overproduces badly —
+NATO INTERD 14 targets, Russian INTERD 39, NATO AF_KILL 6 at Rygge. The missing
+filter is `0xcc688` → `0xca2e0`/`0xcc650`, which decides whether a target still
+has worthwhile elements before the quota loop. The next probe is those three
+functions; the 191 rule is only a rough stand-in.
+
 Architectural dependency: the base split needs the timetable **before**
 tasking. `cb5f0` reserves time-slot rows while it tests a base, so Rygge stops
 after five packages and the sixth Orland attempt falls through to Gardemoen.
