@@ -928,8 +928,18 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         // rejection loop (until outside {3,5,6}) matched one seed by luck and
         // left the fresh stream 471 areas wrong. Two draws align both seeds.
         const char* forced = std::getenv("OPENEF2000_MARKER_DRAWS");
-        const int n = forced != nullptr ? std::max(0, std::atoi(forced)) : 2;
-        for (int i = 0; i < n; ++i) aa900();
+        const int n = forced != nullptr ? std::atoi(forced) : 2;
+        if (n < 0) {
+            int marker = 0;
+            do {
+                int value = settings.difficulty + (aa900() % 3) - 1;
+                if (value > 9) value = 9;
+                if (value < 0) value = marker;
+                marker = value;
+            } while (marker == 3 || marker == 5 || marker == 6);
+        } else {
+            for (int i = 0; i < n; ++i) aa900();
+        }
     }
 
     for (auto& area : campaign.areas) {

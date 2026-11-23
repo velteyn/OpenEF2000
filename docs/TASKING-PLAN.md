@@ -255,7 +255,12 @@ the second `0xbd96c`) only two consume RNG:
 - `0xd8ac0` — one draw per damaged element (testbench-confirmed).
 
 So the inter-pass count is the net of the value and repair passes, not a
-victory-loop count. `0xd94ac`, `0xd8710`, `0xf8388`, `0xf8358`, `0x1f83c`,
+victory-loop count. A joint scan of both knobs over `marker 0..6 ×
+between 0..12` gives `(2,5)` alone for the fresh seed, but *five* pairs for
+tactcom — `(0,4) (2,4) (3,4) (4,4) (6,4)` — all with `between=4`. The two
+knobs therefore trade off: only the combined pre-ground budget is pinned, and
+the fresh's uniqueness is not enough to fix the split. The true marker count
+and the true `0xd88b4`/`0xd8ac0` counts need the runtime record. `0xd94ac`, `0xd8710`, `0xf8388`, `0xf8358`, `0x1f83c`,
 `0xd9af8` and the rest consume none. The captured `CAMPAIGN.CG` is all `ALL`
 (0 `CV` areas), so the fixed run's repair draws live only in the missing
 `campstat.cg`; the fresh/tactcom 5/4 are the `0xd88b4` special-class draws.
