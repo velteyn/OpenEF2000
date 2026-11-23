@@ -199,11 +199,21 @@ Bergen (fighters only) are correctly skipped. The captured base also changes
 Gardemoen when Rygge's eligible stock falls to four — so the base is chosen
 per package and stock is consumed as packages are built.
 
-A first attempt to apply this (area-major target plus dynamic stock) lowered
-the scoreboard because our reservation granularity differs: `unused_at` counts
-whole airframes per type, while `0xcb32c` reserves against `base+0x37` as the
-package is committed. The refactor was reverted; the exact reservation
-granularity is the next A1 step.
+**Flight size.** The captured `FLIGHT` ship count equals the number of
+`LEAD`/`TWO`/… target rows, and it is the airframes the base still holds of the
+chosen type, capped at **4** in the west and **6** in the east. That is why
+Orland's first package is a 2-ship (`TORNADO` two left), Vaernes' last is a
+3-ship, and every Russian package is a 6-ship. Sizing the flight this way cut
+the fresh strike total to 28 vs the capture's 28 and lifted the captured bases
+to 19/26 (was 18); before, six-ship AF_KILL packages consumed 48 strike
+airframes against the capture's 33 and dried the bases early.
+
+Remaining strike residuals: NATO `INTERD` misses `Rokland` (Molde stock is
+still slightly over-consumed), and the Russian `INTERD`/`SEAD` bases are
+`Vaernes` instead of `Narvic`/`Bodo`. The latter points at the reservation
+type list: `0xcc8bc` sums eligible airframes over the mission type list, so a
+base can be exhausted by a role even when the flown airframe is a different
+type. Our `take_airframes` reserves the flown type only.
 
 **Implemented.** `campaigngen.cpp` now builds each area's full label-kind
 list and carries the `CV` health from the previous state, and applies
