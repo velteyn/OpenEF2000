@@ -347,9 +347,15 @@ records carry a type byte at `+0xb` matching the mission code (5/6/7) and the
 those entries and needs the list builder's data. The four lists
 `0x190778/77c/780/784` are only ever *cleared* by direct stores
 (`0xbec79`, `0xbee99`, `0xbf082`); the builder appends through the address
-(`*ptr`), which the disassembly does not resolve to a direct store, so the
-populating function is `0xaa913`/`0xbb150`/`0x106ab0` writing via their
-pointer arguments.
+(`*ptr`), which the disassembly does not resolve to a direct store.
+
+The builder chain is now confirmed: `0xaa913` is only a two-byte string copy,
+and `0xbb150` calls `0x4bf0c` -> `0x4bd00`, which allocates each 0x38-byte
+area and fills `+0xb`/`+0x2a` from `0x4b948` (`loadtarg` record[0]/[+2]) and
+the element array from `0x4b970`. So the area list, and therefore every
+`+0xb`/`+0x2e`/health value, is produced by the `loadtarg` table at
+`0xbecd4`; the scheduler lists are then derived from it. The table is the
+single input for the remaining strike/base/value gaps.
 
 **The strike count is target-driven, not base-major.** The capture's NATO
 `AF_KILL` packages per base are Rygge 5, Gardemoen 1, Molde 3, while the
