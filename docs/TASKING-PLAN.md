@@ -336,6 +336,21 @@ kind into `+0xb` (0/1/2) and then stores the result of `0x1e384`/`0x1e3d8`/
 `0x1e428` into `+0xc`. So `+0xc` is another field of the same input table,
 which is why it cannot be derived from the aircraft types.
 
+**The extra Russian `AF_KILL` package is not label-derived.** Kristiansand
+(2 packages) and the 3-package airfields have these `.ssd` statistics:
+
+| area | model | live labels | distinct | HAS2 | HANGAR8 | TILE_ROOF | CYL_VESS | RUNWAY |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Kristiansand | airfld_1 | 14 | 7 | 0 | 3 | 4 | 2 | 1 |
+| Rygge | ryggeq | 14 | 8 | 4 | 2 | 1 | 3 | 1 |
+| Vaernes | trond | 15 | 7 | 1 | 6 | 0 | 2 | 2 |
+| Orland | orland | 12 | 6 | 0 | 3 | 4 | 2 | 1 |
+| Bodo | bodo | 14 | 8 | 2 | 3 | 2 | 1 | 1 |
+
+Orland (12 labels, 6 distinct) flies 3 packages while Kristiansand (14, 7)
+flies 2, so no count, distinct-type, or per-kind statistic separates them.
+The per-target cap is the runtime `+0x2e` field, not the label table.
+
 **`0xda39c`'s list is `0x190778`.** Traced through the call chain:
 `0xca100` passes `esi = 0x190778` to `0xcc84c`; `0xcc84c` counts it with
 `0xca0c0` and calls `0xcc6ac(eax=edi, ecx=esi)`; `0xcc6ac` stores `ecx` and
