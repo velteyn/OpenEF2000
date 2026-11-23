@@ -118,6 +118,16 @@ Our generator currently builds `TIMESLOT` rows after tasking. A1 therefore
 also moves the per-base skeleton and reservation helpers ahead of the air
 tasking, or exposes an equivalent slot-stock query to the base scan.
 
+**`.ssd` label table is decoded; the template is not raw file data.** The
+label table starts with a `31 00 <count:word>` marker and then `<count>`
+20-byte records (`name[8], pad2, kind:word, x:int32, y:int16, z:int16`).
+`airfld_1`/`trond`/`ryggeq`/`orland` carry 30/31/32/32 records. The element
+template that `0x4b970` consumes is a **runtime 21-byte array** built by the
+shape loader (`0xf8118`/`0xf81c4`), not a table stored in the `.ssd`; the file
+bytes before the label table are shape geometry/bytecode. So the type chars and
+`shape->[2]` must come from the loader, either emulated or dumped from guest
+memory, not parsed directly.
+
 **Route 1 (label kind as element type) fails.** Applying `0xd9bd0` to the
 `.ssd` label kind drops the captured `Rokland`/`Trofors Tn` bridges while
 keeping a dozen non-captured rigs and bridges; the label kind is the element
