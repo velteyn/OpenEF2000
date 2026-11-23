@@ -145,6 +145,30 @@ CAP landings that depend on basing.
 
 Acceptance: 450 rows; all CAP takeoffs and landings exact.
 
+### B3. Element values and the low component
+
+Testbench-confirmed so far:
+
+- `0xd8ac0` repairs damaged elements: for every element with value < 100,
+  add `rng % 10` (or `rng % 35` for element types `0x35` and `0x37`), then cap
+  at 100. The `%5` branch in the decompile did not trigger for the container,
+  building or C2 element types tested.
+- `0xd9bd0` is the per-type strength table; many container/town classes are 0,
+  so they are never live.
+- `0xcc624` liveness is `value > 50 && strength != 0 && counter < 4` and a
+  non-0xFF/0xFE type.
+- `0xd88b4` writes the thousands word (`+0x32 = (rand%5+1)*1000`) and
+  `+0x34 = (site+0x30 >> 16) / 2`; the SSNAME writer emits only `+0x32`.
+- The captured low digits are not a function of the value draw or the total
+  label count: airfields with the same 30 labels span damage 7..18, and the
+  same draw state gives different low digits.
+
+Next probe: the source of `site+0x30` before `0xd88b4`. The config loader
+`0x1f83c` reads the per-site element count and values from the campstat
+config; that is the likely origin of the low component. Use the testbench to
+call `0xd88b4` with a crafted `+0x30` and confirm the transformation, then
+locate the loader input.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
