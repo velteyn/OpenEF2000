@@ -163,6 +163,15 @@ Testbench-confirmed so far:
   label count: airfields with the same 30 labels span damage 7..18, and the
   same draw state gives different low digits.
 
+**Phase order and the stream shift.** `0xbec20` runs, in order:
+`0xd8710` (zone allegiance) → `0xd88b4` (values/strengths) → `0xbe9c4`
+(shuffle the 24-class priority array) → `0xf8388` (sort the site list by it) →
+`0xd8ac0` (repair) → `0xd94ac` (clear destroyed elements). Under the testbench,
+`0xd8ac0` consumes **exactly one RNG draw per damaged element** (1/2/3/4
+elements → 1/2/3/4 draws), which is the global low-digit shift the `ab-*`
+series shows. The low component itself is not written in this block, so it is
+either carried from the input or assigned by a later pass.
+
 **A/B captures expose the relation.** All the `ab-*` runs share the
 fixed-clock seed and differ only in Vaernes's element/label count:
 
