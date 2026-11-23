@@ -1029,10 +1029,10 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             if (label.kind < 106 && label.kind != 56) candidates.push_back(&label);
         }
         if (candidates.empty()) continue;
-        // The element subset is a stable property of the installation, so it
-        // must not consume random numbers: the campaign RNG stream is shared
-        // with every later phase.
-        const int want = 2 * (1 + static_cast<int>((area.x + area.y) % 3));
+        // Keep up to six target elements per installation; the package size
+        // decides how many are written (2..6). This must not consume random
+        // numbers: the campaign RNG stream is shared with every later phase.
+        const int want = 6;
         const int n = std::min<int>(want, static_cast<int>(candidates.size()));
         for (int i = 0; i < n; ++i) {
             AreaElement element;
@@ -1882,8 +1882,9 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     static const char* const kSlots[] = {"LEAD",  "TWO", "THREE",
                                                          "FOUR", "FIVE", "SIX"};
                     if (!target->elements.empty()) {
-                        const std::size_t n =
-                            std::min<std::size_t>(target->elements.size(), 6);
+                        const std::size_t n = std::min<std::size_t>(
+                            {target->elements.size(),
+                             static_cast<std::size_t>(std::max(ships, 1)), 6});
                         for (std::size_t i = 0; i < n; ++i) {
                             const auto& element = target->elements[i];
                             emit.addv(kSlots[i],
@@ -2173,6 +2174,10 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         static_cast<int>(target->elements.size()), 2, 6);
                 }
                 if (role == "SEAD") strike_ships = 6;
+                // A western strike flight is at most four ships and an eastern
+                // one six; the package can only be smaller when the base has
+                // fewer airframes of the chosen type left.
+                const int ship_cap = req.side == std::string("RUSSIAN") ? 6 : 4;
                 // Interdiction and SEAD are area-major: each area in campaign
                 // order gets one package, and the base is the first fit in the
                 // role's ranked base order that can reach the area and actually
@@ -2189,9 +2194,10 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         oit != role_base_order.end() ? oit->second
                                                      : bases_by_side[req.side];
                     const auto types = strike_types(req.side);
+                    const int need = std::min(strike_ships, ship_cap);
                     auto can_supply = [&](const GenBase* b) {
                         for (const auto& t : types) {
-                            if (unused_at(b, t) >= strike_ships) return true;
+                            if (unused_at(b, t) >= need) return true;
                         }
                         return false;
                     };
@@ -2224,6 +2230,19 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 side = base->side;
 
                 const std::string type = choose_flight_type(base, role);
+                if (strike_role) {
+                    // The capture flies as many ships as the base still holds
+                    // of the chosen type, up to the western/eastern cap. A
+                    // two-airframe remainder is why Orland's first package is
+                    // a 2-ship.
+                    const int avail = unused_at(base, type);
+                    strike_ships = std::clamp(std::min(ship_cap, avail), 2,
+                                              ship_cap);
+                    if (target != nullptr && !target->elements.empty()) {
+                        strike_ships = std::min<int>(
+                            strike_ships, target->elements.size());
+                    }
+                }
                 const std::string escort = choose_flight_type(base, "ESCORT");
 
                 // Extra flights are only flown when the airfield still holds
