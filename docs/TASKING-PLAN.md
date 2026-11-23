@@ -271,10 +271,27 @@ record[+2]` from `0x4b910` → `0xaf9d0`/`0xafa20` (the `ss\loadtarg` table in
 end in a `;class` comment (`;40`, `;47`, ...), but using that comment would
 make the special set match no area and leave every value at 1000, while the
 captures draw thousands for ~50 areas. So `record[0]` is the **shape/model
-class**, not the `;class`, and `+0x2a` is the shape's element count. Mapping
-`record[0]` needs the shape-table builder (`0x4b748`/`0x4b8a8`), which is the
-next read target; the text table alone cannot supply the inter-pass count or
-the `0xda39c` limit.
+class**, not the `;class`, and `+0x2a` is the shape's element count.
+
+The record format is now decoded: `0x4b970` (`TARGETS` / `TARGET_AREA_DATA`,
+with the `targpos` element) walks the record returned by `0x4b910` as a short
+array and writes 21-byte elements: `element[0] = (char)*psVar4` (type),
+`+7/+9/+b` = the signed x/y/z (rotated for shapes 0xb4/0xb5/0x10e), `+0x11` =
+heading, and the element's first non-zero short is the start of the sequence.
+`0x4b948` reads the record header: `+0xb = record[0]` (the class) and
+`+0x2a = record[+2]` (the element count), so `+0xb` is the target record's
+class byte, not the `.sss` label list's first kind (airfld_1 starts at 55) and
+not the table `;class` (40-47). The remaining unknown is the header byte
+written into `DAT_00475a90` by the `loadtarg` builder. `0x4b948` and `0x4b970`
+look up **named records** in that database: the literal `TARGET_AREA_DATA`
+(0x164458) supplies `+0xb`/`+0x2a`, `TARGETS` (0x16446c) supplies the element
+shorts, and `targpos` (0x164488, via `0xab4ba`) selects an area's slice. The
+database is **not shipped**: a raw `grep -abi loadtarg` over `DID.DAT`,
+`DID1ST.DAT`, `EF2000OLD DOS/DID.DAT` and the TACTCOM ISO finds nothing (the
+only hit is the error string inside the executable), and no `ss\loadtarg.c`
+exists on disk. It is therefore generated at start-up or by the original
+installer, so the class byte cannot be read statically from the shipped
+artifacts.
 
 Turning off the knob requires a guest memory dump of the site records /
 victory loop at generation (`0xca2e0`, `0xcd620`, `+0xb`, `+0x2e`), because
