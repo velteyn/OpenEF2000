@@ -70,12 +70,30 @@ Implementation next: build a `(base, target)` plan per side/role from this
 loop, then emit the strike missions from that plan instead of the hardcoded
 `kRoles` counts.
 
-Experiment (reverted): emitting strikes from a `(base, target)` plan with the
-real quota table but the current 191-reach target lists overproduces badly —
-NATO INTERD 14 targets, Russian INTERD 39, NATO AF_KILL 6 at Rygge. The missing
-filter is `0xcc688` → `0xca2e0`/`0xcc650`, which decides whether a target still
-has worthwhile elements before the quota loop. The next probe is those three
-functions; the 191 rule is only a rough stand-in.
+Corrected filter chain (REA follow-up):
+
+- `0xcc688` is `(ca2e0 == 0) && (cc650 != 0)` — `ca2e0` is a **veto**, not an
+  accept. `cc650` counts live elements with
+  `e[0x14] < 4 && e[5] > 50 && e[6] != 0` and a non-0xFF/0xFE type.
+- `ca2e0` is per site class. Generic classes (`0x00,0x05,0x0b,0x13,0x1d,
+  0x26,0x2b,0x39,'O','V'`) are vetoed when fewer than 40% of live elements
+  have value <= 25; `'1'` uses a 0.65 threshold and a live `'7'/'5'` element;
+  `'I'` passes when a live `'K'/'M'` element exists. On turn 1 most generic
+  classes are vetoed, which is what collapses the interdiction set.
+- The tasking list is the **global site list**, sorted by the 24-class priority
+  array at `0x1907ee` (`'1','9','I','V',0x26,...`), not filtered by side.
+  Enemy ownership is the 40x40 zone-allegiance map at `0x18db8a`, written over
+  the config allegiance by `0xd88b4`.
+- Base stock is per aircraft type: `base+0x33[type]` capacity minus
+  `base+0x37[type]` committed, incremented by `cb32c` on success. The slot
+  test is static (`base+0x48 > 2 * #types`); slots are never marked busy. So
+  Rygge stops when a required type's stock is exhausted, not because of the
+  timetable.
+
+Consequence: exact target filtering depends on the per-element **value**
+(`e[5]`, the low target-value/damage component) and the zone map. B3 therefore
+moves ahead of A1. The quota table and the base stock bookkeeping can be
+implemented now; the target veto needs the element-value model.
 
 Architectural dependency: the base split needs the timetable **before**
 tasking. `cb5f0` reserves time-slot rows while it tests a base, so Rygge stops
