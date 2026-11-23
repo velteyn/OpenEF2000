@@ -879,13 +879,14 @@ interdiction and SEAD packages go through `0xc6044` instead. Exact strike
 takeoff parity therefore also depends on reproducing the full tasking RNG
 order, not just the formula.
 
-The strike path is a pair scheduler. `0xca100` dispatches the tasking mode,
-`0xccdcc` creates each package twice with a pair counter of 0 and 1, and the
-counter becomes the preferred row `counter * round(252 / spacing)` on its way
-through `0xcbf44` and `0xc2474` into `0xc3260`. The absolute start of each pair
-comes from the campaign-level tasking buffers at `0x190778`/`0x190784`/
-`0x1907a0`, which the earlier tasking draws fill. Until that RNG order matches,
-the strike pair offsets are decoded but the pair's place in the turn is not.
+The CAP pair scheduler is `0xccdcc`. `0xca100` dispatches the tasking mode,
+`0xccdcc` creates each CAP mission twice with a pair counter of 0 and 1, and
+the counter becomes the preferred row `counter * round(252 / spacing)` on its
+way through `0xcbf44` and `0xc2474` into `0xc3260` — the two 252-minute CAP
+waves. The absolute start of each pair comes from the campaign-level tasking
+buffers at `0x190778`/`0x190784`/`0x1907a0`, which the earlier tasking draws
+fill. The strike roles use separate schedulers (`0xcc6ac`, `0xce930`, …);
+their package counts come from the target blocks, not from this CAP quota.
 
 The generator now builds this timetable: per-base rows (fifteen, two or one
 minute), a fixed row array with takeoff and landing reservations, CAP sorties
