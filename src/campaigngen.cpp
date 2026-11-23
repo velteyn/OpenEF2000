@@ -198,10 +198,27 @@ std::vector<std::array<int, 4>> build_strike_route(
                 const int p = std::max(0, std::atoi(pre));
                 for (int i = 0; i < p; ++i) rng.next();
             }
+            if (std::getenv("OPENEF2000_DUMP_CORRIDOR") != nullptr) {
+                CampaignRng probe = rng;
+                std::fprintf(stderr, "CORRW\t%d\t%d\t%d\t%d\tn%d", base.x, base.y,
+                             target.x, target.y, n_corr);
+                for (int i = 0; i < 12; ++i)
+                    std::fprintf(stderr, "\t%u", probe.next());
+                std::fprintf(stderr, "\n");
+            }
             const std::uint32_t r1 = rng.next();
-            const int out_i = static_cast<int>(r1 % static_cast<std::uint32_t>(n_corr));
             const std::uint32_t r2 = rng.next();
-            const int eg_i = static_cast<int>(r2 % static_cast<std::uint32_t>(n_corr));
+            const int bits = std::getenv("OPENEF2000_CORRIDOR_BITS") != nullptr
+                                 ? std::atoi(std::getenv("OPENEF2000_CORRIDOR_BITS"))
+                                 : 0;
+            auto pick = [&](std::uint32_t v) {
+                std::uint32_t x = v;
+                if (bits == 1) x = v & 0xFFFFu;
+                else if (bits == 2) x = v >> 16;
+                return static_cast<int>(x % static_cast<std::uint32_t>(n_corr));
+            };
+            const int out_i = pick(r1);
+            const int eg_i = pick(r2);
             if (std::getenv("OPENEF2000_DUMP_CORRIDOR") != nullptr) {
                 std::fprintf(stderr, "CORR\t%d\t%d\t%d\t%d\tn%d\tr%08x,%08x\to%d\te%d\n",
                              base.x, base.y, target.x, target.y, n_corr, r1, r2,

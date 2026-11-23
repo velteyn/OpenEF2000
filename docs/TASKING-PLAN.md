@@ -451,9 +451,16 @@ fixed-clock capture gives:
 | 50 | **9/21** | 6/21 |
 
 So the corridor rule is close and the tasking stream is offset by roughly
-38-50 draws. A per-package pre-draw (`OPENEF2000_CORRIDOR_PRE`) does not fix
-the residual: `pre=1, skip=0` gives outbound 8/21 and never accumulates to 21,
-so the difference is not a constant extra draw per package. `OPENEF2000_DUMP_CORRIDOR`
+38-50 draws. The pick is RNG-driven, not a feature: three consecutive packages
+with the *same* base/target and the same six candidates chose outbound 4, 1, 4
+and egress 1, 4, 0. `OPENEF2000_DUMP_CORRIDOR` now also prints a 12-draw window
+from the current state; the first aligned package matches at skip 38, but the
+second already diverges (capture `(1,4)`, our window has no `(1,4)` at any of
+the next 12 positions), so the original consumes a different number of draws
+*between* packages. Using the low 16-bit word for the picks gives 6/6 at skip
+0 but 5/3 globally (`CampaignRng::range` low word), so it is not the rule. A
+per-package pre-draw (`OPENEF2000_CORRIDOR_PRE`) also fails to accumulate:
+`pre=1` gives 8/21, never 21. `OPENEF2000_DUMP_CORRIDOR`
 prints each package's base/target, candidate count, raw draws and chosen
 indices for per-id comparison. The residual tracks the mission order, which
 still differs (28-29 packages vs 26), so the corridor cannot reach 21/21 until
