@@ -345,6 +345,35 @@ thousands uniform over 1–5 rather than the captured 298/195/50 skew. So
 `site+0xb` is not the target `;class` or its slot representative; it is the
 `loadtarg` record[0] field.
 
+**The Russian strike set is deterministic and identical in all three
+captures.** Fixed, fresh and tactcom all fly exactly:
+
+| role | target | base | first flight |
+|---|---|---|---|
+| AF_KILL | Kristiansand ×2 | 8 | 6 SU35 |
+| AF_KILL | Rygge ×3 | 6 | 6 SU35, 6 SU35, 6 SU34 |
+| INTERD | Oppdal | 12 | (v_suptwn) |
+| SEAD | Blaho, Salekinna | 9 | EWR sites |
+
+So the Russian `AF_KILL` count is **5**, not the hard-coded 6, and the bases
+are 8×2 then 6×3. Setting `kRoles` to 5 alone makes the fresh role counts and
+strike total match (28/28), but the generator then flies 4 packages from base
+8 (switching SU35→SU25) and 1 from base 6, and the fixed timetable drops
+450→446. The base must advance when the *primary* strike type (SU35) is
+exhausted, not when every type is: at base 8 the capture stops after the two
+SU35 packages and moves to base 6 rather than using the base's SU25s. Count
+and per-type stock order therefore have to change together; reverting the
+count keeps the exact 450/450 fixed timetable.
+
+**The fresh 543/543 was a self-replay, not a fresh result.** The
+`EF2000OLD DOS/CAMPAIGN.CG` is byte-identical to the fresh capture (same
+header seed 1795287667), and `--campaign-generate` defaults the state to
+`data/CAMPAIGN.CG`. Pointing `--data` at that install therefore replays the
+capture as its own input and reports 543/543 values. With the same `.ssd`
+models but no `CAMPAIGN.CG` in the data dir, the fresh values are **267/543**.
+The low component is carried state; it is not computed by a damage formula
+that the shipped `CONFLICT.CG` can seed.
+
 **The extra Russian `AF_KILL` package is not label-derived.** Kristiansand
 (2 packages) and the 3-package airfields have these `.ssd` statistics:
 
