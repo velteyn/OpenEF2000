@@ -2287,6 +2287,24 @@ int main(int argc, char** argv) {
                   text("awacs") == "No" && text("jstars") == "Yes" &&
                       text("refuel") == "No");
         }
+        // Ground parity against the shipped scenario: the fixed-clock seed
+        // (829929601) reproduces the captured 2519 GB units with the default
+        // inter-pass count. This is a parity assertion, not just determinism.
+        check("fixed seed reproduces 2519 ground units", [&] {
+            ef::GenSettings s;
+            s.seed = 829929601u;
+            s.difficulty = scenario.difficulty;
+            s.world_status = {0, 0, 0, 2};  // CLI default turn
+            s.between_draws = 9;
+            ef::GeneratedCampaign c;
+            std::string e;
+            if (!ef::generate_campaign(scenario, nullptr, table, s, &c, &e))
+                return false;
+            int gb = 0;
+            for (const auto& m : c.state_mobiles)
+                if (m.kind == "GB") ++gb;
+            return gb == 2519;
+        }());
         // The 0xbd96c mapping is side-locked: western sides only field
         // Patriot/Rapier/Vulcan, eastern sides only SA-11/SA-6/ZSU.
         check("defence weapons follow the side", [&] {

@@ -319,9 +319,14 @@ roles, gated on the base's per-type capacity/committed arrays
 | `0x10` | `0xcd2dc` | 0x20/0x21 = 32/33 | R767 / IL78M → REFUELLER_KILL |
 | `0x11` | `0xcd384` | 0x22 = 34 | J767 → JSTARS_KILL |
 
-So `0xca100`/`0x109d44` do not carry the strike base order: the strike
-packages come from `0xccdcc` (base-major) over the site list sorted by `+0xb`
-(`0xf8388`), which is the `loadtarg` class byte again.
+So `0xca100`/`0x109d44` do not carry the strike base order. Correction to the
+earlier note: `0xccdcc` receives its own base list at `0x190778`, not the
+`+0xb`-sorted site list at `0x1907a8`. That list is built before the scheduler
+(`0xd9e8c` computes a per-base proximity score at `base+0x27`, dividing each
+base's summed distance to nearby same-side bases by the side total;
+`0xcbda4` cross-links `base+0x31`). The order is therefore the `0x190778`
+builder's order/score, still not the target `;class`; it remains to be read
+from the list builder rather than from the `+0xb` sort.
 
 **The tasking dispatcher (`0xca100`) runs two passes.** `0xbec20` calls it
 once per mission type (15/16/17 on the stack) with the lists at
