@@ -75,16 +75,15 @@ table unlocks:
       calls the side/victory evaluation consumes one draw per side (nine in
       the shipped campaign); the second roster is written. With the first pass
       in the stream the second pass starts at draw 4458 of the fixed-clock
-      capture and reproduces **2519/2519 units** and **510/543 area
+      capture and reproduces **2519/2519 units** and **543/543 area
       compositions**. Set `OPENEF2000_DUMP_GROUND=1` to print the three RNG
       states.
-- [ ] **Remaining ground edge cases.** Class 63 (EWR, 29 of 31) has the right
-      unit totals but a different type/order; the special stations 192, 194
-      and 195 (one each) and one class-101 town also differ. Fixing these
-      shifts the stream, so each needs its own draw structure. Current
-      air-defence result: 479 missions against 476, with unit totals
-      Vulcan 75/73, Patriot 191/193, Rapier 59/59, SA-6 236/236,
-      SA-11 337/337, ZSU 91/89.
+- [x] **Ground edge cases.** Station 192 has two groups; stations 192, 193 and
+      195 *draw* their units per group instead of fixing them at two. The
+      discarded first pass keeps the older fixed-two shape so the measured
+      second-pass start state stays at draw 4458; the authoritative second
+      pass draws. Result: 2519/2519 units, 543/543 compositions, 476/476
+      air-defence missions, and all seven unit totals exact.
 
 ## 2. Strike routes
 

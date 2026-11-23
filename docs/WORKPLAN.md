@@ -43,16 +43,15 @@ long-term gaps; this file is updated as each step lands, in the spirit of the
       side-major AF_KILL/INTERD and SEAD.
 - [x] Create INTC and CAP from merged, base-index-sorted plans; run the
       remaining roles in the captured block order. Mission ids now match the
-      capture up to a constant `+3` (the air-defence surplus) through the
-      support blocks.
-- [ ] Fix the last three air-defence missions (479 vs 476). They trace to the
-      ground type draws at class 63 (EWR), stations 192/194/195 and one
-      class-101 town, which still differ while unit totals match. This is the
-      remaining key to id alignment.
+      capture **exactly** through the support blocks (489–688) and the first
+      airfield-denial block.
+- [x] Fix the air-defence surplus (479 vs 476). Stations 192/193/195 draw
+      their unit count and station 192 has two groups; the second roster now
+      gives 2519/2519 units and 543/543 compositions.
 - [ ] Align the per-mission RNG draws (CAP boxes, corridors, route jitter) so
-      the corridor choice, not just the mission order, matches. The capture's
-      corridor choice is a uniform draw pair; ours sits at a different stream
-      position because these formulas still differ.
+      the corridor choice, not just the mission order, matches. Some captured
+      corridors now match exactly (e.g. package 693's outbound leg), but the
+      draw position still slips within the strike blocks.
 
 ## Parked
 

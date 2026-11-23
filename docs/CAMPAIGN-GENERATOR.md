@@ -429,10 +429,11 @@ CAP and INTC are consumed in **base index order**, so the sides interleave
 (base 0 Swedish, 1–5 NATO, 6 Russian, 7 Swedish, …); a per-side loop cannot
 reproduce the ids. The generator now creates INTC and CAP from a merged,
 index-sorted plan and runs the remaining roles in the block order above.
-Against the capture the ids differ only by a constant `+3`, because our
-air-defence pass still emits 479 missions instead of 476; the ordering and
-per-block counts then line up through the support blocks. Strike blocks still
-differ where the package counts differ (`AF_KILL`/`INTERD` 29 vs 26).
+With the ground/air-defence correction the ids now match the capture
+**exactly through every support block** (INTC 489–514, AWACS 515–516, CAP
+517–678, support 679–688) and through the first airfield-denial block. Strike
+blocks still diverge where the package counts differ (`AF_KILL`/`INTERD`
+29 vs 26).
 
 ### 5.3b Corridor source: `NAVIG.NAV`
 
@@ -750,10 +751,18 @@ This yields the captured totals: ~50% trucks, 50/30/20 type weights by side,
 24 units at an airfield (8 groups × 3), 3 or 6 at a town (3 groups × 1..2),
 4 or 8 at a bridge (4 groups × 1..2), 1 or 2 at a tunnel or EWR site. The
 double pass reproduces **2519 ground units exactly** and the **composition of
-510 of 543 areas**; the 33 residuals are class 63 (29 EWR sites) and the four
-special stations 192/194/195 plus one class-101 town. Set
-`OPENEF2000_DUMP_GROUND=1` to print the RNG state before, between and after
-the two passes.
+all 543 areas**. Set `OPENEF2000_DUMP_GROUND=1` to print the RNG state before,
+between and after the two passes.
+
+Three classes do **not** fix their units at two. Station 192
+(`stpete_s.sss`) has two groups and draws one or two units per group;
+stations 193 (`s_stock.sss`) and 195 (`s_helsin.sss`) also draw the unit
+count, so the draw is consumed even when the result is two. The first
+(the discarded) pass keeps the older fixed-two shape: with it the measured
+second-pass start state lands exactly on draw 4458, and the authoritative
+second pass then uses the drawing rules. That correction fixes the remaining
+EWR and station compositions and removes the three surplus air-defence
+missions (476 vs 476).
 
 The supershapes of the static town models (`v_*`, `f_*`, `ctydoc_i`,
 `tun_*`, `s_*`) are not shipped in either archive. The generator falls back to
@@ -791,21 +800,21 @@ of the format:
 The clock, value and ground phases are now exact. With the seed
 `829929601` the first pass starts after 76 draws, ends at 4449, the nine
 inter-pass draws land on 4458, and the second pass starts there. Its unit
-types match the capture in 510 of 543 areas.
+types now match the capture in all 543 areas.
 
 ### 8.3c Air-defence measurements
 
 | | Captured | Generated |
 |---|---:|---:|
-| Air-defence missions | 476 | 479 |
-| Vulcan units | 73 | 75 |
-| Patriot units | 193 | 191 |
-| Rapier units | 59 | 59 |
-| SA-6 units | 236 | 236 |
-| SA-11 units | 337 | 337 |
-| ZSU-23-4 units | 89 | 91 |
+| Air-defence missions | 476 | **476** |
+| Vulcan units | 73 | **73** |
+| Patriot units | 193 | **193** |
+| Rapier units | 59 | **59** |
+| SA-6 units | 236 | **236** |
+| SA-11 units | 337 | **337** |
+| ZSU-23-4 units | 89 | **89** |
 | Ground units, all types | 2519 | **2519** |
-| Ground compositions exact | — | **510 / 543 areas** |
+| Ground compositions exact | — | **543 / 543 areas** |
 
 ### 8.3d Timetable rows and takeoff slots
 
@@ -987,20 +996,21 @@ Verified against captured runs. Two comparisons:
 | Replay parameter | `--campaign-seed <header>` `--campaign-offset 0` | same |
 | World status | **0 0 0 2 16 336 exact** | carried forward |
 | Ground units | **2519 vs 2519** | carried forward |
-| Air-defence missions | 479 vs 476 | 476 vs 476 |
+| Ground compositions | **543 / 543 areas** | carried forward |
+| Air-defence missions | **476 vs 476** | 476 vs 476 |
 | Air missions | 229 vs 226 | 229 vs 226 |
 | Sea supply | 13 vs 13 | 13 vs 13 |
 | Flights | 265 vs 263 | 265 vs 263 |
 | FLAK boxes | 99 vs 83 | 99 vs 83 |
 
-Group totals now match within two units (Vulcan 75/73, Rapier 59/59,
-SA-6 236/236, Patriot 191/193, SA-11 337/337, ZSU 91/89). The second column
-uses a state whose units had already been converted, so its larger spread is
-the missing attrition pass, not the tasking.
+Ground group totals now match exactly (Vulcan 73/73, Rapier 59/59, SA-6
+236/236, Patriot 193/193, SA-11 337/337, ZSU 89/89). The second column uses a
+state whose units had already been converted, so its larger spread is the
+missing attrition pass, not the tasking.
 
-Not yet byte-exact: the per-area order in which the value draws are taken, the
-mobile-to-area link table, the turn-to-turn production/attrition mix, patrol
-geometry, and the exact area tail order.
+Not yet byte-exact: the per-flight tasking draw order after the support
+blocks (strike corridors and patrol geometry), the mobile-to-area link table,
+the turn-to-turn production/attrition mix, and the exact area tail order.
 
 ## 10. Reconstruction plan
 

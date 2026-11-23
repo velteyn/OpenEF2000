@@ -1013,15 +1013,24 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         for (const auto& m : state_mobiles) {
             if (m.kind != "GB") base.push_back(m);
         }
-        auto build_roster = [&]() {
+        auto build_roster = [&](bool corrected) {
             std::vector<ScenarioMobile> rebuilt = base;
             int next_id = first_id;
             for (const auto& area : campaign.areas) {
                 if (area.sites.empty()) continue;
                 const int side = side_code(area.side);
                 if (side < 0) continue;
-                const int groups = static_cast<int>(area.sites.size());
-                const int units = units_per_group(area.type, rng);
+                int groups = static_cast<int>(area.sites.size());
+                int units;
+                if (corrected && (area.type == 192 || area.type == 193 ||
+                                  area.type == 195)) {
+                    // The two special stations and the Helsinki model draw
+                    // their units per group instead of fixing them at two.
+                    units = 1 + static_cast<int>((rng.next() >> 16) & 1u);
+                } else {
+                    units = units_per_group(area.type, rng);
+                }
+                if (corrected && area.type == 192) groups = 2;
                 const bool dump_detail =
                     std::getenv("OPENEF2000_DUMP_GROUND_DETAIL") != nullptr;
                 for (int g = 0; g < groups; ++g) {
@@ -1070,7 +1079,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         };
         if (std::getenv("OPENEF2000_DUMP_GROUND") != nullptr)
             std::fprintf(stderr, "GROUND\tpre\t%08x\n", rng.state());
-        state_mobiles = build_roster();  // first pass, discarded
+        state_mobiles = build_roster(false);  // first pass, discarded
         if (std::getenv("OPENEF2000_DUMP_GROUND") != nullptr)
             std::fprintf(stderr, "GROUND\tpass1\t%08x\n", rng.state());
         // Between the two calls the side/victory evaluation consumes one draw
@@ -1078,7 +1087,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         for (int i = 0; i < 9; ++i) rng.next();
         if (std::getenv("OPENEF2000_DUMP_GROUND") != nullptr)
             std::fprintf(stderr, "GROUND\tbetween\t%08x\n", rng.state());
-        state_mobiles = build_roster();  // authoritative second pass
+        state_mobiles = build_roster(true);  // authoritative second pass
         if (std::getenv("OPENEF2000_DUMP_GROUND") != nullptr)
             std::fprintf(stderr, "GROUND\tpass2\t%08x\n", rng.state());
     }
