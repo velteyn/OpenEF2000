@@ -761,6 +761,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         out_area.side = area.side;
         out_area.airfield1 = area.airfield1;
         out_area.airfield2 = area.airfield2;
+        out_area.value = area.value;
         campaign.areas.push_back(std::move(out_area));
         listed.emplace(area.name, &area);
     }
@@ -802,13 +803,19 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         // no random number.
         const bool valued = is_airfield_type(area.type) ||
                             is_port_type(area.type) || area.type == 204;
+        // `campstat.cg` supplies the low component; `0xd88b4` only replaces
+        // the thousands when the campaign is fresh. Carry an input low part
+        // (e.g. 982) and fall back to the class heuristic only when the input
+        // has none, which is what the round CONFLICT.CG seed does.
+        int site = area.value % 1000;
+        if (site == 0)
+            site = valued ? 1000 - damage_for(area.type, area.side) : 1000;
         if (!valued) {
-            area.value = 1000 - damage_for(area.type, area.side);
+            area.value = site;
         } else {
             const std::uint32_t state = rng.next();
             const int draw = static_cast<int>((state >> 16) & 0xFFFFu);
             const int thousands = (draw % 5) * 1000;
-            const int site = 1000 - damage_for(area.type, area.side);
             area.value = thousands + site;
             if (std::getenv("OPENEF2000_DUMP_DRAWS") != nullptr) {
                 std::fprintf(stderr, "DRAW\t%s\t%u\t%d\n", area.name.c_str(),

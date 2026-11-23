@@ -163,6 +163,14 @@ Testbench-confirmed so far:
   label count: airfields with the same 30 labels span damage 7..18, and the
   same draw state gives different low digits.
 
+**Implemented carry rule.** `campstat.cg` supplies the low component, so the
+generator now carries the input area value instead of inventing one:
+a nonzero input low part survives the thousands draw, unvalued areas with no
+input damage stay at 1000, and the class heuristic is only a stand-in when the
+input is round (the shipped `CONFLICT.CG` seed). Replaying the capture as the
+input carries **496/543** low components. The fresh seed's round values are
+why its lows cannot match the capture without the packed `campstat.cg`.
+
 Next probe: the source of `site+0x30` before `0xd88b4`. The config loader
 `0x1f83c` reads the per-site element count and values from the campstat
 config; that is the likely origin of the low component. Use the testbench to
