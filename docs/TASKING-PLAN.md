@@ -308,6 +308,21 @@ Because the weapon rule itself matches `0xbd96c`, this mix is the *symptom* of
 the stream misalignment described above, not a separate weapon assignment law.
 `OPENEF2000_DUMP_GROUND` prints the GB count per pass and the clock state.
 
+**`0xcd184` is the kill-mission scheduler, not strike.** `0xca100` calls
+`0xcd184` with role codes `0xf`/`0x10`/`0x11`; those are the three "kill"
+roles, gated on the base's per-type capacity/committed arrays
+(`base+0x33` vs `base+0x37`):
+
+| role | check | type ids | meaning |
+|---:|---|---|---|
+| `0xf` | `0xcd330` | 0x23/0x24 = 35/36 | E767 / A50 → AWACS_KILL |
+| `0x10` | `0xcd2dc` | 0x20/0x21 = 32/33 | R767 / IL78M → REFUELLER_KILL |
+| `0x11` | `0xcd384` | 0x22 = 34 | J767 → JSTARS_KILL |
+
+So `0xca100`/`0x109d44` do not carry the strike base order: the strike
+packages come from `0xccdcc` (base-major) over the site list sorted by `+0xb`
+(`0xf8388`), which is the `loadtarg` class byte again.
+
 **The tasking dispatcher (`0xca100`) runs two passes.** `0xbec20` calls it
 once per mission type (15/16/17 on the stack) with the lists at
 `0x190778/77c/780/784/790/798/a0/a8`. It first calls `0xccdcc`, the
