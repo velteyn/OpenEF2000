@@ -363,7 +363,17 @@ strike type when the strike flight has taken the primary. Base 8 therefore
 stops after its two Su-35 packages and base 6 flies three (Su-35, Su-35,
 Su-34). The Russian flights are 3,2,3,3,2 against the capture's 2,2,3,3,3
 (13 each). Fresh role counts and strike total are now exact (28/28) and the
-fresh timetable is 451/451. **The `MISSION` sortie field is a reservation count, not a quota.** The
+fresh timetable is 451/451. **Best-effort stock composition was tried and reverted.** Using
+`unused_at(base, type)` as the capacity-minus-committed proxy and emitting
+the strike flight plus up to two further 4-ship type-flights gave the fixed
+NATO `AF_KILL` sorties `3,3,2,2,1,3,3,3,3` (23) against the capture's
+`2,3,3,2,2,3,2,1,1` (19). The timetable stayed 452 vs 450 and the strike
+count 28 vs 26, so the change was neutral on parity and further from the
+capture; it was reverted. The capture's first package at a base flies one
+extra, the next two fly two, but Orland's later packages fly one — a pattern
+the per-type spare count does not reproduce.
+
+**The `MISSION` sortie field is a reservation count, not a quota.** The
 `MISSION PLANE ... %hd %hd %hd` writer (`0xc07ac`) prints `[record+0x12]`,
 which `0xcbf44` sets from `0xcb5c0()`. `0xcb5c0` counts the non-zero 10-byte
 entries in the mission's flight array (`record+6`), and those entries are
