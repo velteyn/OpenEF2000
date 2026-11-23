@@ -1636,17 +1636,6 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             return type == 79 || type == 91 || type == 95 || type == 96 ||
                    type == 127 || type == 142 || type == 143 || type == 204;
         };
-        auto near_friendly = [&](const GenArea& area, const std::string& side) {
-            // Strike planning only reaches installations near the attacker's
-            // airfields; the captures never target the far east from Norway.
-            long best = -1;
-            for (const auto& base : campaign.bases) {
-                if (base.side != side || base.port) continue;
-                const long d = std::abs(base.x - area.x) + std::abs(base.y - area.y);
-                if (best < 0 || d < best) best = d;
-            }
-            return best >= 0 && best <= 191;
-        };
         std::map<std::string, std::vector<const GenArea*>> airfields_of;
         std::map<std::string, std::vector<const GenArea*>> interd_of;
         std::map<std::string, std::vector<const GenArea*>> ewr_of;
@@ -1665,11 +1654,11 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             if (is_airfield_type(area.type)) {
                 airfields_of[area.side].push_back(&area);
             } else if (area.type == 63) {
-                if (near_friendly(area, enemy_of(area.side)))
-                    ewr_of[area.side].push_back(&area);
+                // The base scan enforces the Euclidean reach; keeping the
+                // full list avoids a second, inconsistent distance filter.
+                ewr_of[area.side].push_back(&area);
             } else if (is_interdiction_type(area.type)) {
-                if (near_friendly(area, enemy_of(area.side)))
-                    interd_of[area.side].push_back(&area);
+                interd_of[area.side].push_back(&area);
             }
         }
         // Airfield denial concentrates on the three nearest enemy airfields.
@@ -2194,7 +2183,11 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         oit != role_base_order.end() ? oit->second
                                                      : bases_by_side[req.side];
                     const auto types = strike_types(req.side);
-                    const int need = std::min(strike_ships, ship_cap);
+                    // A base stays viable while it can still fly the smallest
+                    // package (two ships); the actual flight size is clamped
+                    // afterwards. Requiring four here skipped the last areas
+                    // whose base held only a two-airframe remainder.
+                    const int need = 2;
                     auto can_supply = [&](const GenBase* b) {
                         for (const auto& t : types) {
                             if (unused_at(b, t) >= need) return true;
