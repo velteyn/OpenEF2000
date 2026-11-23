@@ -367,6 +367,16 @@ per package; the residual (the third Kristiansand package) is the `0xda39c`
 per-target pool, not the scheduler. This removes the base-major scheduler as
 a route to the strike-count parity.
 
+**`0x109d44` returns flight-composition lists, not the strike base.** The
+immediate lists decoded from the switch are plane type ids: `BL=2` -> {JAS39
+(6), F16 (3)}, `BL=3` -> {F18 (4)}, `BL=4` -> {MIG27 (13), MIG21 (12)},
+`BL=5` -> {F16 (3)}; the default branch returns transports/AWACS/tankers
+(R767 32, E767 35, J767 34, C17 25, HERCULES 24, CHINOOK 29) and the 0x19
+branch the all-types list. These are the *aircraft that fly* a mission, which
+`0xcc8bc` then sums against `base+0x33`/`base+0x37`. Calling `0x109d44` in
+the testbench faults in the game allocator (`0xda500`), so the list cannot be
+enumerated that way without initialising the heap.
+
 So `0xca100`/`0x109d44` do not carry the strike base order. Correction to the
 earlier note: `0xccdcc` receives its own base list at `0x190778`, not the
 `+0xb`-sorted site list at `0x1907a8`. That list is built before the scheduler
