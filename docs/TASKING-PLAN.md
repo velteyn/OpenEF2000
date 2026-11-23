@@ -152,6 +152,39 @@ Our generator currently builds `TIMESLOT` rows after tasking. A1 therefore
 also moves the per-base skeleton and reservation helpers ahead of the air
 tasking, or exposes an equivalent slot-stock query to the base scan.
 
+**`campstat.cg` is a text file in the CAMPAIGN.CG schema, and it exists.**
+`0x1f83c` parses it with the same token reader as `CONFLICT.CG`: `SSNAME`
+records, `MOB`/`PIL`, allegiances, then the 40×40 zone map. The extra part is
+the per-element health block. After an `SSNAME` line the tag is either `ALL`
+(every element value = 100) or `CV` followed by one line of `count` values,
+where `count` is the first trailing SSNAME number (the element count, not a
+fixed 30). `0xd88b4` only forces element values to 100 when
+`DAT_001907b2 != 0`; the generation branch sets `b2 = 0, b4 = 1`, so the values
+come from `campstat.cg`. The shipped `CONFLICT.CG` is all `ALL`, which is why a
+round start has no veto.
+
+A real `campstat`-format state ships with *EF2000 Reloaded*
+(`user/Campaigns/3DFX/Singleplayer/campaign.cg`, 2022): 543 areas, 12 of them
+`CV` with explicit element health (Vaernes 31 values, Orland 32). Its paired
+`mission.cfg` is an independent oracle. The parser used to read a fixed 30
+values, which misaligned the token stream for 31/32-element areas; it now uses
+the element count and round-trips all 543 records (12 CV blocks identical).
+
+**Veto thresholds, confirmed from the image.** `_DAT_0016f9a4 = 0.5` (`'I'`),
+`_DAT_0016f9ac = 0.65` (`'1'`), `_DAT_0016f9b4 = 0.4` (generic). Applying
+`0xcc624` liveness plus the `0xca2e0` veto to the 2022 campaign's CV values,
+**17 of 18 captured strike targets pass**. The single failure (`Sandane`,
+class 98) is a model whose `.ssd` is not in the shipped archives
+(`ss\v_pwrtwn.ssd` is absent), so its element types/strengths cannot be built
+— a data gap, not a rule error.
+
+**Replay result.** Feeding the fixed-clock capture as `--campaign-state` and
+setting `--campaign-offset 3` reproduces **all 543 area values exactly**
+(thousands drawn fresh, lows carried), and ground stays 2519/2519. Air defence
+then collapses (NATO 2 instead of 64) because a plain `CAMPAIGN.CG` has no
+element values, so the state cannot drive the site passes. A state with `CV`
+blocks is required to replay the full file.
+
 **`.ssd` label table is decoded; the template is not raw file data.** The
 label table starts with a `31 00 <count:word>` marker and then `<count>`
 20-byte records (`name[8], pad2, kind:word, x:int32, y:int16, z:int16`).

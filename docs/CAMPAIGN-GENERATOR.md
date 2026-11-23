@@ -261,6 +261,25 @@ equal trailing numbers (`31 31`, `32 32`). The two input numbers are not
 independent fields; our `ScenarioArea::airfield1/airfield2` names are a
 misnomer for what is really one element count.
 
+#### Element health: `ALL` versus `CV`
+
+The game reads the same schema from `campstat.cg` when it regenerates a
+campaign (`0x1f83c`). The only extra syntax is the health block after an
+`SSNAME` line:
+
+```
+SSNAME "Vaernes" RUSSIAN 4970 31 31 CV
+ 10 100 10 100 11 100 ...          ; exactly 31 values, one per element
+SSNAME "Rygge" NATO 4963 32 32 ALL ; every element value is 100
+```
+
+`ALL` fills each element value with 100. `CV` supplies one value per element,
+in label-table order; the count is the element count (the first trailing
+number), not a fixed 30. A round `CONFLICT.CG` is entirely `ALL`, so a fresh
+campaign has no damaged elements. `0xd88b4` only resets values to 100 when
+`DAT_001907b2 != 0`; the generation branch clears it, so values are carried
+from `campstat.cg`. This is the input the `0xca2e0` veto reads.
+
 #### A/B evidence: the low component is a later, element-dependent pass
 
 The fixed-clock harness allows one-input experiments. Changing Vaernes' input

@@ -140,7 +140,12 @@ bool load_conflict(const std::string& path, Scenario* out, std::string* error) {
             const std::string flag = next_token();
             a.cv = (flag == "CV");
             if (a.cv) {
-                for (int i = 0; i < 30; ++i) a.cv_values.push_back(next_int(0));
+                // The CV block carries one value per element. The element
+                // count is the first SSNAME count, not a fixed 30: airfields
+                // run to 31 or 32, and a too-short read would shift the token
+                // stream for every following area.
+                const int count = std::clamp(a.airfield1, 0, 1024);
+                for (int i = 0; i < count; ++i) a.cv_values.push_back(next_int(0));
             }
             c.areas.push_back(std::move(a));
         } else if (head == "MOB") {
