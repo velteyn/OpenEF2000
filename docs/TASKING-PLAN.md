@@ -70,6 +70,13 @@ Implementation next: build a `(base, target)` plan per side/role from this
 loop, then emit the strike missions from that plan instead of the hardcoded
 `kRoles` counts.
 
+Architectural dependency: the base split needs the timetable **before**
+tasking. `cb5f0` reserves time-slot rows while it tests a base, so Rygge stops
+after five packages and the sixth Orland attempt falls through to Gardemoen.
+Our generator currently builds `TIMESLOT` rows after tasking. A1 therefore
+also moves the per-base skeleton and reservation helpers ahead of the air
+tasking, or exposes an equivalent slot-stock query to the base scan.
+
 ### A2. Corridor draw order
 
 With A1 exact, locate the first strike corridor draw and align the number of
