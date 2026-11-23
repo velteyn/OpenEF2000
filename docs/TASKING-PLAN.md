@@ -172,6 +172,14 @@ elements → 1/2/3/4 draws), which is the global low-digit shift the `ab-*`
 series shows. The low component itself is not written in this block, so it is
 either carried from the input or assigned by a later pass.
 
+**Static conclusion.** Every store to `site+0x32` is either the
+`campstat.cg` loader (`0x1fa86`) or `0xd88b4` (fresh thousands); the site sort
+only swaps the field. The generator therefore **carries** the low component
+and never computes it. The `ab-*` relation and global shifts are properties of
+the input state each run loaded, not of the value pass. Exact replay of a
+particular capture needs its `campstat.cg`; without it, a fresh round
+`CONFLICT.CG` can only produce round values.
+
 **A/B captures expose the relation.** All the `ab-*` runs share the
 fixed-clock seed and differ only in Vaernes's element/label count:
 
