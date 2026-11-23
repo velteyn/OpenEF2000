@@ -1,129 +1,81 @@
 # Roadmap
 
-Two products from one engine, built in that order.
+Ordered work for the faithful EF2000 engine. Each item has an acceptance
+criterion measured against the fixed-clock capture
+(`re/out/evidence/campaign-captures/fixedclock-1`) or a second captured run.
+Items are executed in order; anything blocked records the blocking evidence.
 
-1. **OpenEF2000** — an engine that runs the 1995 game faithfully on modern
-   hardware. It ships no game data: the player supplies their own copy.
-2. **A standalone game** — invented aircraft, factions, map, lore, UI and
-   audio, with the same *mechanics*. It needs no game data and is free.
+## Phase A — Tasking parity
 
-The second is only possible because game **mechanics are not copyrightable**.
-Copyright covers expression: the models, textures, names, mission text and
-scenario files. Reimplementing the rules is what a clean-room engine does. The
-second product therefore takes the rules and replaces every piece of
-expression.
+Goal: the generated `MISSION.CFG` tasking set matches the capture mission for
+mission: ids, bases, targets, package counts, flights, corridors and times.
 
-## Why this order
+### A1. Packages per base (quota chain)
 
-Parity work is engine work. The campaign generator, tasking, flight model and
-AI built for product A are exactly what product B needs; only the data that
-drives them changes. Building B first would mean guessing at rules that the
-original can still be measured against today.
+Replace the hardcoded strike role counts with the original rule:
+`0xcc8bc` eligible-airframe sum, `0xccdcc` divisor from `base+0x4e`,
+`0x109d44` role/side type list, and the clamp/branch rules.
 
-## Architecture: three seams
+- Acceptance: NATO `AF_KILL` 9 (Rygge 5, Gardemoen 1, Molde 3), NATO
+  `INTERD` 9, Russian `AF_KILL` 5, Russian `INTERD` 1, `SEAD` 2; ids
+  689–714 exact; 263 flights.
+- Blockers to resolve: the per-base eligible subset for NATO and the
+  allegiance mode byte `+0x2e`.
 
-The engine currently reads EF2000's formats directly. Both products share the
-engine and differ only at three boundaries:
+### A2. Corridor draw order
 
-| Seam | Product A | Product B |
-|---|---|---|
-| **Data source** | `DID.DAT`, `CONFLICT.CG`, `MISSION.CFG`, `NAVIG.NAV` | a content pack in an owned format |
-| **Asset source** | original `.3` meshes, ILBM palettes | glTF/OBJ, PNG, our own UI |
-| **Audio source** | none yet | Ogg/Opus tracks and effects |
+With A1 exact, locate the first strike corridor draw and align the number of
+preceding tasking draws (CAP boxes, support patrols, package setup). Check the
+custom-RNG half (`AX`) and modulus base used by the corridor pick.
 
-The internal model (`Scenario`, `Dataset`, missions, bases, flights) already
-exists. Product A is an *adapter* that reads the original files into it;
-product B is a native writer for the same model.
+- Acceptance: outbound and egress corridor identity at or near 100% for the
+  captured packages (currently 2/26 outbound, 0/26 egress).
 
-### Constants belong to the content pack
+### A3. Patrol and CAP box geometry
 
-Nothing specific to EF2000 should calcify into the engine:
+Match `0xc6c50`/`0xc45cc`: orbit centre, `%30+20` offsets, loop point and the
+per-waypoint fields.
 
-- the number of target areas, bases and factions,
-- the installation classes and their defence-slot counts,
-- the weapon-class cycles and the per-side role matrix,
-- the campaign map and its starting ownership.
+- Acceptance: captured CAP and support waypoint sequences reproduced.
 
-EF2000's values become **content pack 1**; the fictional game brings its own.
-This is what keeps the campaign generator reusable instead of hard-coded.
+### A4. Timetable residual
 
-## Milestones
+After A1–A3, re-measure `TIMESLOT` rows (currently 455 vs 450) and the two
+CAP landings that depend on basing.
 
-### M0 — parity (active)
+- Acceptance: 450 rows; all CAP takeoffs and landings exact.
 
-Finish the reconstruction of the original data path so it can be measured
-against captured runs:
+## Phase B — Turn machinery
 
-- campaign generation: values and area order are exact; air-defence tasking is
-  within 0.6 %; turn-to-turn attrition, the low value component and the site
-  ring templates remain;
-- mission file: byte-exact round trip;
-- GUI: Campaign Level Accept runs the generator end to end.
+### B1. Attrition and production between turns
 
-Exit criteria: a captured run is reproduced from its seed, with the remaining
-differences understood and documented.
+Needs a runtime oracle (two consecutive captured turns) to separate the
+damage/repair passes from the tasking stream.
 
-### M1 — content seams
+### B2. Victory/defeat target-class sets
 
-- introduce a data-source interface; move the original parsers behind it;
-- move the campaign constants listed above into a content pack;
-- add an asset-source interface (original `.3` alongside glTF);
-- add an audio-source interface with a silent default.
+Decode which target classes count toward each victory condition.
 
-Exit criteria: the engine boots from a pack description, and product A is a
-pack that happens to read the original files.
+### B3. Low target-value damage component (982–1000)
 
-### M2 — content pack B
+Trace `area+0x32`/`base+0x23` through the label pass; the damage grows with
+the trailing label count.
 
-- factions, aircraft and weapons tables;
-- an owned campaign map and starting state (generated, not copied);
-- the existing campaign generator driven by pack B's tables;
-- UI skin, briefing text, sound and music;
-- flight model, damage and AI tuned against the same rules as product A.
+## Phase C — Engine
 
-Exit criteria: a complete campaign can be generated and flown with no game
-data present.
+### C1. Flight simulation
 
-### M3 — release
+Aircraft, weapons, sensors, AI and the mission runtime against the captured
+mission files.
 
-- product B packaged with its assets, free, no game data required;
-- product A released as an engine that requires the player's own copy;
-- licences: code GPL-3.0-or-later; assets of our own authorship, with a
-  per-asset provenance note.
+### C2. GUI fidelity
 
-## Guardrails
+Remaining shading, bitmap-font and animation approximations, compared against
+DOSBox-X captures.
 
-**Product A** ships no assets, no extracted data and no decompiled material.
-The public-tree guard enforces this; `docs/` records facts, never code.
+## Rules
 
-**Product B** must be entirely ours:
-
-- no `EF2000`, `Eurofighter` or DiD names or marks;
-- invented aircraft shapes, never traced from the original models or from a
-  real type;
-- no real air-force insignia or manufacturer logos;
-- an owned map and scenario, not DiD's files.
-
-**Generated assets.** A model or track produced entirely by a generative
-service may have no human authorship, which makes licensing unreliable.
-Either use it as a blockout that a person then reworks, or dedicate it to the
-public domain and record that in its provenance note. Never feed the original
-game's models or screenshots into a generator and ship the output: that is a
-derivative asset.
-
-## Current position
-
-| Layer | State |
-|---|---|
-| Archive and resource readers | working |
-| Scenario and campaign parsing | working, byte-exact round trip |
-| Campaign generation | values and area order exact; tasking 99.4 %; attrition open |
-| Campaign clock | 8-hour advance implemented and carried across turns |
-| War state | loss-ratio evaluation against the 0.75 / 0.95 thresholds |
-| Mission file writer | byte-exact round trip |
-| GUI shell and strategic map | working prototype |
-| 3D models, textures, palettes | working |
-| Terrain and 3D world | container mapped, elevation source not located |
-| Audio | not started |
-| Flight model and avionics | not started |
-| Content seams | not started |
+- Faithful engine first; the fictional game reuses the mechanics afterwards.
+- Every parity claim is measured against a capture.
+- No original assets and no decompiled code in the repository.
+- Update `WORKPLAN.md` as items land; keep this roadmap for the long arc.
