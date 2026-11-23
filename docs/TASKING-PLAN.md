@@ -200,9 +200,12 @@ and Kristiansand's second package carries only **two** target elements before a
 third attempt finds nothing. The element pool per installation is therefore
 finite and partly consumed by earlier packages; the exact size is the runtime
 template count (`shape->[2]`, `site+0x2a`), which is not stored as a raw table
-in the `.ssd`. That pool is what makes Russian `AF_KILL` 5 rather than 6: the
-generator emits the full quota of three Kristiansand packages while the
-original's third attempt has no element left. The flying base is the first
+in the `.ssd`. Concretely, `0xda39c` accepts an attempt only when the area has
+an element of the required type whose template byte `+0x2e` equals 2; the
+element array is the runtime 21-byte record, so this count is not in the label
+table. That pool is what makes Russian `AF_KILL` 5 rather than 6: the generator
+emits the full quota of three Kristiansand packages while the original's third
+attempt has no qualifying element left. The flying base is the first
 friendly base that can reach the area. The Russian
 `INTERD` base is Narvic (214,301), for which Oppdal is the only enemy
 interdiction area within 200; the `SEAD` base is Bodo (158,234), and the two
