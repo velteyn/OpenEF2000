@@ -595,8 +595,14 @@ residual is composition and order:
 - the capture orders packages by area/base (690, 689, 692, 693, 691), not by
   mission id, which is the timetable's scheduling order;
 - SEAD takes off at 7:38–7:48 (2-minute spacing) with a **single** landing at
-  7:58; the other five landings are not in the file, i.e. the landing grid
-  overwrites/collapses, whereas the generator keeps six.
+  7:58; the other five landings are not in the file. The row grid is
+  `kDayMinutes / kSlotMinutes` = 480 rows (8 h); a landing past the end is
+  pinned to the last row (`reserve_row`), so it collapses/overwrites. The
+  generator keeps six only because it schedules SEAD at **0:26**, not 7:38.
+  The collapse is therefore downstream of the **time assignment**
+  (`preferred = wave_start + within*spacing + ...`, with `wave_start` advancing
+  every `kWave=4` packages by the package duration), which in turn follows the
+  area-major package order; it is not a separate landing rule.
 
 ### A4. Timetable residual
 
