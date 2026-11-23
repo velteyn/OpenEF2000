@@ -219,6 +219,33 @@ remainders. With those two changes the **fresh oracle's NATO side is exact**:
 difference left is the extra Russian `AF_KILL` package. Missing targets fell
 4 -> 3, bases 20/28.
 
+**The tasking dispatcher (`0xca100`) runs two passes.** `0xbec20` calls it
+once per mission type (15/16/17 on the stack) with the lists at
+`0x190778/77c/780/784/790/798/a0/a8`. It first calls `0xccdcc`, the
+**base-major scheduler**: for each base it sums eligible airframes with
+`0xcc8bc` and creates `sum / divisor` packages (`0x4e` mode 0..3 → /2, /1,
+/4, /6, then /8 clamped 8 or /4 clamped 4), testing each with `0xcb5f0`.
+Then it calls `0xcc84c`, the **target-major loop**, which walks the target
+list and applies the per-area `quota[slot]`. So the base is fixed during the
+base-major pass and the target attaches afterwards; our generator does the
+opposite (target first, then base).
+
+The base order is the **slot-sorted site list** at `0x1907a8`: `0xf8388`
+groups sites by the 24-word array at `0x1907ee`, which is exactly the
+slot→representative-class map from `0xcc4c0`
+(`49,57,73,86,38,11,19,5,43,68,69,70,71,79,29,0,87,88,89,101,102,103,104,105`).
+Classes not in the map — including airfield classes 40-47 except 43 — keep
+their relative (area) order. The `0xbe9c4` "shuffle" call at `0xbef71` passes
+`ecx=10, ebx=49, edx=24`; its first comparison is `50 >= 10`, so it is a
+no-op and the array is static.
+
+This does not yet explain the Russian bases: area order puts Vaernes (6)
+before Orland (8), yet the capture flies Kristiansand from Orland and Oppdal
+from Narvic. Nearest-fit does not explain it either (Vaernes is 0.6 nearer to
+Kristiansand, and only 21 from Oppdal). The remaining candidate is the base
+record's real position (`+0x11/+0x15`) rather than the area centre, which the
+testbed can settle.
+
 **Role type-list reservation: measured, not the discriminator.** A
 `0xcc8bc`-style pool (capacity sampled over `role_preferred`, consumed per
 package) was implemented and lowered the scoreboard (bases 7/26), so it was
