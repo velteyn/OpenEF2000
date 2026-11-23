@@ -1671,6 +1671,7 @@ int main(int argc, char** argv) {
     int campaign_difficulty = -1;
     int campaign_offset = 0;
     int campaign_advance = 0;
+    int campaign_turn = 2;
     bool campaign_status = false;
     bool campaign_brief = false;
     std::string ssd_name;
@@ -1855,6 +1856,8 @@ int main(int argc, char** argv) {
             campaign_seed = static_cast<unsigned>(std::strtoul(argv[++i], nullptr, 0));
         } else if (std::strcmp(argv[i], "--campaign-difficulty") == 0 && i + 1 < argc) {
             campaign_difficulty = std::atoi(argv[++i]);
+        } else if (std::strcmp(argv[i], "--campaign-turn") == 0 && i + 1 < argc) {
+            campaign_turn = std::atoi(argv[++i]);
         } else if (std::strcmp(argv[i], "--interactive") == 0) {
             interactive = true;
         } else if (std::strcmp(argv[i], "--help") == 0 ||
@@ -2328,7 +2331,7 @@ int main(int argc, char** argv) {
         ef::GenSettings settings;
         settings.difficulty = scenario.difficulty;
         settings.seed = campaign_seed;
-        settings.world_status = {0, 0, 0, 2};
+        settings.world_status = {0, 0, 0, campaign_turn};
         settings.data_dir = data;
         settings.draw_offset = campaign_offset;
         settings.advance_steps = campaign_advance;

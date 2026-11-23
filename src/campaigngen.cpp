@@ -797,18 +797,30 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
     auto clock_draw = [&]() {
         return static_cast<int>(((rng.next() >> 16) & 0xFFFFu) >> 1);
     };
-    const int clock_phase = clock_draw() % 3;
-    const int clock_minute = clock_draw() % 360;
-    const int clock_day = clock_draw() % 46;
+    // A turn-0 (first-campaign) state has no clock to advance; a regeneration
+    // draws phase, minute and day. The three draws are part of the shared
+    // stream, so skipping them on a first campaign changes the ground stream.
+    const bool regenerate = previous != nullptr || settings.world_status[3] != 0;
+    int clock_phase = 0, clock_minute = 0, clock_day = 0;
+    if (regenerate) {
+        clock_phase = clock_draw() % 3;
+        clock_minute = clock_draw() % 360;
+        clock_day = clock_draw() % 46;
+    }
+    if (std::getenv("OPENEF2000_DUMP_GROUND") != nullptr)
+        std::fprintf(stderr, "GROUND\tclockreg\t%d\tstate\t%08x\n",
+                     regenerate ? 1 : 0, rng.state());
     if (previous != nullptr) {
         campaign.world_status = previous->world_status;
     } else {
         campaign.world_status = {settings.world_status[0], settings.world_status[1],
                                  settings.world_status[2], settings.world_status[3],
                                  settings.clock[0], settings.clock[1]};
-        campaign.world_status[3] = clock_phase;
-        campaign.world_status[5] = clock_minute;
-        campaign.world_status[4] = clock_day;
+        if (regenerate) {
+            campaign.world_status[3] = clock_phase;
+            campaign.world_status[5] = clock_minute;
+            campaign.world_status[4] = clock_day;
+        }
     }
     for (int i = 0; i < settings.advance_steps; ++i) {
         advance_campaign_clock(&campaign.world_status);

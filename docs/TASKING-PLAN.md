@@ -219,16 +219,32 @@ remainders. With those two changes the **fresh oracle's NATO side is exact**:
 difference left is the extra Russian `AF_KILL` package. Missing targets fell
 4 -> 3, bases 20/28.
 
-**The fresh ground gap is a weapon-type redistribution, not a branch.** Both
-first-campaign captures (`fresh` and `tactcom`) mismatch the generator on
-~471 of 501 areas, but the **transport count is exact** (`BEDFORD_1`
-1278/1278 on fresh) and the total unit count differs by only 13. The deltas
-are weapon classes: fresh needs SA-11 +51, SA-6 −27, Vulcan −17, Patriot −7,
-Rapier −7, ZSU −6. The two roster passes give 2544/2510 GB, neither 2497, so
-the first campaign is not simply pass 1. The site count is right; the
-per-site weapon choice differs. That points at the ground pass's defence
-weapon assignment (installation template / allegiance mode), not the RNG
-stream. `OPENEF2000_DUMP_GROUND` now prints the GB count per pass.
+**The ground weapon rule matches `0xbd96c` exactly.** The original draws
+`pick = rng % 10` once per group, then `parity = rng` once per unit; on an odd
+parity the west map is `<5 → Patriot (14)`, `5-7 → Rapier (17)`, `8-9 → Vulcan
+(8)`, and the east map is `<5 → SA-11 (23)`, `5-7 → SA-6 (22)`, `8-9 → ZSU
+(26)` — identical to `kWestDefence`/`kEastDefence` and the current code.
+`0xda6c0` returns 3 units for the airbase class byte (49) and for 73, 2 for 11
+and 86, and `rng % 2 + 1` otherwise; a fixed-clock airfield is 8 groups × 3
+units = 24, confirming it. So the fresh gap is **not** the weapon rule.
+
+The fresh divergence starts at the **first area** (Vaxjo, class 40), so it is
+the RNG seed/stream before the ground pass, not a per-class rule. `--campaign-offset`
+shifts the ground stream (offset 3 lowers the mismatch to 237 but never to 0),
+while changing the clock-turn flag does not, because the first-turn marker
+loop rejects draws until it lands outside {3,5,6} and absorbs the difference.
+The fresh capture's effective seed/stream therefore differs structurally from
+`seed = header timestamp`; a `--campaign-turn` option is now available for
+these experiments.
+
+Both first-campaign captures (`fresh` and `tactcom`) mismatch the generator on
+~471 of 501 areas, yet `BEDFORD_1` is exact (1278/1278 on fresh) and the total
+differs by only 13. The deltas are weapon classes (fresh needs SA-11 +51,
+SA-6 −27, Vulcan −17, Patriot −7, Rapier −7, ZSU −6). The two roster passes
+give 2544/2510 GB, neither 2497, so the first campaign is not simply pass 1.
+Because the weapon rule itself matches `0xbd96c`, this mix is the *symptom* of
+the stream misalignment described above, not a separate weapon assignment law.
+`OPENEF2000_DUMP_GROUND` prints the GB count per pass and the clock state.
 
 **The tasking dispatcher (`0xca100`) runs two passes.** `0xbec20` calls it
 once per mission type (15/16/17 on the stack) with the lists at
