@@ -2542,7 +2542,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             return last;
         };
 
-        constexpr int kWave = 4;
+        constexpr int kWave = 1;
         int wave_start = 0;
         int wave_duration = 0;
         int ship_start = 0;
