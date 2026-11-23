@@ -1199,7 +1199,8 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             std::fprintf(stderr, "GROUND\tpre\t%08x\n", rng.state());
         state_mobiles = build_roster(false);  // first pass, discarded
         if (std::getenv("OPENEF2000_DUMP_GROUND") != nullptr)
-            std::fprintf(stderr, "GROUND\tpass1\t%08x\n", rng.state());
+            std::fprintf(stderr, "GROUND\tpass1\t%08x\tsize\t%zu\n", rng.state(),
+                         state_mobiles.size());
         // Between the two calls the side/victory evaluation consumes one draw
         // per side (nine side codes in the shipped campaign).
         for (int i = 0; i < 9; ++i) rng.next();
@@ -1207,7 +1208,8 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             std::fprintf(stderr, "GROUND\tbetween\t%08x\n", rng.state());
         state_mobiles = build_roster(true);  // authoritative second pass
         if (std::getenv("OPENEF2000_DUMP_GROUND") != nullptr)
-            std::fprintf(stderr, "GROUND\tpass2\t%08x\n", rng.state());
+            std::fprintf(stderr, "GROUND\tpass2\t%08x\tsize\t%zu\n", rng.state(),
+                         state_mobiles.size());
     }
 
     campaign.state_mobiles = state_mobiles;
