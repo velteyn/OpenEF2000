@@ -163,6 +163,23 @@ Testbench-confirmed so far:
   label count: airfields with the same 30 labels span damage 7..18, and the
   same draw state gives different low digits.
 
+**A/B captures expose the relation.** All the `ab-*` runs share the
+fixed-clock seed and differ only in Vaernes's element/label count:
+
+| run | Vaernes trailing count | value | damage |
+|---|---:|---:|---:|
+| `ab-vaernes-elem1` | 1 | 3000 | 0 |
+| `ab-vaernes-elem15` | 15 | 3000 | 0 |
+| `ab-vaernes-elem23` | 23 | 2995 | 5 |
+| `ab-vaernes-elem31` | 31 | 2987 | 13 |
+
+That is `damage = max(0, count - 18)` for this installation. The fixed-clock
+Vaernes (31 labels) matches at 13. Other airfields have different effective
+element counts — Vaxjo's damage 18 implies 36 — so the next step is to read
+the shape's element count (`shape->[2]`, `site+0x2a`) from the `.ssd`
+template rather than the label-table count, then apply the relation and the
+RNG coupling the A/B series also shows in neighbouring areas.
+
 **Implemented carry rule.** `campstat.cg` supplies the low component, so the
 generator now carries the input area value instead of inventing one:
 a nonzero input low part survives the thousands draw, unvalued areas with no
