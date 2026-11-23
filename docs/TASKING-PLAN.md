@@ -363,7 +363,16 @@ strike type when the strike flight has taken the primary. Base 8 therefore
 stops after its two Su-35 packages and base 6 flies three (Su-35, Su-35,
 Su-34). The Russian flights are 3,2,3,3,2 against the capture's 2,2,3,3,3
 (13 each). Fresh role counts and strike total are now exact (28/28) and the
-fresh timetable is 451/451. **Best-effort stock composition was tried and reverted.** Using
+fresh timetable is 451/451. **`0xd8ac0` on the real TARGPOS list does not reproduce the low part.**
+Calling `0xd8ac0` with the `airfld_1`/`trond` TARGPOS element kinds, health 0,
+strength from `0xd9bd0`, and the campaign seed gives per-element healths whose
+sum/5 is Vaxjo 18.4, Kristiansand 17.4, Rygge 25.0, Gardemoen 18.0, Bergen
+16.2, Molde 16.4, Vaernes 24.4 against the capture's 18, 7, 11, 13, 14, 12, 13.
+Vaxjo's captured damage is 18 for all three seeds, but sum/5 is 18.4/20.4/16.2,
+so the low part is not a fresh-RNG damage count — it is carried from the input
+state or fixed. This closes the direct `0xd8ac0` route to the value low part.
+
+**Best-effort stock composition was tried and reverted.** Using
 `unused_at(base, type)` as the capacity-minus-committed proxy and emitting
 the strike flight plus up to two further 4-ship type-flights gave the fixed
 NATO `AF_KILL` sorties `3,3,2,2,1,3,3,3,3` (23) against the capture's
