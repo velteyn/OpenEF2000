@@ -1228,7 +1228,8 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             between = std::max(0, std::atoi(b));
         for (int i = 0; i < between; ++i) rng.next();
         if (std::getenv("OPENEF2000_DUMP_GROUND") != nullptr)
-            std::fprintf(stderr, "GROUND\tbetween\t%08x\n", rng.state());
+            std::fprintf(stderr, "GROUND\tbetween\t%08x\tdraws\t%d\n", rng.state(),
+                         between);
         state_mobiles = build_roster(true);  // authoritative second pass
         if (std::getenv("OPENEF2000_DUMP_GROUND") != nullptr) {
             int gb = 0;

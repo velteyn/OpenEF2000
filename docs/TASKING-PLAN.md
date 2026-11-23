@@ -246,10 +246,20 @@ the ground is exact for every capture:
 | fixed-clock (turn 2) | 9 | 2519/2519 | 0 |
 
 `--campaign-between N` exposes it (default 9). The count comes from the
-victory/side evaluation loop between the two `0xbd96c` calls
-(`0xbe900`/`0xbe968`, which call `0xca2e0`/`0xcd620` per side/site), so it
-varies with the state; decoding that loop is the remaining step to remove the
-knob. This proves the ground weapon/units/group model itself is correct.
+victory/side evaluation between the two `0xbd96c` calls, but it is **not** a
+side or site count: all three captures have 5 `GB` sides and 4 `PL` sides, and
+none of the 543 target areas has class 49/73/11/86 (the classes `0xd88b4`
+draws for), so the value-pass and side-list counts cannot produce 4/5/9. The
+count is produced by the `0xbe900`/`0xbe968`/`0xd86d8` victory loop and its
+`0xca2e0`/`0xcd620` calls, which need the runtime site records. This proves
+the ground weapon/units/group model itself is correct; only the loop count is
+open.
+
+Turning off the knob requires a guest memory dump of the site records /
+victory loop at generation (`0xca2e0`, `0xcd620`, `+0xb`, `+0x2e`), because
+the static tables do not carry the values that select the draws. The same dump
+would settle the Russian `INTERD`/`SEAD` base order and the `0xda39c`
+`+0x2e` package pool.
 
 Both first-campaign captures (`fresh` and `tactcom`) mismatch the generator on
 ~471 of 501 areas, yet `BEDFORD_1` is exact (1278/1278 on fresh) and the total
