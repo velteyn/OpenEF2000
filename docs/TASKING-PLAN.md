@@ -118,6 +118,13 @@ Our generator currently builds `TIMESLOT` rows after tasking. A1 therefore
 also moves the per-base skeleton and reservation helpers ahead of the air
 tasking, or exposes an equivalent slot-stock query to the base scan.
 
+**Route 1 (label kind as element type) fails.** Applying `0xd9bd0` to the
+`.ssd` label kind drops the captured `Rokland`/`Trofors Tn` bridges while
+keeping a dozen non-captured rigs and bridges; the label kind is the element
+*name index*, not the shape template's type char. The target filter therefore
+needs the template records (`0xf8340`/`0xaf9d0`), not the label table. This is
+the same `.ssd` decode as `shape->[2]`.
+
 ### A2. Corridor draw order
 
 With A1 exact, locate the first strike corridor draw and align the number of
