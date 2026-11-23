@@ -208,12 +208,26 @@ the fresh strike total to 28 vs the capture's 28 and lifted the captured bases
 to 19/26 (was 18); before, six-ship AF_KILL packages consumed 48 strike
 airframes against the capture's 33 and dried the bases early.
 
-Remaining strike residuals: NATO `INTERD` misses `Rokland` (Molde stock is
-still slightly over-consumed), and the Russian `INTERD`/`SEAD` bases are
-`Vaernes` instead of `Narvic`/`Bodo`. The latter points at the reservation
-type list: `0xcc8bc` sums eligible airframes over the mission type list, so a
-base can be exhausted by a role even when the flown airframe is a different
-type. Our `take_airframes` reserves the flown type only.
+**The pre-filter was wrong, not the stock.** A 191-Manhattan `near_friendly`
+gate dropped `Rokland` by one unit (Molde is 192 Manhattan but 136
+Euclidean), and a Euclidean replacement dropped `Steinkjer Tn`. The list is
+now unfiltered: `0xcadd4`'s Euclidean window is enforced by the base scan, so
+a second gate is both redundant and inconsistent. Per-package viability now
+requires only the smallest package (two ships), matching the captured 2-ship
+remainders. With those two changes the **fresh oracle's NATO side is exact**:
+`AF_KILL` 9/9 and `INTERD` 11/11, targets and counts; the only role-count
+difference left is the extra Russian `AF_KILL` package. Missing targets fell
+4 -> 3, bases 20/28.
+
+**Role type-list reservation: measured, not the discriminator.** A
+`0xcc8bc`-style pool (capacity sampled over `role_preferred`, consumed per
+package) was implemented and lowered the scoreboard (bases 7/26), so it was
+reverted. The reason is visible in the capture: CAP and INTC consume exactly
+the same eight and two ships at Vaernes (121,154) and Bodo (158,234), so
+Vaernes is not more exhausted than Bodo. The Russian `SEAD` base move to Bodo
+is therefore not a stock effect; it is the base-order/type-list selection
+itself. The Russian `INTERD` base (Narvic) and the extra `AF_KILL` package
+(the `0xda39c` element pool) remain open.
 
 **Implemented.** `campaigngen.cpp` now builds each area's full label-kind
 list and carries the `CV` health from the previous state, and applies
