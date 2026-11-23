@@ -236,11 +236,20 @@ forcing two keeps the fixed ground at 2519/2519 and the state replay at
 543/543, and drops the fresh ground mismatches **471 -> 66** (units 2493 vs
 2497). `OPENEF2000_MARKER_DRAWS` overrides the count for experiments.
 
-The remaining 66 fresh areas are value-level: totals are within 4 units and
-the classes are the `units_per_group` = 3/2 families (airfields, ports,
-204-206). The first area (Vaxjo, 8×3 = 24 units) still has two units mapped
-Rapier vs BEDFORD, so either its group count differs or a parity edge case
-remains.
+**The inter-pass count is state-dependent, not nine.** With the matching count
+the ground is exact for every capture:
+
+| capture | between draws | units | area mismatches |
+|---|---:|---:|---:|
+| tactcom (first campaign) | 4 | 2510/2510 | 0 |
+| fresh (first campaign) | 5 | 2497/2497 | 0 |
+| fixed-clock (turn 2) | 9 | 2519/2519 | 0 |
+
+`--campaign-between N` exposes it (default 9). The count comes from the
+victory/side evaluation loop between the two `0xbd96c` calls
+(`0xbe900`/`0xbe968`, which call `0xca2e0`/`0xcd620` per side/site), so it
+varies with the state; decoding that loop is the remaining step to remove the
+knob. This proves the ground weapon/units/group model itself is correct.
 
 Both first-campaign captures (`fresh` and `tactcom`) mismatch the generator on
 ~471 of 501 areas, yet `BEDFORD_1` is exact (1278/1278 on fresh) and the total
