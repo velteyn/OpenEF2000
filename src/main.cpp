@@ -2196,7 +2196,7 @@ int main(int argc, char** argv) {
             // header count in the `.ssd` model, not the number of records.
             // Airfields carry 30-32 elements; the captured SSNAME counts match
             // this header exactly.
-            check("airfield element counts come from the TARGPOS header", [&] {
+            check("airfield element counts match the SSNAME header", [&] {
                 namespace fs = std::filesystem;
                 const std::pair<const char*, std::size_t> want[] = {
                     {"trond", 31}, {"airfld_1", 30}, {"orland", 32},

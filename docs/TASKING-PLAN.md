@@ -708,9 +708,12 @@ four-byte header `{class, pad, count}`. The header `count` is exactly the
 `SSNAME` element count for every airfield (trond 31, airfld_1 30, orland 32,
 ryggeq 32, bodo 30) and for most installations (portdok 15, suplydok 23,
 powerdok 19, politdok 19); `armydok` reads 21 against the capture's 20, the one
-unresolved case. `parse_ssd_labels` now returns exactly `count` records, which
-is the list `0x4b970` allocates (`count * 0x15` bytes) and `0xd8ac0` damages.
-The kinds in that run are the element types `0xd9bd0` maps to strengths.
+unresolved case. The header `count` is the list `0x4b970` allocates
+(`count * 0x15` bytes) and `0xd8ac0` damages. The kinds in that run are the
+element types `0xd9bd0` maps to strengths. `parse_ssd_labels` still returns the
+whole run: truncating it to `count` changes the fresh timetable by one row
+(package 717 moves from base 5 to base 3), so the downstream element/veto use
+has to be reconciled before the header count is applied.
 
 **Where the count lives.** The effective count is the shape's element count
 (`site+0x2a = shape->[2]`), not the label-table count: `airfld_1` has 30
