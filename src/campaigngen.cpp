@@ -193,10 +193,22 @@ std::vector<std::array<int, 4>> build_strike_route(
         const auto cell_it = base_it->second.find(cell_id);
         if (cell_it != base_it->second.end() && !cell_it->second.empty()) {
             const auto& corridors = cell_it->second;
-            const auto& outbound = corridors[static_cast<std::size_t>(
-                rng.range(static_cast<int>(corridors.size())))];
-            const auto& egress = corridors[static_cast<std::size_t>(
-                rng.range(static_cast<int>(corridors.size())))];
+            const int n_corr = static_cast<int>(corridors.size());
+            if (const char* pre = std::getenv("OPENEF2000_CORRIDOR_PRE")) {
+                const int p = std::max(0, std::atoi(pre));
+                for (int i = 0; i < p; ++i) rng.next();
+            }
+            const std::uint32_t r1 = rng.next();
+            const int out_i = static_cast<int>(r1 % static_cast<std::uint32_t>(n_corr));
+            const std::uint32_t r2 = rng.next();
+            const int eg_i = static_cast<int>(r2 % static_cast<std::uint32_t>(n_corr));
+            if (std::getenv("OPENEF2000_DUMP_CORRIDOR") != nullptr) {
+                std::fprintf(stderr, "CORR\t%d\t%d\t%d\t%d\tn%d\tr%08x,%08x\to%d\te%d\n",
+                             base.x, base.y, target.x, target.y, n_corr, r1, r2,
+                             out_i, eg_i);
+            }
+            const auto& outbound = corridors[static_cast<std::size_t>(out_i)];
+            const auto& egress = corridors[static_cast<std::size_t>(eg_i)];
             if (!outbound.empty() && !egress.empty()) {
                 for (std::size_t i = 0; i + 1 < outbound.size(); ++i)
                     push_nav(outbound[i].first, outbound[i].second, 120, 2);

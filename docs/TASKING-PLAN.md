@@ -425,10 +425,13 @@ fixed-clock capture gives:
 | 50 | **9/21** | 6/21 |
 
 So the corridor rule is close and the tasking stream is offset by roughly
-38-50 draws; the residual 12 is per-package, i.e. the number of draws the
-original consumes per package before the two corridor picks differs from ours.
-This is the first concrete corridor signal and is independent of the missing
-runtime records.
+38-50 draws. A per-package pre-draw (`OPENEF2000_CORRIDOR_PRE`) does not fix
+the residual: `pre=1, skip=0` gives outbound 8/21 and never accumulates to 21,
+so the difference is not a constant extra draw per package. `OPENEF2000_DUMP_CORRIDOR`
+prints each package's base/target, candidate count, raw draws and chosen
+indices for per-id comparison. The residual tracks the mission order, which
+still differs (28-29 packages vs 26), so the corridor cannot reach 21/21 until
+the tasking set aligns.
 
 ### A2. Corridor draw order
 

@@ -2287,6 +2287,26 @@ int main(int argc, char** argv) {
                   text("awacs") == "No" && text("jstars") == "Yes" &&
                       text("refuel") == "No");
         }
+        // A CV block carries one value per element (31 for Vaernes), not a
+        // fixed 30; a short read misaligns the whole token stream.
+        check("CV element count round-trips", [&] {
+            const std::string tmp = "/tmp/openef2000-cv-selftest.cfg";
+            {
+                std::ofstream f(tmp);
+                f << "DIFFICULTY 6\nPERFORMANCE 1 50\n\n"
+                     "WORLD_STATUS 0 0 0 0 0 0\n\n"
+                     "NUM_TARGET_AREAS 1\n"
+                     "SSNAME \"Vaernes\" RUSSIAN 4970 31 31 CV\n";
+                for (int i = 0; i < 31; ++i) f << (i ? " " : "") << 100;
+                f << "\n";
+            }
+            ef::Scenario sc;
+            const bool ok = ef::load_conflict(tmp, &sc, &error) &&
+                            sc.areas.size() == 1 && sc.areas[0].cv &&
+                            sc.areas[0].cv_values.size() == 31;
+            std::remove(tmp.c_str());
+            return ok;
+        }());
         check("mission file round-trips",
                   [&] {
                       ef::MissionDocument again;
