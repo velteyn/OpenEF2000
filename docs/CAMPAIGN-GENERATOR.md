@@ -214,6 +214,18 @@ or the previous one (`capture // 1000` equals `d` or `d - 1`), the difference
 being the site damage. The area order is identical. An independent first
 campaign capture (TACTCOM, header `1795287949`) follows the same rule.
 
+**The damage is health-derived, not count-derived.** Damage applies to every
+installation, not only the valued ones: the captures hold 295 areas below
+1000. `damage = 1000 - value % 1000` does **not** equal `n1 - 18` (the
+trailing element count minus 18): the residual varies by class and area
+(class 40 -4..+2, class 101 -4..0, class 127 +13..+18). The damage histogram
+`{0:210, 1:107, 2:104, 3:53, 4:28, 5:6, ... 18:1}` is a health distribution,
+not a uniform draw. So the per-area damage is the per-element health built by
+`0x4b970` into `element+5`, which is the runtime template, not the static
+count. The generator currently uses a modal figure per class
+(`damage_for`), which reproduces the thousands distribution shape but not the
+per-area value.
+
 The remaining difference is the low `site` component. It is `1000 - damage`,
 and the damage is not drawn in the value loop. In the fresh capture it depends
 on the installation class: airfields 9..18, bridges 0..5, supply/oil/power/
