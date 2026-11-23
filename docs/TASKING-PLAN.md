@@ -507,6 +507,13 @@ when `DAT_001907b2 != 0`. The campaign-generation branch of `0x581d8` sets
 fixed-clock capture (it has 9, the fresh run 11). This is the same carried
 input as B3.
 
+**One draw selects both corridors.** The capture's picks are reproduced
+better by a single draw per package: outbound `= r % n`, egress `= (r / n) % n`.
+Two independent draws gave 5/21 outbound and 5/21 egress; the one-draw rule
+gives **7/21 and 7/21** at the default stream position (and 7/8 with a
+pre-tasking skip of 2). This is now the default; `OPENEF2000_CORRIDOR_MODE`
+restores the two-draw behaviour.
+
 **Corridor stream probe.** `build_strike_route` picks the outbound and egress
 corridor with two `rng.range(corridors.size())` draws. `OPENEF2000_TASK_SKIP`
 advances the stream just before air tasking; scanning it against the

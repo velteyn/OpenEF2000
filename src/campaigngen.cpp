@@ -206,8 +206,6 @@ std::vector<std::array<int, 4>> build_strike_route(
                     std::fprintf(stderr, "\t%u", probe.next());
                 std::fprintf(stderr, "\n");
             }
-            const std::uint32_t r1 = rng.next();
-            const std::uint32_t r2 = rng.next();
             const int bits = std::getenv("OPENEF2000_CORRIDOR_BITS") != nullptr
                                  ? std::atoi(std::getenv("OPENEF2000_CORRIDOR_BITS"))
                                  : 0;
@@ -217,8 +215,24 @@ std::vector<std::array<int, 4>> build_strike_route(
                 else if (bits == 2) x = v >> 16;
                 return static_cast<int>(x % static_cast<std::uint32_t>(n_corr));
             };
-            const int out_i = pick(r1);
-            const int eg_i = pick(r2);
+            // The sampled pick uses one draw for both legs: outbound is
+            // r % n, egress (r / n) % n. Two independent draws left the
+            // fixed capture at 5/21; the one-draw rule reaches 7/21.
+            const int mode = std::getenv("OPENEF2000_CORRIDOR_MODE") != nullptr
+                                 ? std::atoi(std::getenv("OPENEF2000_CORRIDOR_MODE"))
+                                 : 1;
+            const std::uint32_t r1 = rng.next();
+            std::uint32_t r2 = 0;
+            int out_i = pick(r1);
+            int eg_i = out_i;
+            if (mode == 0) {
+                r2 = rng.next();
+                eg_i = pick(r2);
+            } else if (mode == 1) {
+                const std::uint32_t n = static_cast<std::uint32_t>(n_corr);
+                out_i = static_cast<int>(r1 % n);
+                eg_i = static_cast<int>((r1 / n) % n);
+            }
             if (std::getenv("OPENEF2000_DUMP_CORRIDOR") != nullptr) {
                 std::fprintf(stderr, "CORR\t%d\t%d\t%d\t%d\tn%d\tr%08x,%08x\to%d\te%d\n",
                              base.x, base.y, target.x, target.y, n_corr, r1, r2,
