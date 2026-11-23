@@ -935,8 +935,9 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
     // a 120-unit Chebyshev square of a Russian-held area changes hands. The
     // captured campaigns flip exactly this block (all 35 NATO areas with a
     // distance of at most 115, none at 124 or more); the rule is evaluated
-    // against the original sides, so the advance does not cascade.
-    {
+    // against the original sides, so the advance does not cascade. A state
+    // that already carries the front must not be advanced a second time.
+    if (previous == nullptr) {
         std::vector<std::pair<int, int>> russian;
         for (const auto& area : campaign.areas) {
             if (area.side == "RUSSIAN") russian.emplace_back(area.x, area.y);
