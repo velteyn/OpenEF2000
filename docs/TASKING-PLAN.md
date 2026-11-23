@@ -26,6 +26,23 @@ exact; 263 flights.
 Known blockers: the per-base eligible subset for NATO and the allegiance mode
 byte `+0x2e`.
 
+Evidence gathered (fixed-clock capture):
+
+| NATO base | OK airframes | Captured `AF_KILL` packages |
+|---|---|---|
+| Rygge (118,42) | EFA 38, TORNADO 10 | 5 |
+| Gardemoen (118,67) | EFA 38, F117A 10 | 1 |
+| Molde (66,134) | EFA 12, F22 12, HARRIER 12, F111R 12 | 3 |
+
+The targets form three-package blocks (Vaernes 3, Orland 3, Bodo 3); Rygge
+takes Vaernes 3 + Orland 2, Gardemoen takes Orland 1, Molde takes Bodo 3. So
+the base quotas are 5 / 1 / 3, not a flat `/16` of the eligible sum: Rygge and
+Gardemoen both hold 38 EFA, so a type-sum rule cannot separate them. The next
+probe is the other strike scheduler `0xcc6ac`/`0xcc4c0`; `0x109d44` with class
+0 and mission code 3 returns the eight-type list `{1,5,4,8,2,3,4,0}` (the
+documented F14/F22/F18/SEA_HARRIER/F15/F16/F18/EFA list), which is the right
+eligible set but not the whole quota story.
+
 ### A2. Corridor draw order
 
 With A1 exact, locate the first strike corridor draw and align the number of
