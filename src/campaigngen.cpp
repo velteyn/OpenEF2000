@@ -2042,7 +2042,6 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 std::size_t& cursor = next_base[req.side];
                 const GenBase* base = list[cursor % list.size()];
                 ++cursor;
-                const int id = mission_id++;
                 const std::string role = req.role;
                 if (std::getenv("OPENEF2000_DUMP_QUOTA") != nullptr && n == 0 &&
                     (role == "AF_KILL" || role == "INTERD" || role == "SEAD")) {
@@ -2116,9 +2115,8 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 }
                 // The flying base determines the mission's side; CAP and INTC
                 // are consumed in base order, so this can differ from the
-                // request's side grouping.
-                const std::string side = base->side;
-                schedule[base->index].emplace_back(id, role);
+                // request's side grouping. Strike tasking may move the base.
+                std::string side = base->side;
                 // The mission line carries the flying base and the number of
                 // flights in the package, as the captured files do.
                 const bool support = role == "AWACS_PATROL" ||
@@ -2130,11 +2128,11 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                          role == "SEAD";
                 int strike_ships = 4;
                 const std::string enemy = enemy_of(side);
+                const auto& list =
+                    role == "AF_KILL"
+                        ? airfields_of[enemy]
+                        : (role == "SEAD" ? ewr_of[enemy] : interd_of[enemy]);
                 if (strike_role && !enemy.empty()) {
-                    const auto& list =
-                        role == "AF_KILL"
-                            ? airfields_of[enemy]
-                            : (role == "SEAD" ? ewr_of[enemy] : interd_of[enemy]);
                     // Airfield denial draws from the side's first three enemy
                     // airfields in campaign order, one airfield per block of
                     // three packages. A target farther than 150 units
@@ -2169,45 +2167,61 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         }
                         target = list[chosen];
                     }
-                    // The planned targets for an airfield are the ones within
-                    // reach of that airfield, in campaign order. The captured
-                    // packages never cross the whole map to a target.
-                    std::vector<const GenArea*> local;
-                    for (const GenArea* area : list) {
-                        if (std::abs(base->x - area->x) +
-                                std::abs(base->y - area->y) <=
-                            191)
-                            local.push_back(area);
-                    }
-                    if (local.empty()) local = list;
-                    if (!local.empty() && role != "AF_KILL") {
-                        std::size_t& index =
-                            target_index[std::to_string(base->index) + "/" + role];
-                        if (index >= local.size()) {
-                            // The captured blocks cycle back to the nearest
-                            // target rather than restarting the list.
-                            std::size_t best = 0;
-                            long best_d = -1;
-                            for (std::size_t i = 0; i < local.size(); ++i) {
-                                const long d = std::abs(base->x - local[i]->x) +
-                                               std::abs(base->y - local[i]->y);
-                                if (best_d < 0 || d < best_d) {
-                                    best_d = d;
-                                    best = i;
-                                }
-                            }
-                            target = local[best];
-                        } else {
-                            target = local[index];
-                        }
-                        ++index;
-                    }
                 }
                 if (target != nullptr && !target->elements.empty()) {
                     strike_ships = std::clamp(
                         static_cast<int>(target->elements.size()), 2, 6);
                 }
                 if (role == "SEAD") strike_ships = 6;
+                // Interdiction and SEAD are area-major: each area in campaign
+                // order gets one package, and the base is the first fit in the
+                // role's ranked base order that can reach the area and actually
+                // supply the package (0xcb32c: capacity[type] - committed).
+                if (strike_role && role != "AF_KILL" && !enemy.empty() &&
+                    !list.empty()) {
+                    const double hi = req.side == std::string("RUSSIAN")
+                                          ? 200.0
+                                          : 145.0;
+                    const std::string base_key =
+                        std::string(req.side) + "/" + role;
+                    const auto oit = role_base_order.find(base_key);
+                    const std::vector<const GenBase*>& scan =
+                        oit != role_base_order.end() ? oit->second
+                                                     : bases_by_side[req.side];
+                    const auto types = strike_types(req.side);
+                    auto can_supply = [&](const GenBase* b) {
+                        for (const auto& t : types) {
+                            if (unused_at(b, t) >= strike_ships) return true;
+                        }
+                        return false;
+                    };
+                    std::size_t& index =
+                        target_index[std::string(req.side) + "/" + role];
+                    while (index < list.size()) {
+                        const GenArea* area = list[index++];
+                        const GenBase* pick = nullptr;
+                        for (const GenBase* b : scan) {
+                            if (b->port) continue;
+                            const double dx = static_cast<double>(b->x - area->x);
+                            const double dy = static_cast<double>(b->y - area->y);
+                            if (std::sqrt(dx * dx + dy * dy) > hi) continue;
+                            if (!can_supply(b)) continue;
+                            pick = b;
+                            break;
+                        }
+                        if (pick != nullptr) {
+                            target = area;
+                            base = pick;
+                            break;
+                        }
+                    }
+                    if (target != nullptr && !target->elements.empty()) {
+                        strike_ships = std::clamp(
+                            static_cast<int>(target->elements.size()), 2, 6);
+                    }
+                    if (role == "SEAD") strike_ships = 6;
+                }
+                side = base->side;
 
                 const std::string type = choose_flight_type(base, role);
                 const std::string escort = choose_flight_type(base, "ESCORT");
@@ -2252,6 +2266,10 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     flight_count = 1 + (interd_sead ? 1 : 0) +
                                    (interd_escort ? 1 : 0);
                 else if (role == "SEAD") flight_count = 3;
+                // Assign the id once the flying base and target are final, so
+                // a skipped strike does not consume one.
+                const int id = mission_id++;
+                schedule[base->index].emplace_back(id, role);
                 emit.addv("MISSION", {"PLANE", side, role, "OK",
                                       Number(base->index), Number(id),
                                       Number(flight_count)});
