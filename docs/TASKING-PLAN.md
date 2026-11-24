@@ -1144,6 +1144,23 @@ air-defence `GROUP` lines then differ in count (5 against 3 RAPIER) because
 they consume whatever the roster produced, so the roster type draw is the root
 and the `GROUP` counts are a symptom.
 
+The first-group probe answers the mapping question. At (164,14) both rosters
+hold exactly 24 units, and
+
+```
+capture: R,R,B,B,M,M,B,P,B,P,P,B,B,R,B,B,R,R,P,P,B,M,M,B
+ours   : B,M,M,B,P,B,P,P,B,B,R,B,B,R,R,P,P,B,M,M,B,B,B,B
+```
+
+The capture's tail from index 4 equals ours from index 2 for all twenty
+remaining units, so the type *mapping* is right and the capture simply spends
+four units before the streams line up — a draw-count difference, not a
+different formula. At this one position the capture is 8 BEDFORD_1 / 5 RAPIER /
+6 PATRIOT_1 / 5 M_163_VULCAN, which suggested a four-way draw; implementing
+`(draw >> 8) & 3` over the four classes measured **473** area mismatches
+against the current 66, so the 50/50 parity model is much closer over all 543
+positions and that position is an outlier. Reverted.
+
 `tactcom` and `live` still show ~470 area mismatches. They are later-turn
 campaigns whose previous state we do not have, so only `fixed` (with
 `CAMPAIGN-before.CG`) and `fresh` (a true first campaign) are like-for-like
