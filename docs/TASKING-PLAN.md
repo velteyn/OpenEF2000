@@ -2030,6 +2030,35 @@ that way now, and `re/tools/dbg_logfind.py` boots the game, enables the log,
 starts a campaign, and greps the result (`--needle 18D624` matches either the
 offset or the flat form).
 
+### A37. A value watch replaces the read breakpoint the debugger lacks
+
+The debugger offers `BPM`/`BPLM` for memory *changes*, not reads, and a live
+address may never appear as an immediate or a data pointer — it can be built
+from a base register plus offset at run time (A35). The instruments available
+were therefore all indirect, and each failed for its own reason:
+
+| instrument | why it failed |
+|---|---|
+| scan memory for the address as an immediate | the immediate is not in the code that is reachable |
+| scan memory for a pointer to it | no data pointer exists in the searched range |
+| `LOG <n>` full instruction log | 2 M instructions is ~1 GB and covers seconds of guest time |
+| register watch in a `C_HEAVY_DEBUG` build | too slow: the game needs minutes to reach its menu |
+
+So the fork carries a small patch (private tooling, not game code): a
+`DEBUG_WatchValue()` that runs once per instruction under
+`#if C_DEBUG && !C_HEAVY_DEBUG` from `core_normal.cpp`, and reads
+`DOSBOX_WATCHLO`/`DOSBOX_WATCHHI` from the environment. It prints one line per
+distinct `CS:EIP` where
+
+- a general register `EAX..EBP` holds a value in range (`WATCH`), or
+- the *encoded immediate* of `push imm32` (`0x68`) or `mov r32, imm32`
+  (`0xB8..0xBF`) is in range (`WATCHI`) — these never pass through a register
+  first, which is why a register-only watch misses them.
+
+The fast (non-heavy) build is the important part: at normal emulation speed the
+game boots in ~20 s and generation in ~25 s, so a probe is a minute rather than
+an afternoon.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
