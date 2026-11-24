@@ -1597,6 +1597,50 @@ out of the MOB line, and for a generated campaign it is whatever name the
 generator wrote. The remaining question is therefore narrowed to which name the
 *generator* emits, not to the record at all.
 
+### A23. The three type resolvers, and what they confirm
+
+`0x1f514` dispatches on the kind byte at `rec+0x0b` to three name resolvers,
+and each scans a different table:
+
+| kind | resolver | table | entries | contents |
+|---|---|---|---|---|
+| 0 | `0x1e384` | `0x18baf0` | 39 | aircraft |
+| 1 | `0x1e3d8` | `0x18c1b4` | — | ships |
+| 2 | `0x1e428` | `0x18c244` | 27 | ground |
+
+Each resolver is a plain strcmp scan that returns the table index, e.g.
+
+```
+1e38e:  xor %ebx,%ebx
+1e390:  mov $0x20034e,%eax          ; the parsed token
+1e395:  mov 0x18baf0(%ebx),%edx     ; table entry
+1e39b:  call 0xb22f0                ; strcmp
+1e3a4:  mov %ecx,%eax               ; return the index
+1e3aa:  add $0x4,%ebx ; inc %ecx
+1e3ae:  cmp $0x9c,%ebx              ; 0x9c/4 = 39 entries
+```
+
+The aircraft table is:
+
+```
+ 0 EFA      1 F14      2 F15      3 F16      4 F18      5 F22
+ 6 JAS39    7 HARRIER_GR6  8 SEA_HARRIER  9 SU27  10 SU33  11 SU35
+12 MIG21   13 MIG27   14 MIG29   15 MIG31   16 F117A   17 F111R
+18 TORNADO 19 TU16    20 TU26    21 SU34    22 A10     23 SU25
+24 HERCULES 25 C17    26 ANTONOV 27 IL76    28 COBRA   29 CHINOOK
+30 MI26    31 MI24    32 R767    33 IL78M   34 J767    35 E767
+36 A50     37 (blank) 38 CRUISE_MISSILE
+```
+
+**That is the cross-check the stock ledger was missing.** The base stock
+arrays allocated by `0xca990` are 39 bytes, and the aircraft type table has
+exactly 39 entries — so `mob[type]` really is indexed by aircraft type, and the
+ledger's length is now explained rather than inferred.
+
+The ground table at `0x18c244` is the 27-entry one already recorded, byte-exact
+against `kGroundTypes`, so the index space our generator uses is correct. What
+remains is only *which* name the generator emits, which lives in its MOB writer.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
