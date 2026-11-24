@@ -1993,6 +1993,43 @@ Consequences for the toolkit:
   it dumps megabytes per call, but only with a **plain relative filename**
   (an absolute path silently writes nothing).
 
+### A35. The live string is located, but nothing references it
+
+Linear scan of the running guest found the writer's format string:
+
+```
+HIT linear=0x1018D624
+ctx = b' %hd %hd\r\n\x00PMOB GB %s %s %s "%s" %hd %hd %hd %'
+```
+
+Neither an immediate nor a data pointer to it exists anywhere searched:
+
+| searched | for | result |
+|---|---|---|
+| physical `0–6 MB` (code lives below 1 MB) | `68 24 D6 18 00` (offset push) | none |
+| physical `0–6 MB` | `68 24 D6 18 10` (linear push) | none |
+| physical `0–6 MB` | the dword `0x0018D624` / `0x1018D624` | none |
+| linear `0x10000000–0x10140000` | both push forms | none |
+| linear `0x10000000–0x10400000` | dword pointer to the string | none |
+
+So the address is materialised at run time — through a base register, a string
+table built on the fly, or a computed offset — and cannot be found by scanning
+memory for how it is *mentioned*. Memory breakpoints do not help either: the
+debugger offers `BPM`/`BPLM` for **changes**, not reads.
+
+### A36. The execution log is the read breakpoint we lack
+
+`LOG <n>` (and `LOGL` for instruction bytes) writes `LOGCPU.TXT` with one line
+per executed instruction — `cs:eip`, disassembly, and the general registers —
+and that is exactly what answers "which instruction touches this address":
+the log shows both the instruction and the register holding the value.
+
+It requires `C_HEAVY_DEBUG` (`--enable-debug=heavy`); a plain debug build
+accepts `LOG` but never hooks the instruction loop. The rebuild is configured
+that way now, and `re/tools/dbg_logfind.py` boots the game, enables the log,
+starts a campaign, and greps the result (`--needle 18D624` matches either the
+offset or the flat form).
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
