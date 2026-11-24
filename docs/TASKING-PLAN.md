@@ -125,6 +125,46 @@ Corrected filter chain (REA follow-up):
   Rygge stops when a required type's stock is exhausted, not because of the
   timetable.
 
+### Base record: allocation and the four stock arrays
+
+`0xca990` builds a base record from a site record. It allocates 0x53 bytes and
+copies:
+
+| new | from site | meaning |
+|---|---|---|
+| `+0x0b` | `+0x09` | owner side |
+| `+0x0c` | `+0x0b` | installation class byte (`'1'`=0x31 airfield, `'I'`=0x49 port, 0x0b/0x56) |
+| `+0x0d` | `+0x0c` | name pointer |
+| `+0x11..+0x22` | `+0x16..+0x27` | 18 bytes of position/orientation |
+| `+0x23` | `+0x32` | value |
+| `+0x25` | `+0x30` | `(word >> 1)`, the value in half-thousands |
+| `+0x2f` | `+0x31` | secondary class |
+| `+0x30` | — | `f(class)` weapon-slot class: 39 for 0x31, 18 for 0x49, 27 for 0x0b/0x56, else 0 |
+| `+0x3b` | — | second class code from `0xda70c` |
+| `+0x32` | — | 0 (plan state, filled later) |
+| `+0x4e` | — | word 2 |
+| `+0x50` | `+0x36` | word |
+
+Four byte arrays are then allocated and cleared. Their lengths come from the
+*high half* of the dwords at `+0x2e` and `+0x39`, which is how the compiler
+reads the adjacent words at `+0x30` and `+0x3b`:
+
+- `+0x33` **mob list**, `+0x37` **onm list** — both `+0x30` bytes long
+  (39 airfield / 18 port / 27 other)
+- `+0x3e` **gbb list**, `+0x42` **gbused list** — both `+0x3b` bytes long
+  (2 airfield / 60 port / 12 other)
+
+`cb32c` indexes the mob/onm pair with the mission's slot byte (`mission+0x03`)
+and compares `mob[slot] - onm[slot]` against the mission's aircraft count, so
+the two arrays are the per-slot stock table. Its length — 39 for an airfield,
+18 for a port, 27 for the 0x0b/0x56 classes — is therefore the number of stock
+slots, not a fixed 30. The gbb/gbused pair is the parallel table for the second
+class code (2 / 60 / 12).
+
+`0xca7e4` and `0xca8f8` are the two class-to-code maps used above: element
+class 0x31 gives 39 / 2, 0x49 gives 18 / 60, 0x0b and 0x56 give 27 / 12, and
+anything else gives 0.
+
 Element liveness (`0xcc624`) is `e[5] > 50 && e[6] != 0 && e[0x14] < 4` and a
 non-0xFF/0xFE type. `e[6]` is the per-type strength from `0xd9bd0`; many
 element classes (all the `'1'`/`'I'`/`'V'` container types and most town
@@ -139,7 +179,17 @@ bookkeeping can be implemented now; the target veto needs the element model.
 ### Testbench
 
 `re/tools/emu_testbench.py` (Unicorn + pyelftools, `EF2000_ELF=...`) maps the
-reconstructed image and calls original functions with crafted records. It has
+reconstructed image and calls original functions with crafted records.
+
+A second, complementary oracle is a DOSBox-X save state taken while the
+original is generating a campaign. The state is a zip of raw deflate members;
+the `Memory` member is `[MemoryBlock 136][guest RAM][mhandles][page handler
+index]`, so the 64 MB of guest RAM can be sliced out exactly (`re/tools/
+savestate_extract.py`). The `CPU` member carries `cr3`, and the page directory
+lives inside that RAM, so linear addresses in the guest can be translated back
+to physical bytes (`re/tools/live_areas.py`). This is what confirmed the base
+record layout above: all 543 area names are present in a mid-generation dump,
+and the record field offsets match the listing exactly. It has
 already confirmed the `0xd9bd0` strength table, `0xcc624`/`0xcc650` liveness
 and the three `0xca2e0` veto branches. The next use is to call the site/template
 builders (`0x4b970`, `0xf8340`, `0xaf9d0`) for each installation model, then
