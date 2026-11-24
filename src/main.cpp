@@ -2532,6 +2532,15 @@ int main(int argc, char** argv) {
         std::string state_path = campaign_state;
         if (state_path.empty()) state_path = data + "/CAMPAIGN.CG";
         if (!state_path.empty() && std::filesystem::exists(state_path)) {
+            // A `CAMPAIGN.CG` left in the data directory silently becomes the
+            // previous state, so a run that looks "fresh" actually replays it
+            // and the roster stops depending on the seed. Say so out loud.
+            if (campaign_state.empty()) {
+                std::fprintf(stderr,
+                             "note: replaying %s as the previous campaign "
+                             "(pass --campaign-state to choose the state)\n",
+                             state_path.c_str());
+            }
             have_state = ef::load_conflict(state_path, &state, &error);
             if (!have_state) {
                 std::fprintf(stderr, "%s\n", error.c_str());

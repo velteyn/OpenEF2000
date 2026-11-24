@@ -1100,6 +1100,34 @@ config; that is the likely origin of the low component. Use the testbench to
 call `0xd88b4` with a crafted `+0x30` and confirm the transformation, then
 locate the loader input.
 
+### A10. Measurement hygiene: the data directory's `CAMPAIGN.CG`
+
+A `CAMPAIGN.CG` left in the data directory silently becomes the previous
+state, so a run that looks fresh actually replays it. That is how the roster
+stopped depending on the seed: five different seeds all produced 2490 ground
+units because they all read the same stale file.
+
+Removing it changes the fresh comparison materially:
+
+| capture | before | after |
+|---|---|---|
+| fresh ground | 2490, 474 area mismatches | 2493, **66** area mismatches |
+| fresh values | 238/543 | **267/543** |
+| tactcom ground | 2490, 472 | 2515, 470 |
+| live ground | 2490, 472 | 2514, 475 |
+
+The ground count is now seed-dependent, as the original's is. The `fixed`
+capture is unaffected because it passes an explicit `--campaign-state`.
+
+The generator now prints a `note: replaying …` line whenever it falls back to
+the data directory's `CAMPAIGN.CG`, so this cannot silently contaminate a
+parity run again.
+
+`tactcom` and `live` still show ~470 area mismatches. They are later-turn
+campaigns whose previous state we do not have, so only `fixed` (with
+`CAMPAIGN-before.CG`) and `fresh` (a true first campaign) are like-for-like
+ground comparisons.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
