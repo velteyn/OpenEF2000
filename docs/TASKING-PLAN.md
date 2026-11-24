@@ -1696,6 +1696,38 @@ problem in the ground pass (draw alignment and grouping), exactly as the
 original `pick`/`parity` analysis suggested, and not an edit of existing
 records. That is where the remaining work on this column lies.
 
+### A26. The ground type sequence is one group out of phase
+
+Comparing our fresh roster with the capture, position by position:
+
+```
+positions in both: 501
+already identical : 429
+```
+
+and every large airfield matches **exactly** when shifted by one group:
+
+```
+cap  RRBBMMBPBPPBBRBBRRPPBMMB
+ours BMMBPBPPBBRBBRRPPBMMBBBB
+best offset +3 -> 21/21 matches
+```
+
+The same +3/21-of-21 result holds at (45,85), (66,134) and (80,25), i.e. all the
+24-unit airfields (8 groups of 3). A shift of 3 units is exactly one group, so
+the capture's group *i* is built from our group *i−1*'s draws: our first group
+is drawn from draws the capture spends elsewhere, and everything after is one
+group late.
+
+That is a **phase** error, not a formula error — the types themselves are right.
+429 of 501 positions already agree, so the remaining 72 are concentrated in
+these airfields plus the small sites.
+
+The next probe is therefore narrow: find the one group's worth of draws (one
+`pick` plus three parities) that the capture consumes before an airfield's
+groups, and emit it. `OPENEF2000_GROUND_SKIP=4` is *not* that fix — it replays
+the skip once at the start of the whole pass and measured 477 mismatches.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
