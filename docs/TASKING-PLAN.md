@@ -214,17 +214,42 @@ Both sides now match on all four captures.
 
 `INTERD` is **not** distance-sorted: the captured NATO sequence is campaign
 order (ports, then POL, then choke points) and sorting by distance breaks it
-badly. The one remaining deterministic strike difference is the single Russian
-`INTERD` package, which targets Oppdal (109,137) where we target Bergen Dock
-(45,89). Oppdal is the 38th entry in our NATO interdiction list, so the Russian
-list is filtered or ordered by something still unknown — Bergen Dock is the
-only NATO interdiction area valued at 5000, but dropping it leaves Oslo 2
-first, not Oppdal.
+badly.
+
+The one remaining deterministic strike difference is the single Russian
+`INTERD` package, and the dump now explains it. The captured package flies from
+Narvic (214,301) and hits Oppdal (109,137). Measured from that base, **none**
+of the 37 NATO interdiction areas ahead of Oppdal in campaign order is within
+200 units — the nearest is 265 — and Oppdal at 195 is the first one inside the
+reach. So the target is *the first area in campaign order the flying base can
+reach*, which is the rule we already implement; the difference is the **flying
+base**.
+
+The captured bases for the three Russian strike roles are
+
+| role | base | stock of the chosen type there |
+|---|---|---|
+| `AF_KILL` | Orland (103,159) ×2, then Vaernes (121,154) ×3 | 36, 36 |
+| `SEAD` | Bodo (158,234) | 37 (the largest `SU35` count) |
+| `INTERD` | Narvic (214,301) | 24 |
+
+so the base is not the first ranked entry, not the nearest to the target and
+not the one with the most stock. Re-ordering `INTERD`/`SEAD` to choose the base
+first and then the first reachable area was implemented and measured: it made
+the scoreboard worse (fixed 1 missing / 3 extra became 3 / 5), because our base
+cursor still starts at the first ranked base. The base assignment is the
+timetable/slot mechanism of A1 — the role's packages are placed into free
+base slots — and that has to be built before the last `INTERD` pair can close.
 
 Residual after this session, per capture (missing / extra strike packages):
 fixed 1/3, fresh 1/1, tactcom 2/2, live 1/4. The Russian `INTERD` pair is
 common to all four; the rest of the NATO `INTERD` tail varies per run and is
 the element-veto problem of B3.
+
+`OPENEF2000_DUMP_INTERD=1` prints the `ILIST` rows (side, name, type, x, y) in
+campaign order, which is how the 42-entry NATO interdiction list above was
+checked.
+
 
 
 
