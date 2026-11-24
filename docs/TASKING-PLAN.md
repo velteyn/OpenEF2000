@@ -1418,6 +1418,49 @@ record is a different size and shape — which is consistent with the writer
 reading fields out to `+0x53`. The candidate scan therefore does not distinguish
 MOB records in this dump, and the type index stays unrecovered.
 
+### A18. The MOB list head is the dword at global 0x190790
+
+The three callers of `FUN_000c0d28` all pass the same records:
+
+```
+1b80e / 1be4d / bf30a:
+    mov $0x190790,%ebx      ; the campaign record
+    mov $0x1907a8,%edx
+    mov $0x1907a0,%ecx
+    call 0xc0d28
+```
+
+and inside it `ebp = ebx`, then
+
+```
+c0dae:  mov %ebp,%eax
+c0db0:  call 0xbf8e4        ; mov %eax,%edi ... mov (%edi),%ebx
+```
+
+so the MOB list **head is the dword at `0x190790`**, and each MOB node's next
+pointer is at `+0x04` (the writer's `mov 0x4(%ebx),%ebx`).
+
+The global is zeroed at campaign initialisation together with its neighbours:
+
+```
+58340:  mov %edx,0x190794
+58346:  mov %edx,0x190790      ; MOB list head = 0
+5834c:  mov %edx,0x1907a4
+58352:  mov %edx,0x1907a0
+58358:  mov %edx,0x1907ac
+5835e:  mov %edx,0x1907a8
+583ba:  call 0x1f83c           ; CONFLICT.CG loader
+583ce:  call 0xd8710
+583df:  call 0xd88b4
+```
+
+so the list is built by the loader chain after that zeroing.
+
+A linked-list scan of the saved dump (`next` at `+0x04`, type `+0x0c` ≤ 26,
+status `+0x0d` ≤ 5, side `+0x0e` ≤ 8, position in 1..399) gives 11471 nodes and
+**no chain of 10 or more**, so the built list is not present in that mid-generation
+dump either.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
