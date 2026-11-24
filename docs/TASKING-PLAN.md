@@ -1798,6 +1798,45 @@ fact that survives is that 429 of 501 positions already match exactly, so the
 model is very close for most areas and wrong in a specific way for the 24-unit
 airfields.
 
+### A28. The ground formula is right; only the airfields are misassigned
+
+The capture-side derivation gives a much sharper picture than any of the
+phase experiments.
+
+**The type distribution is identical.** Across the whole roster:
+
+| type | capture | ours |
+|---|---|---|
+| `BEDFORD_1` | 1278 (51.2 %) | 1278 (51.3 %) |
+| `SA_11` | 427 (17.1 %) | 420 (16.8 %) |
+| `SA_6` | 225 (9.0 %) | 227 (9.1 %) |
+| `PATRIOT_1` | 211 (8.5 %) | 208 (8.3 %) |
+| `RAPIER` | 141 (5.6 %) | 144 (5.8 %) |
+| `ZSU_23_4_SHILKA` | 137 (5.5 %) | 135 (5.4 %) |
+| `M_163_VULCAN` | 78 (3.1 %) | 81 (3.2 %) |
+
+So `pick < 5 / < 8` over `pick = draw % 10`, with a parity bit, is the right
+formula — the marginal distribution is reproduced to a few tenths of a percent.
+
+**Every difference is an airfield, and they are all at the front.** Sorting the
+501 shared positions by file order, the differing ones are exactly the leading
+positions:
+
+```
+first differing position : (164,14)      ; Vaxjo, the first area
+total differing          : 72 of 501
+index percentiles        : min 0, median 36, max 73
+```
+
+and the first ten are precisely the first ten airfields — Vaxjo, Kristiansand,
+Rygge, Gardemoen, Bergen, Molde, Vaernes, Myland, Orland, Bodo. Every
+non-airfield installation matches exactly.
+
+So the remaining ground gap is *only* the airfield type assignment: 3 units per
+site, right count, right distribution, wrong per-unit draws. That is a far
+smaller target than "the ground pass", and it is consistent with the earlier
+`+3`/21-of-21 prefix observation on exactly these areas.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
