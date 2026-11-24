@@ -1977,6 +1977,22 @@ first 2 MB contain none of `MOB GB`, `MOB SH`, `SSNAME` or `MISSION PLANE`.
 measured) and writes to the emulator's cwd; a plain filename works, an absolute
 path silently produces nothing. That is the primitive for content searches.
 
+### A34. The debugger dumps physical memory; MCP reads linear
+
+A 4 MB `MEMDUMPBIN 0033:10000000 400000` came back **entirely zero**, while
+`mem_read` at the same linear address returns the game's strings. The debugger's
+`SaveMemory`/`SaveMemoryBin` walk physical addresses (DOSBox `mem_readb` is
+PhysPt); a 32-bit DOS extender keeps its data behind page tables, so linear
+`0x10000000` is not physical `0x10000000`.
+
+Consequences for the toolkit:
+
+- content searches above 1 MB must use MCP `mem_read` (linear, page-translated),
+  which is capped at 4096 bytes per call — `re/tools/live_scan.py` loops it;
+- `MEMDUMPBIN` remains the right tool for low memory (code sits below 1 MB), and
+  it dumps megabytes per call, but only with a **plain relative filename**
+  (an absolute path silently writes nothing).
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
