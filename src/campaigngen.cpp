@@ -1822,29 +1822,31 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         }
         // SEAD works outwards from the attacker's own bases: the captured
         // Russian packages hit the two NATO early-warning sites nearest the
-        // Russian airfields (Blaho at 95,137 and Salekinna at 126,120), not
-        // the first two in campaign order.
+        // Russian airfields (Blaho at 95,137 then Salekinna at 126,120), not
+        // the first two in campaign order. Distance is measured to the
+        // nearest attacker base, so a distant rear base cannot pull the order.
         for (auto& [side, list] : ewr_of) {
             const std::string attacker = enemy_of(side);
-            long sx = 0, sy = 0, n = 0;
+            std::vector<std::pair<int, int>> bases;
             for (const auto& base : campaign.bases) {
                 if (base.side != attacker) continue;
-                sx += base.x;
-                sy += base.y;
-                ++n;
+                bases.emplace_back(base.x, base.y);
             }
-            if (n == 0) continue;
-            const double cx = static_cast<double>(sx) / static_cast<double>(n);
-            const double cy = static_cast<double>(sy) / static_cast<double>(n);
-            std::stable_sort(
-                list.begin(), list.end(),
-                [cx, cy](const GenArea* a, const GenArea* b) {
-                    const double da = (a->x - cx) * (a->x - cx) +
-                                      (a->y - cy) * (a->y - cy);
-                    const double db = (b->x - cx) * (b->x - cx) +
-                                      (b->y - cy) * (b->y - cy);
-                    return da < db;
-                });
+            if (bases.empty()) continue;
+            auto near = [&bases](const GenArea* area) {
+                double best = -1.0;
+                for (const auto& [bx, by] : bases) {
+                    const double dx = area->x - bx;
+                    const double dy = area->y - by;
+                    const double d = dx * dx + dy * dy;
+                    if (best < 0.0 || d < best) best = d;
+                }
+                return best;
+            };
+            std::stable_sort(list.begin(), list.end(),
+                             [&near](const GenArea* a, const GenArea* b) {
+                                 return near(a) < near(b);
+                             });
         }
         if (std::getenv("OPENEF2000_DUMP_INTERD") != nullptr) {
             for (const auto& [side, list] : interd_of) {
