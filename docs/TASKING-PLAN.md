@@ -1950,6 +1950,33 @@ The agent is not needed for our purpose, so the build is
 `--enable-debug` alone: that gives `C_DEBUG` and `C_SDL2_NET`, i.e. the curses
 debugger plus the `mcp_server` control channel (`REQ … EXEC RUN/BP/MEMDUMP`).
 
+### A33. Reconstruction addresses are not breakpoints on the original
+
+`BP 002B:000BFE64` — the reconstructed `MOB GB` writer — was set and accepted
+while a campaign generated successfully at 15:18, and it **never fired**. The
+shipped `_EF2000.EXE` does not run at the reconstruction's addresses.
+
+Anchors measured in the live guest:
+
+| fact | value |
+|---|---|
+| pause location inside the game | `CS=002B EIP=000E9A4D` (small offsets) |
+| live bytes at `0xE9A4D` | `89 68 0C / 83 C2 20 / 83 C0 20` |
+| same sequence in `ef.asm` | `0xFB49D` → local delta `-0x11A50` |
+| live `0xBFE64` | `36 66 83 FA 01 …`, not `68 d4 ed 16 00` |
+| `ef.asm` at `0xD18B4` (delta applied) | `ret` — the delta is not global |
+
+So the reconstruction reorders or pads segments: there is no single offset that
+maps reconstructed to live. Sites have to be **located by content**.
+
+Layout measured: **code below 1 MB** (`0xAE414` disassembles), **string/data
+segment at `0x10000000+`** (`MISSION PLANE` reads back at `0x1017EF98`). The
+first 2 MB contain none of `MOB GB`, `MOB SH`, `SSNAME` or `MISSION PLANE`.
+
+`MEMDUMPBIN 0033:<off> <len> NAME.BIN` dumps megabytes in one call (2 MB
+measured) and writes to the emulator's cwd; a plain filename works, an absolute
+path silently produces nothing. That is the primitive for content searches.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
