@@ -1741,6 +1741,27 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         }
         std::map<std::string, std::size_t> role_base_cursor;
 
+        // The original scans one base list from the head for every package and
+        // takes the first base that accepts it (`0xcb750` walks the list and
+        // calls `0xcb5f0`; there is no per-role ranking). Setting
+        // OPENEF2000_BASE_SCAN=campaign selects that campaign-order scan
+        // instead of the type-ranked order.
+        const bool campaign_scan = [] {
+            const char* value = std::getenv("OPENEF2000_BASE_SCAN");
+            return value != nullptr && std::string(value) == "campaign";
+        }();
+        auto scan_list = [&](const std::string& side,
+                             const std::string& key)
+            -> const std::vector<const GenBase*>& {
+            static const std::vector<const GenBase*> kEmpty;
+            if (campaign_scan) {
+                const auto it = bases_by_side.find(side);
+                return it == bases_by_side.end() ? kEmpty : it->second;
+            }
+            const auto it = role_base_order.find(key);
+            return it == role_base_order.end() ? kEmpty : it->second;
+        };
+
         // CAP sorties are not spread evenly over a side's airfields. The
         // capture fills the highest-numbered (front-line) airfields with eight
         // sorties each while leaving four for every airfield that remains, and
@@ -2277,8 +2298,8 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 } else if (role == "AF_KILL" || role == "INTERD" ||
                            role == "SEAD") {
                     const std::string key = std::string(req.side) + "/" + role;
-                    const auto oit = role_base_order.find(key);
-                    if (oit != role_base_order.end()) {
+                    const auto& order = scan_list(req.side, key);
+                    if (!order.empty()) {
                         const auto types = strike_types(req.side);
                         // Airfield denial only keeps a base while it can fly
                         // the fighter-bomber class. The Russian Su-25/MiG-27
@@ -2300,11 +2321,11 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                             }
                             return false;
                         };
-                        while (cursor < oit->second.size() &&
-                               !has_strike(oit->second[cursor]))
+                        while (cursor < order.size() &&
+                               !has_strike(order[cursor]))
                             ++cursor;
-                        if (cursor < oit->second.size())
-                            base = oit->second[cursor];
+                        if (cursor < order.size())
+                            base = order[cursor];
                     }
                 }
                 // The flying base determines the mission's side; CAP and INTC
@@ -2382,10 +2403,8 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                           : 145.0;
                     const std::string base_key =
                         std::string(req.side) + "/" + role;
-                    const auto oit = role_base_order.find(base_key);
                     const std::vector<const GenBase*>& scan =
-                        oit != role_base_order.end() ? oit->second
-                                                     : bases_by_side[req.side];
+                        scan_list(req.side, base_key);
                     const auto types = strike_types(req.side);
                     // A base stays viable while it can still fly the smallest
                     // package (two ships); the actual flight size is clamped
