@@ -200,6 +200,42 @@ So the ranking stands in for the `0xda0b0` side/role predicate, which the
 campaign order does not reproduce. The remaining difference must be inside
 `0xda0b0` or `0xcadd4`, the two predicates we approximate.
 
+### A9. The two base predicates
+
+**`0xda0b0(al = side, dl = kind, ebx = &list)` — side capability.** It walks the
+list at `*ebx` (next at `+0x4`) to the entry whose byte `+0x0b` equals `al`,
+then:
+
+- kind `0x09` or `0x0a` always returns 0;
+- otherwise it returns `1` when the signed byte at `entry->0x0c[kind]` is
+  positive.
+
+So it is a per-side capability table indexed by kind, with kinds 9 and 10
+unconditionally unavailable. It is not a per-base test, and the table contents
+are not in the shipped files — they live in the image's data, so this is the one
+piece that needs the live memory dump.
+
+**`0xcadd4(eax = target, edx = base, ecx/ebx = a reference point)` — reach.**
+It computes `d = 0x106880(base+0x11, base+0x15, ref_x, ref_y)`, a plain
+Euclidean distance, then picks a `(lo, hi)` band from a jump table at
+`0xcadbc`:
+
+| condition | lo | hi |
+|---|---|---|
+| base side 0/2/5 (NATO, SWEDISH) | 100.0 | 155.0 |
+| base side 1/3/4 (RUSSIAN, FINNISH, BALTIC) | 115.0 | 233.0 |
+| target byte `+0x01 == 0x19` | 233.0 | 509.0 |
+
+The branch direction matters and is easy to get backwards: the unbanded path at
+`0xcae9c` returns **0** when `d > lo`, so the band is a *maximum* range, and
+`hi` only sets the `target+0x4` "long range" flag. Implementing the band as
+`max_range = 155` (western) / `233` (eastern) measured the same as the current
+`145/200` on fixed and live but worse on fresh (1/1 → 2/2) and tactcom (2/2 →
+3/3), so the current approximation stays until the reference point and the
+`0xcad80` gate are known. Implementing it as a *minimum* range (the reversed
+branch) is much worse — fixed went from 1/3 to 8/10 — which confirms the
+maximum reading.
+
 The ledger is implemented: `GenBase::stock_capacity` / `stock_committed` are
 allocated at the class length and filled from the roster, `unused_at` is
 `capacity - committed`, and taking airframes increments `committed` exactly
