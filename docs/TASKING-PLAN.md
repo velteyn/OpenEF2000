@@ -211,8 +211,26 @@ then:
   positive.
 
 So it is a table indexed by **kind** whose entry carries a per-side byte array
-at `+0x0c`; the test is `entry->0x0c[base_side] > 0`, and kinds 9 and 10 are
-unconditionally unavailable. It is not a per-base test.
+at `+0x0c`; the test is `entry->0x0c[base_side] > 0`. It is not a per-base
+test.
+
+**Corrected by running it.** The two comparisons at `0xda0be`/`0xda0c3` are on
+`dl`, which is the *side*, not the kind: sides **9 (DISPUTED)** and
+**10 (NO_ALLEGIANCE)** are rejected outright, whatever the table says. The
+probe `re/tools/probe_da0b0.py` builds a synthetic table and calls the original
+under Unicorn:
+
+```
+  kind | s0 s1 s2 s3 s4 s5 s6 s7 s8 s9 s10 s11
+     0 |  1  1  1  1  1  1  1  1  1  0   0   1
+   ... |  (identical for every kind)
+```
+
+and with only side 2 positive every kind answers 1 for side 2 and 0 elsewhere,
+so the array really is indexed by side. Sides 0–8 and 11 pass when the byte is
+positive; 9 and 10 never do. Our generator only ever creates bases for sides
+0–4, so this predicate cannot change the scoreboard — it is now *known* rather
+than guessed, which is all it was blocking.
 
 The table is not a static global: it is a parameter threaded through the
 tasking functions. `0xcb750` passes its own third argument straight to
