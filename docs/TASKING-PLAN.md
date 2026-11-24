@@ -1213,6 +1213,27 @@ record stride is `0x2c` (44 bytes), from the parser loop at `0x1ea72`
 What this does **not** yet give is where the generator sets `rec+0x0c`; the
 writer only shows that whatever it is, it is an index into that table.
 
+The ship writer immediately above it (`0xbfdb3`, the `MOB SH` format string)
+has the same shape with a **ship** type table at `0x18c1b4`, so the two writers
+together give the whole record layout:
+
+| offset | field |
+|---|---|
+| `+0x0c` | type index (ground table `0x18c244`, ship table `0x18c1b4`) |
+| `+0x0d` | status index (`0x18c128`) |
+| `+0x0e` | side index (`0x18bd18`) |
+| `+0x0f` | dword |
+| `+0x11`, `+0x15` | x, y (words) |
+| `+0x16` | byte |
+| `+0x17 … +0x23` | eight words, read at odd offsets by the `sar $0x10` chain |
+| `+0x27 … +0x2d` | four more words |
+
+Searching the image for a small byte table of the type indices our generator
+uses (`8,14,17` or `22,23,26`, in either order) finds **nothing**, so the type
+index is computed rather than looked up in a three-entry table. Combined with
+the earlier draw-schedule search, that points at the index being derived from
+the record's own position/site rather than from a draw.
+
 `tactcom` and `live` still show ~470 area mismatches. They are later-turn
 campaigns whose previous state we do not have, so only `fixed` (with
 `CAMPAIGN-before.CG`) and `fresh` (a true first campaign) are like-for-like
