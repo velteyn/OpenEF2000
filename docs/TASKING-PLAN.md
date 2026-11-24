@@ -1902,6 +1902,54 @@ been produced. The recipes and two clients are in `re/tools/README-debugger.md`,
 This replaces further inference: the missing rule is a run-time value that two
 independent instruments can now read, and the only obstacle is one package.
 
+### A31. The block's fork exposes a working MCP server (no debugger needed to drive it)
+
+`contrib/mcp` and `src/mcp` are not decorative: DOSBox-X has an **in-process MCP
+server** (`-mcp [host:]port`, default 8386) speaking JSON-RPC 2.0 over loopback
+TCP, protocol `2025-03-26`. MCP is compiled unconditionally, so even a release
+build has it (`strings` finds `mem_read`/`trace_read`; the *debug* control
+channel does not exist there).
+
+Tools: `status`, `screenshot`, `key`, `type`, `mouse_move/click/down/up`,
+`wait_stable`, `mem_read`, `mem_write`, `trace_start`, `trace_on_poll`,
+`trace_read`. `status` reports `code_base`/`data_base` (`0x10000000`) and
+screen/mouse state, which gives the guest's load base for free.
+
+It is registered with the editor as an MCP server
+(`re/tools/dosbox_mcp_serve.py`, a lazy stdio bridge that starts the emulator on
+the first call), so the tools are usable directly.
+
+**Measured.** Driving the game with `key` + `wait_stable` alone (no `xdotool`,
+no window focus) generated a campaign end to end:
+
+```
+key c            -> screen stable, frames 8834
+key Return       -> "Generating Campaign..." (screenshot), frames 8858
+CAMPAIGN.CG  seed 1795550303  WORLD_STATUS 0 0 0 2 32 60   (15:04)
+```
+
+Saved as `evidence/campaign-captures/mcp-20261124-1504/`. It scores 467 area
+mismatches against our generator, i.e. it is a **turn-2** campaign
+(`WORLD_STATUS 0 0 0 2 …`), comparable to `fixed` rather than to the pristine
+`fresh`.
+
+### A32. The tree would not build with the agent enabled
+
+`--enable-dosbox_agent` fails twice, both documented in the fork's own TODO:
+
+1. `src/gui/sdlmain.cpp` guards its `agent/agent_server.h` include with
+   `#if defined(C_DOSBOX_AGENT)` **before** `config.h` is included, so the
+   headers are skipped while the uses (also guarded, but later) are compiled:
+   `'dosbox_agent' has not been declared`. Fixed by including `config.h` first.
+2. With that fixed, the link fails with 99 `dosbox_agent::` undefined
+   references because `src/agent/libagent.a` contains none of them — the agent
+   objects are stubs in this tree, so even `make -C src/agent clean && make`
+   produces an archive without `AGENT_BridgePump`.
+
+The agent is not needed for our purpose, so the build is
+`--enable-debug` alone: that gives `C_DEBUG` and `C_SDL2_NET`, i.e. the curses
+debugger plus the `mcp_server` control channel (`REQ … EXEC RUN/BP/MEMDUMP`).
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
