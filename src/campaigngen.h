@@ -116,6 +116,16 @@ struct GenBase {
     //! Minutes between timetable rows (480 / row count). Ports use 15-minute
     //! berths, the two largest airfield classes 1-minute slots, the rest 2.
     int slot_minutes = 2;
+    //! Per-type stock ledger: the original's `mob` (`base+0x33`) and `onm`
+    //! (`base+0x37`) byte arrays, allocated and cleared by `0xca990`. The
+    //! length comes from the installation class — 39 for an airfield, 18 for
+    //! a port, 27 for the 0x0b/0x56 classes — and the index is the aircraft
+    //! type slot. `0xcb32c` accepts a package when
+    //! `stock_capacity[s] - stock_committed[s] >= requested`.
+    std::vector<int> stock_capacity;
+    std::vector<int> stock_committed;
+    //! Aircraft type occupying each stock slot, in slot order.
+    std::vector<std::string> stock_types;
 };
 
 struct GenMobile {

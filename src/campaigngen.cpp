@@ -1341,6 +1341,54 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         }
     }
 
+    // The original keeps a per-base stock ledger (`mob`/`onm`, `0xca990`)
+    // indexed by a small aircraft type code; `0xca990` sizes it from the
+    // installation class. The code table itself is not in the shipped
+    // artefacts, so the slot is the type's rank in the base's own airframe
+    // list, sorted by name. The array length still follows the class.
+    for (auto& base : campaign.bases) {
+        const std::size_t slots = base.port ? 18u : 39u;
+        base.stock_capacity.assign(slots, 0);
+        base.stock_committed.assign(slots, 0);
+        base.stock_types.clear();
+    }
+    for (const auto& gm : campaign.mobiles) {
+        if (gm.class_id >= 0 || gm.base < 0) continue;
+        if (gm.state == 1 || gm.state == 2) continue;
+        if (gm.source >= state_mobiles.size()) continue;
+        if (gm.base >= static_cast<int>(campaign.bases.size())) continue;
+        GenBase& base = campaign.bases[gm.base];
+        const std::string& type = state_mobiles[gm.source].type;
+        auto it = std::find(base.stock_types.begin(), base.stock_types.end(),
+                            type);
+        std::size_t slot;
+        if (it == base.stock_types.end()) {
+            slot = base.stock_types.size();
+            if (slot >= base.stock_capacity.size()) continue;
+            base.stock_types.push_back(type);
+        } else {
+            slot = static_cast<std::size_t>(it - base.stock_types.begin());
+        }
+        ++base.stock_capacity[slot];
+    }
+    auto stock_slot = [](const GenBase* base, const std::string& type) {
+        const auto it =
+            std::find(base->stock_types.begin(), base->stock_types.end(), type);
+        return it == base->stock_types.end()
+                   ? -1
+                   : static_cast<int>(it - base->stock_types.begin());
+    };
+    if (std::getenv("OPENEF2000_DUMP_STOCK") != nullptr) {
+        for (const auto& base : campaign.bases) {
+            for (std::size_t s = 0; s < base.stock_types.size(); ++s) {
+                std::fprintf(stderr, "STOCK\t%s\t%d,%d\t%s\t%d\t%d\n",
+                             base.name.c_str(), base.x, base.y,
+                             base.stock_types[s].c_str(),
+                             base.stock_capacity[s], base.stock_committed[s]);
+            }
+        }
+    }
+
     // Link each ground mobile to the area at its exact position and side.
     // The scenario places every ground group on a target coordinate, so this
     // is the link the original's coordinate comparison performs.
@@ -1805,17 +1853,9 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         };
 
         auto unused_at = [&](const GenBase* base, const std::string& type) {
-            int n = 0;
-            for (const auto& gm : campaign.mobiles) {
-                if (gm.class_id >= 0 || gm.used) continue;
-                if (gm.state == 1 || gm.state == 2) continue;
-                if (gm.base != base->index) continue;
-                if (gm.source < campaign.state_mobiles.size() &&
-                    campaign.state_mobiles[gm.source].type != type)
-                    continue;
-                ++n;
-            }
-            return n;
+            const int slot = stock_slot(base, type);
+            if (slot < 0) return 0;
+            return base->stock_capacity[slot] - base->stock_committed[slot];
         };
         auto fighter_types = [](const std::string& side) {
             if (side == "RUSSIAN")
@@ -1910,6 +1950,16 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 gm.used = true;
                 gm.mission = mission_id;
                 gm.flight = flight_index;
+                // Reserve the airframe in the base's stock ledger (0xcb32c
+                // increments `onm` once a package is accepted).
+                const int slot = stock_slot(base, type);
+                if (slot >= 0 && base->index >= 0 &&
+                    base->index < static_cast<int>(campaign.bases.size())) {
+                    auto& committed =
+                        campaign.bases[base->index].stock_committed;
+                    if (static_cast<std::size_t>(slot) < committed.size())
+                        ++committed[slot];
+                }
                 ++taken;
             }
             return taken;
@@ -2184,18 +2234,13 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                             std::string(req.side) == "RUSSIAN")
                             viable = {"SU35", "SU34", "SU27", "MIG29"};
                         auto& cursor = role_base_cursor[key];
+                        // A base keeps the airfield-denial role while it still
+                        // holds a fighter-bomber airframe; `0xcb32c` rejects
+                        // the package only when the chosen type's stock is
+                        // empty.
                         auto has_strike = [&](const GenBase* b) {
-                            for (const auto& gm : campaign.mobiles) {
-                                if (gm.class_id >= 0 || gm.used) continue;
-                                if (gm.state == 1 || gm.state == 2) continue;
-                                if (gm.base != b->index) continue;
-                                if (gm.source >= campaign.state_mobiles.size())
-                                    continue;
-                                const std::string& t =
-                                    campaign.state_mobiles[gm.source].type;
-                                if (std::find(viable.begin(), viable.end(), t) !=
-                                    viable.end())
-                                    return true;
+                            for (const auto& t : viable) {
+                                if (unused_at(b, t) > 0) return true;
                             }
                             return false;
                         };

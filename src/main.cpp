@@ -2435,6 +2435,33 @@ int main(int argc, char** argv) {
             }
             return again.state_mobiles.size() == campaign.state_mobiles.size();
         }());
+        // The per-base stock ledger stands in for the original's `mob`/`onm`
+        // byte arrays: its length follows the installation class, its capacity
+        // is the eligible airframe count and nothing may over-commit it.
+        check("base stock ledger matches the airframe roster", [&] {
+            for (const auto& base : campaign.bases) {
+                const std::size_t slots = base.port ? 18u : 39u;
+                if (base.stock_capacity.size() != slots) return false;
+                if (base.stock_committed.size() != slots) return false;
+                long capacity = 0;
+                long committed = 0;
+                for (std::size_t s = 0; s < slots; ++s) {
+                    if (base.stock_committed[s] > base.stock_capacity[s])
+                        return false;
+                    capacity += base.stock_capacity[s];
+                    committed += base.stock_committed[s];
+                }
+                long eligible = 0;
+                for (const auto& gm : campaign.mobiles) {
+                    if (gm.class_id >= 0 || gm.base != base.index) continue;
+                    if (gm.state == 1 || gm.state == 2) continue;
+                    ++eligible;
+                }
+                if (capacity != eligible) return false;
+                if (committed > capacity) return false;
+            }
+            return true;
+        }());
         // A CV block carries one value per element (31 for Vaernes), not a
         // fixed 30; a short read misaligns the whole token stream.
         check("CV element count round-trips", [&] {

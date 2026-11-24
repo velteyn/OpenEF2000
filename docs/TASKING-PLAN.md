@@ -165,6 +165,37 @@ class code (2 / 60 / 12).
 class 0x31 gives 39 / 2, 0x49 gives 18 / 60, 0x0b and 0x56 give 27 / 12, and
 anything else gives 0.
 
+The ledger is implemented: `GenBase::stock_capacity` / `stock_committed` are
+allocated at the class length and filled from the roster, `unused_at` is
+`capacity - committed`, and taking airframes increments `committed` exactly
+where `0xcb32c` increments `onm`. `--campaign-selftest` checks the length per
+class, that nothing over-commits, and that capacity equals the eligible
+airframe count. `OPENEF2000_DUMP_STOCK=1` prints the table per base.
+
+**The stock table is not the limiter for the residual strike counts.** Raising
+the "can this base still supply" threshold from 2 to 3, 4 and 6 ships leaves
+the NATO `INTERD` count at 11 in every case, and the dump still reports four
+or more free airframes at the eleventh package. So the two extra `INTERD`
+packages and the two extra `TIMESLOT` rows are a target-list effect, not a
+stock effect.
+
+### A5. Airfield-denial target split — active
+
+All four captures give the same NATO sequence, 3 Vaernes + 3 Orland + 3 Bodo,
+and the same Russian sequence, **2 Kristiansand + 3 Rygge**. Our Russian base
+sequence already matches the capture (two packages from base 8, then three
+from base 6), but the target is chosen from the package block
+(`package / 3`) rather than from the base, so we emit 3 Kristiansand + 2
+Rygge. The target therefore follows the flying base's rank in the role order,
+not the block index.
+
+The same dump shows our NATO base split is five packages from base 2 and four
+from base 5, where the capture uses three bases for three packages each. The
+3+3+3 target block currently hides that, and it is why the scoreboard reports
+`bases 21/26` while the target names all match. Both observations point at one
+missing rule: how many packages a base flies before the cursor moves on.
+
+
 Element liveness (`0xcc624`) is `e[5] > 50 && e[6] != 0 && e[0x14] < 4` and a
 non-0xFF/0xFE type. `e[6]` is the per-type strength from `0xd9bd0`; many
 element classes (all the `'1'`/`'I'`/`'V'` container types and most town
