@@ -1641,6 +1641,30 @@ The ground table at `0x18c244` is the 27-entry one already recorded, byte-exact
 against `kGroundTypes`, so the index space our generator uses is correct. What
 remains is only *which* name the generator emits, which lives in its MOB writer.
 
+### A24. The ground roster is the input roster, re-typed
+
+`CONFLICT.CG` already ships a ground roster — **2502 `MOB GB` lines** out of
+6458 mobiles — and the captures hold 2495–2519, so the generator is not
+building these units from scratch.
+
+At Vaxjo (164,14) the counts agree and the first three types agree, then they
+diverge:
+
+```
+CONFLICT.CG : RAPIER RAPIER BEDFORD_1 RAPIER RAPIER RAPIER PATRIOT_1 PATRIOT_1 ...
+capture     : RAPIER RAPIER BEDFORD_1 BEDFORD_1 M_163_VULCAN M_163_VULCAN BEDFORD_1 ...
+```
+
+Both lists hold exactly 24 units at that position. So the **positions and counts
+come from the input roster, and the type is re-drawn** — which is exactly the
+`pick`/`parity` shape our `build_roster` implements, but applied to the input
+unit list rather than to a freshly generated one.
+
+That reframes the remaining ground question: it is not "how are units created"
+but "in what order does the generator re-roll the type of each existing unit",
+and it explains why the byte-store watchpoint found nothing — the records already
+exist before the pass that changes them.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
