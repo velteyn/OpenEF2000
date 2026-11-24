@@ -1300,6 +1300,40 @@ every damage from 1 to 4 plus round values, and count 6 spans 1 to 6. It is
 per-area data from the `.sss` model — the same missing input as the target veto.
 So the value column cannot be closed by a rule from the shipped files either.
 
+### A14. The DOSBox 0.74 debugger command list, recovered from the binary
+
+Screen scraping the debugger is hopeless (the log pane is flooded by `PAGING:`
+page-fault lines), but the whole help text is compiled into the binary:
+
+```
+$ strings /usr/bin/dosbox-debug | grep -E " - [A-Z]"
+F3/F6                     - Re-enter previous command.
+F5                        - Run.
+F9                        - Set/Remove breakpoint.
+F10/F11                   - Step over / trace into instruction.
+Escape                    - Clear input line.
+Page Up/Down              - Scroll data view.
+Home/End                  - Scroll log messages.
+BP     [segment]:[offset] - Set breakpoint.
+BPLM   [linear address]   - Set linear memory breakpoint (memory change).
+MEMDUMP [seg]:[off] [len] - Write memory to file memdump.txt.
+MEMDUMPBIN [s]:[o] [len]  - Write memory to file memdump.bin.
+BPDEL  [bpNr] / *         - Delete breakpoint nr / all.
+SR [reg] [value]          - Set register value.
+CPU                       - Display CPU status information.
+PAGING [page]             - Display content of page table.
+```
+
+There is **no `RUN`/`GO` command** — the `-> RUN_` seen earlier was my own typed
+text and did nothing. Resuming is the `F5` **key**, and `Home`/`End` scroll the
+log pane.
+
+Measured with `F5`: the breakpoint is set (`DEBUG: Set breakpoint at
+002B:BFE64`) but the CPU does not resume — `EIP` is byte-identical before and
+after over a 60-second poll (`0xE9A3C` in the last run). So synthetic `F5`
+through `xdotool` does not reach the debugger in this headless setup even though
+typed characters do.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
