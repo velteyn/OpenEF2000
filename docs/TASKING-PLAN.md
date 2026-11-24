@@ -1665,6 +1665,31 @@ but "in what order does the generator re-roll the type of each existing unit",
 and it explains why the byte-store watchpoint found nothing — the records already
 exist before the pass that changes them.
 
+### A25. The input roster *is* carried forward (correcting A24/A25's premise)
+
+Adding a `MOBS` dump at the point `state_mobiles` is chosen shows the scenario
+does contain the ground units:
+
+```
+MOBS total 6458 gb 2502 pl 3566 sh 390 other 0
+GROUND pre      e748a6d1
+GROUND pass1    4e597d0f  size 6490  gb 2534
+GROUND between  12504b14  draws 9
+GROUND pass2    ecb9edee  size 6449  gb 2493
+```
+
+So the two passes hold 2534 and 2493 ground units against a base of 2502 —
+the rebuild starts from the 2502 input records and only adds or drops a few
+dozen. The roster is therefore **the input roster, lightly edited**, not a
+from-scratch regeneration, which is the opposite of what my previous note
+claimed.
+
+An earlier attempt to "re-type the input units" returned zero ground units and
+was reverted; that result was an implementation error (the branch returned the
+base list before the merge), not evidence against the hypothesis. The corrected
+reading is that `build_roster` already carries the input units and the 66
+mismatches come from the small per-unit edit, not from the bulk roster.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
