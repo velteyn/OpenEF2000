@@ -1519,6 +1519,33 @@ That exhausts the loader thread as well: the argument is passed and ignored, so
 the append is in a different routine and the pointer is only reachable at run
 time.
 
+### A21. pdc view of the campaign writer, and a corrected argument reading
+
+r2's `pdc` decompiles `FUN_000c0d28`, which Ghidra refuses. It shows the writer
+as a sequence of labelled sections:
+
+```
+WORLD_STATUS %hd %hd %hd %hd %hd %hd\r\n     (0x16f32c)
+Target list.      (0x16f354)  -> 0xc0cdc
+Mobile list.      (0x16f364)  -> eax = ebp ; call 0xbf8e4
+Allegiance Arrays.(0x16f374)
+Allegiance Matrix.(0x16f388)
+```
+
+So `0xbf8e4` is the **mobile list** dumper, and it receives `ebp`, the third
+argument of `0xc0d28`. The caller at `0xbf30a` passes `ebx = 0x190790`, so the
+head is `*(0x190790)` as established.
+
+That also corrects the loader reading: at `0x583ba` the third argument is
+**not** `0x190790` but `lea 0x70(%esp), %ebx`, a stack buffer — `ecx` is the
+fourth argument (the 4th parameter is the one that gets `0x190790`). So the
+loader ignoring "its list-head argument" was a parameter mix-up on my part: the
+pointer it receives is the fourth, and it is that one which needs following.
+
+A whole-binary search for writers of `0x190790` still finds only the
+campaign-init zeroing at `0x58346`, so the append reaches the head through a
+pointer argument and not through an immediate.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
