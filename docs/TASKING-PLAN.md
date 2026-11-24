@@ -1728,6 +1728,23 @@ The next probe is therefore narrow: find the one group's worth of draws (one
 groups, and emit it. `OPENEF2000_GROUND_SKIP=4` is *not* that fix — it replays
 the skip once at the start of the whole pass and measured 477 mismatches.
 
+**Measured, and the direction is the opposite of what I assumed.** Consuming one
+group's draws (`1 + units` = four) before an airfield's group loop:
+
+```
+base   ground 2493, 66 area mismatches
+phase  ground 2488, 473 area mismatches
+```
+
+So *adding* draws is wrong; the capture uses **fewer** draws per airfield than
+we do, not more. A shift of `capture[i+3] == ours[i]` means the capture's output
+comes from **earlier** draws, so the fix must remove draws, not spend them.
+Candidates that would remove four per airfield: one `units` draw plus something
+else, or `pick` being drawn per area rather than per group (which would remove
+seven, not four). Neither is confirmed.
+
+Reverted; the baseline is unchanged.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
