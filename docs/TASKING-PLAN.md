@@ -1861,6 +1861,47 @@ That closes the last route I have to the live process. The two remaining rules
 both need it:
 the airfield per-unit type draw, and the strike base selection.
 
+### A30. Driving the block's own debugger instead of guessing
+
+The DOSBox-X tree at `/home/velteyn/projects/dosbox-x` is not stock: it carries
+three automation layers, all currently compiled out (`C_DEBUG`, `C_SDL_NET`,
+`C_DOSBOX_AGENT` are all `#undef`).
+
+**The decisive difference from DOSBox 0.74.** That debugger consumed SDL key
+events, which is why synthetic `F5` never resumed it. DOSBox-X's debugger reads
+with ncurses `getch()`, i.e. from the terminal, and `RUN` is a real parser
+command (`src/debug/debug.cpp:2908`). A pty is therefore sufficient: type
+`BP 002B:000BFE64`, then `RUN`. No key injection, no window focus.
+
+**`mcp_server`** (`[dosbox] mcp_server = <port>`) makes DOSBox-X a TCP *client*
+to `127.0.0.1:<port>` with a line protocol: `REQ <id> PING|BREAK|EXEC <cmd>`,
+answered `BEGIN <id> OK|ERR` / lines / `END <id>`. `EXEC` runs the payload
+through the debugger's `ParseCommand` and captures its output; `RUN`,
+`RUNWATCH` and `VRT` are acknowledged before executing because they block until
+the next breakpoint. Needs `C_DEBUG` plus SDL_net.
+
+**The RPC agent** (`--agent-config`, JSON-RPC over a unix socket in this tree,
+`session.start` stopping at entry, registers/memory/breakpoints/continue/trace)
+needs `C_DEBUG` and `C_DOSBOX_AGENT`.
+
+Both need `libncurses-dev`, which is missing here, so the debug build has not
+been produced. The recipes and two clients are in `re/tools/README-debugger.md`,
+`re/tools/dosbox_mcp.py` and `re/tools/dbgsession.py`.
+
+**Breakpoint plan for the two open rules.**
+
+- Ground type per unit: `BP 002B:000BFE64`. That is the `MOB GB` writer; `EBX`
+  is the record, so `[ebx+0x0c]` is the type index, `[ebx+0x0e]` the side and
+  `[ebx+0x11]`/`[ebx+0x15]` the position, all against the already byte-verified
+  `0x18c244` table. `0x1f553` (`mov %al,0xc(%edx)`) is the *parser's* store
+  from a campaign file and is the wrong breakpoint for generation unless the
+  generator re-parses its own lines.
+- Strike base: `BP 002B:000CB750`, then dump `[ebx]` — the per-kind, per-side
+  capability table that `0xda0b0` indexes and that was never found statically.
+
+This replaces further inference: the missing rule is a run-time value that two
+independent instruments can now read, and the only obstacle is one package.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
