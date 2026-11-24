@@ -1123,6 +1123,27 @@ The generator now prints a `note: replaying …` line whenever it falls back to
 the data directory's `CAMPAIGN.CG`, so this cannot silently contaminate a
 parity run again.
 
+### A11. Ground type draws: what was ruled out
+
+The remaining fresh gap is 66 positions that differ in the *weapon type* of a
+group, not its size. Two hypotheses were measured and rejected:
+
+- **a uniform draw offset** — sweeping `OPENEF2000_GROUND_SKIP` over
+  0/1/2/3/4/5/6/8/10/12/16 draws before the roster pass gives 66 mismatches at
+  skip 0 and 237–477 everywhere else, so the stream is aligned at the start of
+  the pass and the difference is inside it;
+- **one parity per group** instead of one per unit — the captured groups look
+  like same-type pairs (two RAPIER, two generic, two M_163), which a per-group
+  draw would explain, but it measures much worse: 2546 units and 461 area
+  mismatches against 2493 and 66. The per-unit parity is correct.
+
+The first divergence is already at unit 0 of the first area (164,14): the
+capture's roster begins RAPIER, RAPIER, BEDFORD_1, BEDFORD_1, M_163_VULCAN,
+M_163_VULCAN, ours begins BEDFORD_1, M_163_VULCAN, M_163_VULCAN, … The
+air-defence `GROUP` lines then differ in count (5 against 3 RAPIER) because
+they consume whatever the roster produced, so the roster type draw is the root
+and the `GROUP` counts are a symptom.
+
 `tactcom` and `live` still show ~470 area mismatches. They are later-turn
 campaigns whose previous state we do not have, so only `fixed` (with
 `CAMPAIGN-before.CG`) and `fresh` (a true first campaign) are like-for-like
