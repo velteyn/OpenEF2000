@@ -1391,6 +1391,33 @@ so the head is a field of the campaign record being written, not a global. That
 makes the builder an *append* to `record+0x0c`, which is the operation the
 debugger breakpoint would have shown.
 
+### A17. The 0x2c record array is pilots, not mobiles
+
+Scanning the saved mid-generation RAM (`ss2/membase.bin`, 64 MB) for MOB-record
+shape (`+0x0c` type ≤ 26, `+0x0d` status ≤ 5, `+0x0e` side ≤ 4, `+0x11`/`+0x15`
+positions, `+0x4d` pointer) gives 11062 candidates — too many to be the ~2500
+units, and the type histogram is dominated by 0. Looking for a fixed stride
+among them finds one strong run:
+
+```
+stride histogram (top): 4:1210  8:985  12:863  44:692  16:608  28:485
+longest equal-stride run: 172 records of 44 bytes at 0x98bffc
+```
+
+44 bytes is `0x2c`, the stride seen in the parser at `0x1ea72` — but reading the
+array shows **pilot** records, not mobiles:
+
+```
+[ 0] raw 320b3080736d6230313500...   "smb015"
+[18] raw 2d000000636f6e646f72...     "condor"
+[19] raw 2d000000627569636b...       "buck"
+```
+
+The names sit inline at `+0x4`. So `0x2c` is the *pilot* stride, and the MOB
+record is a different size and shape — which is consistent with the writer
+reading fields out to `+0x53`. The candidate scan therefore does not distinguish
+MOB records in this dump, and the type index stays unrecovered.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
