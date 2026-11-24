@@ -1270,6 +1270,36 @@ campaigns whose previous state we do not have, so only `fixed` (with
 `CAMPAIGN-before.CG`) and `fresh` (a true first campaign) are like-for-like
 ground comparisons.
 
+### A13. The value column: what the damage histogram shows
+
+`parity-score.py` reports `value 267/543` and `low 267/543` on fresh — the same
+count, so wherever the low part matches the full value matches too, and the low
+part is the whole gap. The thousands draw is already aligned.
+
+Comparing the damage (`1000 - value % 1000`) histograms of the fresh capture and
+our output:
+
+| damage | capture | ours |
+|---|---|---|
+| 1 | 107 | 85 |
+| 2 | 104 | 166 |
+| 3 | 53 | — |
+| 4 | 28 | 59 |
+| 5–18 | 33 | — |
+| 1000 (round value) | 210 | 233 |
+
+Two things are missing:
+
+- **damage 3** (53 areas) and the 5–18 tail have no class in `damage_for`,
+  which only knows 1, 2 and 4;
+- **airfields** take damage 1–18 per area (Vaxjo 18, Kristiansand 11, Rygge 13,
+  Gardemoen 15, Bergen 8, …), where we return 0 and emit a round value.
+
+The damage is **not** a function of the element count: areas with count 22 hold
+every damage from 1 to 4 plus round values, and count 6 spans 1 to 6. It is
+per-area data from the `.sss` model — the same missing input as the target veto.
+So the value column cannot be closed by a rule from the shipped files either.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
