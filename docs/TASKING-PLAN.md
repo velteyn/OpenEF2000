@@ -1837,6 +1837,30 @@ site, right count, right distribution, wrong per-unit draws. That is a far
 smaller target than "the ground pass", and it is consistent with the earlier
 `+3`/21-of-21 prefix observation on exactly these areas.
 
+### A29. Every resume path for the DOSBox 0.74 debugger fails
+
+`re/tools/resume_probe.py` pauses with `Alt+Pause`, reads EIP, then tries each
+remaining delivery path and re-reads EIP:
+
+```
+paused at EIP=000EB5D6
+window 8388618
+  key --delay 100 F5              before 000EB5D6 after 000EB5D6  -
+  keydown/keyup delayed           before 000EB5D6 after 000EB5D6  -
+  key -c F5                       before 000EB5D6 after 000EB5D6  -
+  key -w <wid> F5                 before 000EB5D6 after 000EB5D6  -
+  key --window <wid> --delay      before 000EB5D6 after 000EB5D6  -
+  TIMERIRQ                        before 000EB5D6 after 000EB5D6  -
+```
+
+EIP never changes, so the CPU never executes. Typed text still reaches the
+console (`BP`, `MEMDUMP` are accepted), so the debugger is alive and paused; it
+simply cannot be resumed from this headless session by any `xdotool` form.
+
+That closes the last route I have to the live process. The two remaining rules
+both need it:
+the airfield per-unit type draw, and the strike base selection.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
