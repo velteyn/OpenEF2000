@@ -2120,6 +2120,43 @@ address did not fire). The fast build therefore now mirrors that check in
 `core_normal.cpp` next to the value watch, which gives breakpoints without the
 heavy per-instruction cost.
 
+### A40. Breakpoints verified with a guinea pig; the writer runs under another selector
+
+Two controlled tests settled what EF2000 alone could not:
+
+**Real-mode guinea pig.** An 8-byte `.COM` (`mov dl,'A'; mov ah,2; int 21h;
+jmp $`) run under the patched fast build:
+
+```
+paused   CS=0814 EIP=0106
+BP 0814:0106 -> OK
+RUN          -> hit after 0.3 s
+```
+
+So the breakpoint hook added to `core_normal.cpp` works.
+
+**Protected mode, in EF2000 itself.** Break at the *current* instruction and
+resume immediately:
+
+```
+paused   CS=002B EIP=000E9A71   (the game's idle loop)
+BP 002B:000E9A71 -> OK
+RUN              -> hit at the same CS:EIP
+```
+
+So protected-mode breakpoints work too — but `BP 002B:000B21B4`, the `MOB GB`
+writer found at linear `0x100B21B4`, never fires while a campaign generates.
+
+Conclusion: the writer is not executed with `CS=002B`. DOS/4GW assigns a
+separate selector per code object, and the linear address we found is the
+mapping, not a `CS:EIP` pair. The value watch answers both at once, because it
+reports `CS:EIP` whenever the encoded immediate `0x18D61C` is seen — whatever
+selector is in use.
+
+A second lesson from these runs: the register pane repeats labels
+(`CS=F000CS=`), so a greedy regex reads `F000C`; parsing must be limited to the
+first pane rows and to 1–4 hex digits for selectors.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
