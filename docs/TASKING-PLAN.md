@@ -284,12 +284,27 @@ RUSSIAN SEAD    121,154 103,159 158,234 201,298 214,301 ...
 ```
 
 The Russian `AF_KILL` order matches the capture (Orland then Vaernes, advancing
-when Orland's window fills). The captured `INTERD` base is the *second* entry
-of its order (Narvic) and the captured `SEAD` base is the *third* (Bodo), while
-both still hold plenty of stock and rows, so the cursor position cannot be read
-off the role order. Reproducing it needs the timetable built and reserved
-before tasking (A1), with the per-package take-off window deciding whether a
-base can accept the next package.
+when Orland's window fills).
+
+**A serial take-off window was implemented and falsified.** The model gave each
+base a grid of `480 / slot_minutes` rows and serialised packages
+(`next_row = landing + 1`, duration `clamp(a*route + b, 60, 300)`), which caps
+a two-minute base at five packages. Measured:
+
+| variant | fixed | fresh | tactcom | live |
+|---|---|---|---|---|
+| window on `AF_KILL` only | 1/1, bases 22/26 | 1/1, 24/28 | 2/2, 23/28 | 1/4, 21/25 |
+| window on all strike roles, per (base, role) | 2/1, 19/26 | 4/1, 19/28 | 4/2, 19/28 | 2/2, 18/25 |
+| one window per base (shared) | 5/1, 18/26 | 7/1, 18/28 | 6/1, 19/28 | 4/1, 18/25 |
+
+The first row is identical to the current baseline, so the window never binds
+for `AF_KILL` — its base advance is already explained by stock. The other two
+rows are worse. The decisive datum is the capture's own timetable: Gardemoen
+launches **one** `AF_KILL` and **seven** `INTERD` packages, i.e. eight packages
+from one base, which a five-package serial window cannot hold. So the
+interdiction base is not window-driven, and A1 as a serial window is not the
+missing rule.
+
 
 
 
