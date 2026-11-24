@@ -1252,6 +1252,19 @@ index is computed rather than looked up in a three-entry table. Combined with
 the earlier draw-schedule search, that points at the index being derived from
 the record's own position/site rather than from a draw.
 
+One more variant was measured: keep the per-unit parity draw (so the stream is
+untouched) but let the **first** parity of a group decide the whole group's
+type, which is what the captured same-type pairs suggest. Ground mismatches go
+from 66 to **204**, so the per-unit parity is right and the pairing is a
+coincidence of that one area. Reverted.
+
+The store to `rec+0x0c` in the generator was also searched for directly: the
+byte stores in the campaign region are `0xfea2b` (flight records), `0x100bda`,
+`0x107338`, `0x1075c7` and `0x108c1a`/`0x108ca8`/`0x108d7d`/`0x108d9b`
+(list helpers that rewrite a record found by id). None of them is the ground
+roster builder, so it has to be found by running candidates rather than by
+reading stores.
+
 `tactcom` and `live` still show ~470 area mismatches. They are later-turn
 campaigns whose previous state we do not have, so only `fixed` (with
 `CAMPAIGN-before.CG`) and `fresh` (a true first campaign) are like-for-like
