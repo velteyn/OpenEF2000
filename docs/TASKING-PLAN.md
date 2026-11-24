@@ -1461,6 +1461,36 @@ status `+0x0d` ≤ 5, side `+0x0e` ≤ 8, position in 1..399) gives 11471 nodes 
 **no chain of 10 or more**, so the built list is not present in that mid-generation
 dump either.
 
+### A19. r2 as a second view, and a correction to the list-head reading
+
+Ghidra refuses `FUN_000c0d28`, but **radare2 works** and is installed
+(`/usr/bin/r2`):
+
+```
+$ r2 -q -c "s 0xc0c28; af; pdf" _ef2000.elf
+0x000c0c4f  push str.SSNAME___s___s__hd__hd__hd_CV_r_n
+              ; 0x16f2c0 ; "SSNAME \"%s\" %s %hd %hd %hd CV\r\n"
+0x000c0c5c  mov cx, word [ebx + 0x2a]     ; element count
+0x000c0c6e  mov eax, dword [ebx + 0x2c]   ; element array
+0x000c0c7b  push str.__hd                 ; " %hd"
+```
+
+This **corrects** an earlier reading: `0xc0c4b: mov 0xc(%ebx),%ebp` is not a
+MOB list head at all — it is the **SSNAME CV writer**, and `ebx` is an *area*
+record (side at `+0x09`, count at `+0x2a`, element array at `+0x2c`). The 4th
+argument of the `CV` line comes from `area+0x0c`, i.e. the per-element value
+block. The MOB list head remains the dword at `0x190790`, read through
+`mov %ebp,%eax; call 0xbf8e4` at `0xc0dae`.
+
+The other two decompilers the request named are not usable here: `retdec` is
+not installed, and `/opt/reko/decompile.exe` is a .NET Framework binary that the
+only available runtime (10.0.15) refuses (`Bad IL format`, and no `mono`).
+radare2 is the working second view.
+
+`0x1f83c` (the CONFLICT.CG loader) is called from `0x583ba` and `0xbed36`; the
+first passes `ecx = &0x190790`, so the MOB list head pointer is an argument to
+the loader rather than an immediate store.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
