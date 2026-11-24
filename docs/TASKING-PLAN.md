@@ -1491,6 +1491,34 @@ radare2 is the working second view.
 first passes `ecx = &0x190790`, so the MOB list head pointer is an argument to
 the loader rather than an immediate store.
 
+### A20. Inside the loader: the list head is never written directly
+
+`r2` on `0x1f83c` (403 instructions, 94 calls) shows the function is a
+line-driven parser and that its list-head argument is **never dereferenced**:
+
+```
+1f842  mov dword [var_4h], eax
+1f846  mov dword [var_ch], edx
+1f84a  mov dword [esp], ebx
+1f84d  mov dword [var_8h], ecx     ; ecx = &0x190790 ... and never read again
+1f9ff  mov dword [edx], eax        ; NUM_TARGET_AREAS, not the list
+1fb1a  mov dword [edx], eax        ; the second count, not the list
+```
+
+The only indirect call is `call dword [0x17b648]`, and the pointer is set at the
+prologue (`mov $0x1dfb4,0x17b648`). `0x1dfb4` is a three-instruction wrapper:
+`push $0x16199c; push eax; call 0xda500` — an allocation with a label, not the
+record builder.
+
+So `0x1f83c` parses the file but does not build the mobile list; whatever appends
+to `0x190790` is elsewhere, and the head is never stored through an immediate,
+which is why searching for writers of `0x190790` finds only the zeroing at
+`0x58346`.
+
+That exhausts the loader thread as well: the argument is passed and ignored, so
+the append is in a different routine and the pointer is only reachable at run
+time.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
