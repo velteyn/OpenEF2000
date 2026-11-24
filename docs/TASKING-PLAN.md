@@ -1172,6 +1172,47 @@ not a shifted or reordered variant of our draw formula. Something else selects
 the type, and the pairing in the capture (R,R then B,B then M,M) is a clue that
 it follows the group/site structure rather than an independent draw per unit.
 
+### A12. The `MOB GB` writer and the three name tables
+
+The `MOB GB` line is written at `0xbfe64`, which is worth reading because it
+shows the record layout directly:
+
+```
+bfe3b:  al = *(rec+0x0e)  ; bfe3e: esi = table[0x18bd18 + al*4]   ; side
+bfe4a:  al = *(rec+0x0d)  ; bfe4e: edi = table[0x18c128 + al*4]   ; status
+bfe58:  al = *(rec+0x0c)  ; bfe5c: ebp = table[0x18c244 + al*4]   ; type
+bfe64:  push "MOB GB %s %s %s \"%s\" %hd ..."
+```
+
+so the three `%s` are `ebp`, `edi`, `esi` — type, status, side — and each is a
+**direct table lookup on a record byte**. The type is not a per-unit draw
+result that gets stringified; it is `rec+0x0c` indexing a fixed table. The
+numeric fields follow from `rec+0x11` (x), `+0x15` (y), `+0x16`, and
+`+0x27..+0x2d`.
+
+The three tables are plain arrays of name pointers:
+
+| table | contents |
+|---|---|
+| `0x18bd18` | sides: NATO, RUSSIAN, SWEDISH, FINNISH, BALTIC, DANISH, NORWEGIAN, US, UK, DISPUTED, NO_ALLEGIANCE |
+| `0x18c128` | statuses: OK, DEAD, CRIPPLED, DISABLED, DAMAGED, … |
+| `0x18c244` | ground types, 27 entries |
+
+`0x18c244` is **byte-identical to our `kGroundTypes`**, in the same order:
+`0 BEDFORD_1, 1 BEDFORD_2, 2 BMP_1, 3 CHALENGER, 4 D_30, 5 JUG_1, 6 JUG_2,
+7 JUG_3, 8 M_163_VULCAN, 9 M198, 10 MLRS, 11 MOBRIDGE, 12 M110, 13 M1973,
+14 PATRIOT_1, 15 PATRIOT_2, 16 PONTOON, 17 RAPIER, 18 RM70, 19 ROLAND,
+20 MARCONI_S373, 21 MARCONI_S723, 22 SA_6, 23 SA_11, 24 T80, 25 WARRIOR,
+26 ZSU_23_4_SHILKA`.
+
+That settles the earlier uncertainty about the indices: the numbers our
+generator uses (8/14/17 and 22/23/26) are the right table positions. The MOB
+record stride is `0x2c` (44 bytes), from the parser loop at `0x1ea72`
+(`imul $0x2c`).
+
+What this does **not** yet give is where the generator sets `rec+0x0c`; the
+writer only shows that whatever it is, it is an index into that table.
+
 `tactcom` and `live` still show ~470 area mismatches. They are later-turn
 campaigns whose previous state we do not have, so only `fixed` (with
 `CAMPAIGN-before.CG`) and `fresh` (a true first campaign) are like-for-like
