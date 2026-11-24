@@ -165,6 +165,41 @@ class code (2 / 60 / 12).
 class 0x31 gives 39 / 2, 0x49 gives 18 / 60, 0x0b and 0x56 give 27 / 12, and
 anything else gives 0.
 
+
+### A8. Base selection as the original performs it
+
+`0xcb750` is the base chooser. It dispatches on a kind byte at `(%eax)` and,
+for the airfield cases, walks a base list from the head and follows the `next`
+link (`base+0x4` in one layout, `base+0x0` in the other). For each base it
+tests, in order:
+
+- class `base+0x0c == 0x31` (airfield)
+- `base+0x32 > 4`
+- `base+0x50 == 1` (a word, copied from `site+0x36` by `0xca990`)
+- `0xda0b0(kind, base+0x0b)` — a side/role compatibility predicate
+- `0xcadd4(...)` — the reach test
+- `base+0x11 != ebp || base+0x15 != ecx` — skip the base at the excluded
+  position
+- `0xcb5f0(...)` — the capacity check, which increments `onm` on success
+
+The first base that passes all of them is returned. **There is no cursor**:
+every package re-scans from the head, and a base stops being chosen because
+`0xcb5f0` fails once its stock is committed or because one of the predicates
+rejects it. The "advance" is a consequence of the state, not of an index.
+
+`OPENEF2000_BASE_SCAN=campaign` switches our tasking to a plain campaign-order
+scan of the side's bases, the closest literal reading of that walk. Measured,
+it is much worse than the type-ranked order:
+
+| order | fixed | fresh | tactcom | live |
+|---|---|---|---|---|
+| type-ranked (current) | 1/3, bases 22/26 | 1/1, 24/28 | 2/2, 23/28 | 1/4, 21/25 |
+| campaign order | 4/6, bases 12/26 | 4/4, 15/28 | 5/5, 14/28 | 4/7, 11/25 |
+
+So the ranking stands in for the `0xda0b0` side/role predicate, which the
+campaign order does not reproduce. The remaining difference must be inside
+`0xda0b0` or `0xcadd4`, the two predicates we approximate.
+
 The ledger is implemented: `GenBase::stock_capacity` / `stock_committed` are
 allocated at the class length and filled from the roster, `unused_at` is
 `capacity - committed`, and taking airframes increments `committed` exactly
