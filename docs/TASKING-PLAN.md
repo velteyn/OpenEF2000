@@ -234,12 +234,20 @@ The captured bases for the three Russian strike roles are
 | `INTERD` | Narvic (214,301) | 24 |
 
 so the base is not the first ranked entry, not the nearest to the target and
-not the one with the most stock. Re-ordering `INTERD`/`SEAD` to choose the base
-first and then the first reachable area was implemented and measured: it made
-the scoreboard worse (fixed 1 missing / 3 extra became 3 / 5), because our base
-cursor still starts at the first ranked base. The base assignment is the
-timetable/slot mechanism of A1 — the role's packages are placed into free
-base slots — and that has to be built before the last `INTERD` pair can close.
+not the one with the most stock.
+
+Two restructurings were implemented and measured, both worse:
+
+- choose the base first and then the first reachable area: fixed went from
+  1 missing / 3 extra to 3 / 5, because our cursor still starts at the first
+  ranked base;
+- take the base from the shared per-side cursor instead of the reachable
+  base: the base stays Vaernes (121,154) and the base match drops to 20/26.
+
+So the base assignment is not the per-area reach search and not the per-side
+round-robin. It is the timetable/slot mechanism of A1 — each role's packages
+are placed into free base slots — and that has to be built before the last
+`INTERD` pair can close.
 
 Residual after this session, per capture (missing / extra strike packages):
 fixed 1/3, fresh 1/1, tactcom 2/2, live 1/4. The Russian `INTERD` pair is
