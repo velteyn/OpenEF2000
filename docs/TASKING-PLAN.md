@@ -1365,6 +1365,32 @@ list append under the live debugger or a different argument convention.
 `Emu.call` gained an optional `limit` so a scan can bound instructions per
 candidate (40000 here instead of the default two million).
 
+### A16. Debugger resume and Ghidra: both blocked
+
+Three more attempts, all negative:
+
+**Alternate `F5` injection.** The debugger's own help says `F5 - Run.`, but none
+of `xdotool key F5`, `xdotool key --window <id> F5`, or `keydown`/`keyup F5`
+resumes it — `EIP` stays at `0xE9A68` after each, while typed characters still
+reach the console (that is how `BP` is set). So the pause is genuine and the
+resume key cannot be synthesised in this headless setup.
+
+**REA/Ghidra.** The image opens cleanly (`sha256 8ad6c79f…222b0a`, x86 ELF) and
+`0xc0dae` resolves to `FUN_000c0d28` with 1 caller and 10 callees, but the
+decompiler refuses this function: *"Cannot properly adjust input varnodes"*, so
+no pseudocode. Assembly, callers and callees are available; pseudocode is not.
+
+**Where the MOB list comes from.** Reading the writer around the dump call:
+
+```
+c0c4b:  mov 0xc(%ebx),%ebp      ; the MOB list head is record+0x0c
+c0dae:  call 0xbf8e4            ; walk it and write each MOB line
+```
+
+so the head is a field of the campaign record being written, not a global. That
+makes the builder an *append* to `record+0x0c`, which is the operation the
+debugger breakpoint would have shown.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
