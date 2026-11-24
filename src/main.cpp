@@ -2439,6 +2439,7 @@ int main(int argc, char** argv) {
         // byte arrays: its length follows the installation class, its capacity
         // is the eligible airframe count and nothing may over-commit it.
         check("base stock ledger matches the airframe roster", [&] {
+            long reserved = 0;
             for (const auto& base : campaign.bases) {
                 const std::size_t slots = base.port ? 18u : 39u;
                 if (base.stock_capacity.size() != slots) return false;
@@ -2459,8 +2460,11 @@ int main(int argc, char** argv) {
                 }
                 if (capacity != eligible) return false;
                 if (committed > capacity) return false;
+                reserved += committed;
             }
-            return true;
+            // Tasking must have reserved airframes; an all-zero ledger would
+            // pass the arithmetic above without proving the reserve path.
+            return reserved > 0;
         }());
         // A CV block carries one value per element (31 for Vaernes), not a
         // fixed 30; a short read misaligns the whole token stream.
