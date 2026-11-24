@@ -1745,6 +1745,37 @@ seven, not four). Neither is confirmed.
 
 Reverted; the baseline is unchanged.
 
+### A27. The containment search narrows the phase to the pass-2 start state
+
+Replaying our pass-2 generator from state `12504b14` reproduces our own sequence
+exactly at offset 0, and the capture is that sequence **prefixed by one group**:
+
+```
+our[i] vs cap[i+3] : 21/24      (prefix-shifted, best)
+our[i] vs cap[i+0] :  8/24
+our[i] vs cap[i-3] :  5/24
+```
+
+Trying schedule variants (pick per group / per area / per unit, parity per unit
+or per group) at every offset 0–119 scores at most 14 of 24, so the per-area
+draw order is not the difference. And starting the stream four draws later —
+what a per-area skip would do — gives only **5 of 24**:
+
+```
+off  0  BMMBPBPPBBRBBRRPPBMMBBBB   8/24
+off  4  BPBPPBBRBBRRPPBMMBBBBBPP   5/24
+off  8  PPBBRBBRRPPBMMBBBBBPPRRB  10/24
+```
+
+So the capture is not our stream delayed by four draws. It is our pass-2 stream
+**with one extra group in front of it**, which can only come from draws spent
+*before* the pass begins — i.e. the pass-1 consumption or the between-draws
+count that sets pass 2's start state, not the per-area loop.
+
+That is a much narrower target: the 9 between-draws and pass 1's draw total
+decide where pass 2 starts, and being one group (four draws) short would explain
+exactly this prefix.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
