@@ -2466,6 +2466,21 @@ int main(int argc, char** argv) {
             // pass the arithmetic above without proving the reserve path.
             return reserved > 0;
         }());
+        // Airfield denial splits the packages over the enemy airfields: nine
+        // NATO packages run 3+3+3 over three of them, the Russian five run
+        // 2+3 over two. All four captures show that split.
+        check("airfield denial splits 3+3+3 and 2+3", [&] {
+            for (std::size_t package = 0; package < 9; ++package) {
+                if (ef::airfield_block(package, 9, 3) != package / 3)
+                    return false;
+            }
+            static const std::size_t kRussian[5] = {0, 0, 1, 1, 1};
+            for (std::size_t package = 0; package < 5; ++package) {
+                if (ef::airfield_block(package, 5, 3) != kRussian[package])
+                    return false;
+            }
+            return true;
+        }());
         // A CV block carries one value per element (31 for Vaernes), not a
         // fixed 30; a short read misaligns the whole token stream.
         check("CV element count round-trips", [&] {

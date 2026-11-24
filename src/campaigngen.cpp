@@ -822,6 +822,19 @@ std::map<std::string, std::vector<SsLabel>> load_model_labels(
 
 }  // namespace
 
+std::size_t airfield_block(std::size_t package, int packages,
+                           std::size_t airfields) {
+    if (airfields == 0) return 0;
+    const int used = std::max(1, packages);
+    // At most three airfields, each carrying at least two packages.
+    const std::size_t targets = std::min<std::size_t>(
+        airfields, static_cast<std::size_t>(
+                       std::min(3, std::max(1, used / 2))));
+    const std::size_t block_size = std::max<std::size_t>(
+        1, static_cast<std::size_t>(used) / targets);
+    return std::min<std::size_t>(package / block_size, targets - 1);
+}
+
 bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                        const std::vector<TargetSite>& table,
                        const GenSettings& settings, GeneratedCampaign* out,
@@ -1807,6 +1820,41 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         for (auto& [side, list] : airfields_of) {
             if (list.size() > 3) list.resize(3);
         }
+        // SEAD works outwards from the attacker's own bases: the captured
+        // Russian packages hit the two NATO early-warning sites nearest the
+        // Russian airfields (Blaho at 95,137 and Salekinna at 126,120), not
+        // the first two in campaign order.
+        for (auto& [side, list] : ewr_of) {
+            const std::string attacker = enemy_of(side);
+            long sx = 0, sy = 0, n = 0;
+            for (const auto& base : campaign.bases) {
+                if (base.side != attacker) continue;
+                sx += base.x;
+                sy += base.y;
+                ++n;
+            }
+            if (n == 0) continue;
+            const double cx = static_cast<double>(sx) / static_cast<double>(n);
+            const double cy = static_cast<double>(sy) / static_cast<double>(n);
+            std::stable_sort(
+                list.begin(), list.end(),
+                [cx, cy](const GenArea* a, const GenArea* b) {
+                    const double da = (a->x - cx) * (a->x - cx) +
+                                      (a->y - cy) * (a->y - cy);
+                    const double db = (b->x - cx) * (b->x - cx) +
+                                      (b->y - cy) * (b->y - cy);
+                    return da < db;
+                });
+        }
+        if (std::getenv("OPENEF2000_DUMP_INTERD") != nullptr) {
+            for (const auto& [side, list] : interd_of) {
+                for (const auto* area : list) {
+                    std::fprintf(stderr, "ILIST\t%s\t%s\t%d\t%d\t%d\n",
+                                 side.c_str(), area->name.c_str(), area->type,
+                                 area->x, area->y);
+                }
+            }
+        }
         std::map<std::string, std::size_t> target_index;
         // Airfield denial assigns one enemy airfield to a block of three
         // packages per side (the captured NATO sequence is 3 + 3 + 3).
@@ -2278,9 +2326,9 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     // which is how the captured Gardemoen package stays on
                     // Orland instead of jumping to Bodo.
                     if (role == "AF_KILL" && !list.empty()) {
-                        const std::size_t block =
-                            afkill_packages[side]++ / 3;
-                        const std::size_t wanted = block % list.size();
+                        const std::size_t block = ef::airfield_block(
+                            afkill_packages[side]++, req.count, list.size());
+                        const std::size_t wanted = block;
                         const auto reachable = [&](const GenArea* area) {
                             return std::max(std::abs(base->x - area->x),
                                             std::abs(base->y - area->y)) <= 150;

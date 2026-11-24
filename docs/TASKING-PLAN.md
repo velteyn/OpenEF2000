@@ -179,21 +179,52 @@ or more free airframes at the eleventh package. So the two extra `INTERD`
 packages and the two extra `TIMESLOT` rows are a target-list effect, not a
 stock effect.
 
-### A5. Airfield-denial target split — active
+### A5. Airfield-denial target split — fixed
 
-All four captures give the same NATO sequence, 3 Vaernes + 3 Orland + 3 Bodo,
-and the same Russian sequence, **2 Kristiansand + 3 Rygge**. Our Russian base
-sequence already matches the capture (two packages from base 8, then three
-from base 6), but the target is chosen from the package block
-(`package / 3`) rather than from the base, so we emit 3 Kristiansand + 2
-Rygge. The target therefore follows the flying base's rank in the role order,
-not the block index.
+Extracting each package's launch base from its `WAYPOINT 0 … TAKE_OFF` line
+gives the exact base sequence in the captures. All four agree:
 
-The same dump shows our NATO base split is five packages from base 2 and four
-from base 5, where the capture uses three bases for three packages each. The
-3+3+3 target block currently hides that, and it is why the scoreboard reports
-`bases 21/26` while the target names all match. Both observations point at one
-missing rule: how many packages a base flies before the cursor moves on.
+| side | launch bases | targets |
+|---|---|---|
+| NATO | (118,42) ×5–6, then (66,134) ×3 (fixed and live also insert one (118,67)) | 3 Vaernes + 3 Orland + 3 Bodo |
+| RUSSIAN | (103,159) ×2, then (121,154) ×3 | 2 Kristiansand + 3 Rygge |
+
+Our base sequence already matched both sides, so only the target cursor was
+wrong. The rule that reproduces both splits is: airfield denial spreads over
+at most **three** enemy airfields and each carries at least **two** packages,
+so
+
+    targets    = min(airfields, min(3, max(1, packages / 2)))
+    block_size = max(1, packages / targets)
+    block      = min(package / block_size, targets - 1)
+
+Nine NATO packages give 3+3+3; the Russian five give 2+3. This is
+`ef::airfield_block`, used by the tasking and covered by a selftest. All four
+captures now match the capture's NATO and Russian `AF_KILL` target sequence
+exactly.
+
+### A6. SEAD and interdiction target order
+
+`SEAD` works outwards from the attacker's own bases: the captured Russian
+packages hit the two NATO early-warning sites nearest the Russian airfields,
+Blaho (95,137) and Salekinna (126,120), not the first two in campaign order.
+Sorting the EWR list by distance from the attacker's base centroid reproduces
+it and matches all four captures.
+
+`INTERD` is **not** distance-sorted: the captured NATO sequence is campaign
+order (ports, then POL, then choke points) and sorting by distance breaks it
+badly. The one remaining deterministic strike difference is the single Russian
+`INTERD` package, which targets Oppdal (109,137) where we target Bergen Dock
+(45,89). Oppdal is the 38th entry in our NATO interdiction list, so the Russian
+list is filtered or ordered by something still unknown — Bergen Dock is the
+only NATO interdiction area valued at 5000, but dropping it leaves Oslo 2
+first, not Oppdal.
+
+Residual after this session, per capture (missing / extra strike packages):
+fixed 1/3, fresh 1/1, tactcom 2/2, live 1/4. The Russian `INTERD` pair is
+common to all four; the rest of the NATO `INTERD` tail varies per run and is
+the element-veto problem of B3.
+
 
 
 Element liveness (`0xcc624`) is `e[5] > 50 && e[6] != 0 && e[0x14] < 4` and a

@@ -175,6 +175,12 @@ CampaignOutcome evaluate_campaign(const GeneratedCampaign& campaign);
 
 
 
+//! Which enemy airfield a strike package is assigned to. Airfield denial
+//! spreads over at most three airfields and each carries at least two
+//! packages, so nine NATO packages run 3+3+3 and the Russian five run 2+3.
+std::size_t airfield_block(std::size_t package, int packages,
+                           std::size_t airfields);
+
 //! Runs the generator. `previous` is the state read from `CAMPAIGN.CG`; it may
 //! be null for a first campaign, in which case ownership comes from `scenario`.
 bool generate_campaign(const Scenario& scenario, const Scenario* previous,
