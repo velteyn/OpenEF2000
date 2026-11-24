@@ -256,7 +256,41 @@ the element-veto problem of B3.
 
 `OPENEF2000_DUMP_INTERD=1` prints the `ILIST` rows (side, name, type, x, y) in
 campaign order, which is how the 42-entry NATO interdiction list above was
-checked.
+checked. `OPENEF2000_DUMP_QUOTA=1` also prints the `RBO` rows — the ranked base
+order for each strike role.
+
+### A7. Base cursor — what the timeslot grid shows
+
+Each base owns a fixed row grid of `480 / slot_minutes` rows covering the
+eight-hour turn (240 rows of two minutes on an ordinary airfield, 480 of one
+minute on the two large classes, 32 of fifteen minutes in a port). A package
+reserves one row for its take-off and one for its landing, and a row that
+overflows the window clamps to the last row.
+
+Rygge in the fixed capture flies five airfield-denial packages with take-offs
+at 1:24, 3:00, 3:52, 4:58 and 6:18 and landings up to 7:58 — the sixth would
+have to land after the window, which is why the next package goes to
+Gardemoen. So the cursor advances on a **time-window** conflict, not on stock
+and not on row exhaustion: Rygge uses 35 of its 240 rows.
+
+The ranked base orders our generator produces are
+
+```
+NATO    AF_KILL  118,42  66,134  118,67
+NATO    INTERD  118,67  66,134  118,42
+RUSSIAN AF_KILL  103,159 121,154 214,301 ...
+RUSSIAN INTERD  121,154 214,301 ...
+RUSSIAN SEAD    121,154 103,159 158,234 201,298 214,301 ...
+```
+
+The Russian `AF_KILL` order matches the capture (Orland then Vaernes, advancing
+when Orland's window fills). The captured `INTERD` base is the *second* entry
+of its order (Narvic) and the captured `SEAD` base is the *third* (Bodo), while
+both still hold plenty of stock and rows, so the cursor position cannot be read
+off the role order. Reproducing it needs the timetable built and reserved
+before tasking (A1), with the per-package take-off window deciding whether a
+base can accept the next package.
+
 
 
 

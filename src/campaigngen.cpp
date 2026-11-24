@@ -1731,6 +1731,12 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                           });
                 auto& order = role_base_order[std::string(req.side) + "/" + role];
                 for (const auto& entry : ranked) order.push_back(entry.second);
+                if (std::getenv("OPENEF2000_DUMP_QUOTA") != nullptr) {
+                    std::fprintf(stderr, "RBO\t%s\t%s", req.side, role.c_str());
+                    for (const auto& entry : order)
+                        std::fprintf(stderr, "\t%d,%d", entry->x, entry->y);
+                    std::fprintf(stderr, "\n");
+                }
             }
         }
         std::map<std::string, std::size_t> role_base_cursor;
