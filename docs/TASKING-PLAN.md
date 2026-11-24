@@ -1334,6 +1334,37 @@ after over a 60-second poll (`0xE9A3C` in the last run). So synthetic `F5`
 through `xdotool` does not reach the debugger in this headless setup even though
 typed characters do.
 
+### A15. Full-segment watchpoint scan: exhausted
+
+The scan was extended from the 448-target window to every distinct `call`
+target in the code segment (`0x10000`–`0x146c9b`, **4556** targets), calling each
+with a crafted area in `EAX` and a scratch MOB record in `EDX`, watching for
+any byte store of a value ≤ 26 to a 16-byte-aligned address ending `+0x0c`:
+
+```
+  000248a0 -> type byte 0x01 at 0017c02c
+  000b2138 -> type byte 0x01 at 0018fbcc
+  000b2140 -> type byte 0x00 at 0018fbcc
+  000d25f0 -> type byte 0x00 at 001b1f7c
+  000d3366 -> type byte 0x01 at 001b1cfc
+  000d34be -> type byte 0x01 at 001b1cfc
+  000ee7ad -> type byte 0x08 at 000d38ac      (0x08 = M_163_VULCAN)
+  000ffbb4 -> type byte 0x03 at 0018ffbc
+```
+
+All eight land in the image's data segment, not in heap, so none is a MOB
+record. Combined with the 448-target window scan (0 hits on the scratch
+record), the watchpoint approach is **exhausted**: the builder is not reachable
+by invoking `call` targets with a crafted area, because it takes its input from
+a list or global rather than from `EAX` and allocates its own record.
+
+The dumper chain is known (`0xbfe64 <- 0xbfc30 <- 0xbf8e4 <- 0xc0dae`), so the
+builder is above `0xc0dae`; finding it now needs either a breakpoint on the
+list append under the live debugger or a different argument convention.
+
+`Emu.call` gained an optional `limit` so a scan can bound instructions per
+candidate (40000 here instead of the default two million).
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
