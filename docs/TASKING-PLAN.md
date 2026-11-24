@@ -210,10 +210,24 @@ then:
 - otherwise it returns `1` when the signed byte at `entry->0x0c[kind]` is
   positive.
 
-So it is a per-side capability table indexed by kind, with kinds 9 and 10
-unconditionally unavailable. It is not a per-base test, and the table contents
-are not in the shipped files — they live in the image's data, so this is the one
-piece that needs the live memory dump.
+So it is a table indexed by **kind** whose entry carries a per-side byte array
+at `+0x0c`; the test is `entry->0x0c[base_side] > 0`, and kinds 9 and 10 are
+unconditionally unavailable. It is not a per-base test.
+
+The table is not a static global: it is a parameter threaded through the
+tasking functions. `0xcb750` passes its own third argument straight to
+`0xda0b0`, and in the mission builder at `0xcd6bc` that argument is the
+incoming `ebx` (`mov %ebx,0x44(%esp)` at entry, reloaded as `0x58(%esp)` after
+five pushes at `0xcdadf`). The base list head, by contrast, is
+`mission_record+0x1a` (`0xcdad4`). Following the argument one more level up is
+what would locate the table.
+
+An attempt to recover it directly from the saved mid-generation dump
+(`ss2/membase.bin`) did not find it: scanning physical RAM for nodes with
+`+0x0b` = side, `+0x0c` = a mapped byte-array pointer and `+0x04` = a mapped
+next pointer yields only a handful of candidates under the best page directory
+(`cr3=0x18ae000`, 3822 mapped pages) and no chains, so the table is either
+outside the 64 MB of dumped RAM or not laid out that way.
 
 **`0xcadd4(eax = target, edx = base, ecx/ebx = a reference point)` — reach.**
 It computes `d = 0x106880(base+0x11, base+0x15, ref_x, ref_y)`, a plain
