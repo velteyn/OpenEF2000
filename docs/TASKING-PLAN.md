@@ -1776,6 +1776,28 @@ That is a much narrower target: the 9 between-draws and pass 1's draw total
 decide where pass 2 starts, and being one group (four draws) short would explain
 exactly this prefix.
 
+**Measured, and it is not a phase after all.** Sweeping the whole 3800-draw
+region that spans pass 1 and the between-draws, scoring the 24-type Vaxjo
+sequence at every start offset, peaks at **17 of 24**:
+
+```
+cap          RRBBMMBPBPPBBRBBRRPPBMMB
+17/24 off 2135  RRRBBPBBBPPBBMBBMBPPBMMB
+16/24 off 3781  RBBBRRBBBPPBBRRBBRBBBMMB
+```
+
+So no start offset in that region reproduces the capture under the
+`pick`-per-group / parity-per-unit model. The "one extra group in front" reading
+was a good hypothesis, but if it were the whole story some offset would score
+24/24, and none does.
+
+Combined with the earlier results — schedule variants ≤ 14/24, a four-draw skip
+at 5/24, every offset in the pass-2 stream ≤ 14/24 — the evidence now says the
+model itself is still incomplete somewhere, not merely misaligned. The one hard
+fact that survives is that 429 of 501 positions already match exactly, so the
+model is very close for most areas and wrong in a specific way for the 24-unit
+airfields.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
