@@ -1665,30 +1665,36 @@ but "in what order does the generator re-roll the type of each existing unit",
 and it explains why the byte-store watchpoint found nothing — the records already
 exist before the pass that changes them.
 
-### A25. The input roster *is* carried forward (correcting A24/A25's premise)
+### A25. The ground roster is generated from scratch (final reading)
 
-Adding a `MOBS` dump at the point `state_mobiles` is chosen shows the scenario
-does contain the ground units:
+Two independent dumps settle this, and they contradict two of my earlier notes:
 
 ```
-MOBS total 6458 gb 2502 pl 3566 sh 390 other 0
-GROUND pre      e748a6d1
-GROUND pass1    4e597d0f  size 6490  gb 2534
-GROUND between  12504b14  draws 9
-GROUND pass2    ecb9edee  size 6449  gb 2493
+MOBS   total 6458 gb 2502 pl 3566 sh 390 other 0   ; the scenario does hold 2502 GB
+ROSTER base 3956 rebuilt 6490 gb 2534 added 2534
+ROSTER base 3956 rebuilt 6449 gb 2493 added 2493
 ```
 
-So the two passes hold 2534 and 2493 ground units against a base of 2502 —
-the rebuild starts from the 2502 input records and only adds or drops a few
-dozen. The roster is therefore **the input roster, lightly edited**, not a
-from-scratch regeneration, which is the opposite of what my previous note
-claimed.
+`build_roster` starts from
 
-An earlier attempt to "re-type the input units" returned zero ground units and
-was reverted; that result was an implementation error (the branch returned the
-base list before the merge), not evidence against the hypothesis. The corrected
-reading is that `build_roster` already carries the input units and the 66
-mismatches come from the small per-unit edit, not from the bulk roster.
+```cpp
+for (const auto& m : state_mobiles) {
+    if (m.kind != "GB") base.push_back(m);     // base keeps AIR and SEA only
+}
+```
+
+so `base` is 3956 = the non-ground mobiles, and **every ground unit in the
+result is generated**: 2534 in the first pass, 2493 in the second. The input's
+2502 `MOB GB` records are read into `state_mobiles` and then discarded.
+
+So the earlier readings — "the input roster is re-typed" and "the input roster
+is carried forward, lightly edited" — are both wrong. The 2493 against a base
+of 2502 is a coincidence of magnitude, not a shared list.
+
+What this means: the 66 fresh area mismatches are a **generation-order**
+problem in the ground pass (draw alignment and grouping), exactly as the
+original `pick`/`parity` analysis suggested, and not an edit of existing
+records. That is where the remaining work on this column lies.
 
 ## B. Turn machinery
 
