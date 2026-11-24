@@ -207,9 +207,10 @@ exactly.
 
 `SEAD` works outwards from the attacker's own bases: the captured Russian
 packages hit the two NATO early-warning sites nearest the Russian airfields,
-Blaho (95,137) and Salekinna (126,120), not the first two in campaign order.
-Sorting the EWR list by distance from the attacker's base centroid reproduces
-it and matches all four captures.
+Blaho (95,137) then Salekinna (126,120), not the first two in campaign order.
+Distance is measured to the **nearest attacker base**, not to a centroid: a
+centroid is pulled east by the Russian rear bases and puts Salekinna first.
+Both sides now match on all four captures.
 
 `INTERD` is **not** distance-sorted: the captured NATO sequence is campaign
 order (ports, then POL, then choke points) and sorting by distance breaks it
