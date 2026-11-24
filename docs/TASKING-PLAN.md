@@ -1546,6 +1546,57 @@ A whole-binary search for writers of `0x190790` still finds only the
 campaign-init zeroing at `0x58346`, so the append reaches the head through a
 pointer argument and not through an immediate.
 
+### A22. The mobile list path, end to end
+
+The loader's third argument is a stack buffer and the fourth (`ecx`, saved at
+`0x8(%esp)`) is `&0x190790`; it is read exactly once, in the MOB parse loop:
+
+```
+1fb4b:  mov %ecx,%eax
+1fb4d:  call 0x1f514          ; build the node from the current MOB line
+1fb52:  test %ecx,%ecx
+1fb54:  je 0x1fb67            ; "unable to get mobile information"
+1fb56:  mov [arg_20h],%ebx    ; pointer to the tail slot
+1fb5a:  mov [var_8h],%edx     ; &0x190790
+1fb5e:  mov %ecx,%eax         ; the node
+1fb60:  call 0xca060          ; append
+```
+
+So my last two readings were both wrong: the pointer *is* used, at `0x1fb5a`,
+and the append is `0xca060`.
+
+**`0xca060(eax = node, edx = &head, ebx = &tail)`** is a doubly-linked append:
+
+```
+ca067:  mov %eax,(%ebx)       ; *tail = node
+ca069:  mov %eax,(%edx)       ; *head = node     (first node only)
+ca06b:  mov %ecx,0x4(%eax)    ; node->next = 0
+ca06e:  mov %ecx,(%eax)       ; node->prev = 0
+ca072:  mov %eax,0x4(%ecx)    ; old_tail->next = node
+ca07e:  mov %edx,(%eax)       ; node->prev = old_tail
+```
+
+so a mobile node is `+0x00` prev, `+0x04` next — and the writer's
+`mov 0x4(%ebx),%ebx` walks `next`, which matches.
+
+**`0x1f514(eax = node)`** fills the record from the current line:
+
+```
+1f522:  call 0x1e248
+1f527:  mov %al,0xb(%edx)     ; kind
+1f52a:  cmp $0x1,%al
+1f53a:  call 0x1e384 ; mov %al,0xc(%edx)   ; kind 0 -> ground type index
+1f544:  call 0x1e3d8 ; mov %al,0xc(%edx)   ; kind 1 -> another type table
+1f54e:  call 0x1e428 ; mov %al,0xc(%edx)   ; kind 2 -> a third type table
+1f558:  ... "illegal label" error otherwise
+```
+
+So `rec+0x0c` is a **name resolved to an index** by one of three resolvers
+chosen by the kind byte at `+0x0b` — for a state replay it is parsed straight
+out of the MOB line, and for a generated campaign it is whatever name the
+generator wrote. The remaining question is therefore narrowed to which name the
+*generator* emits, not to the record at all.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
