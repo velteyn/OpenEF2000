@@ -1161,6 +1161,17 @@ different formula. At this one position the capture is 8 BEDFORD_1 / 5 RAPIER /
 against the current 66, so the 50/50 parity model is much closer over all 543
 positions and that position is an outlier. Reverted.
 
+**Draw-schedule search.** The corrected roster pass starts at RNG state
+`12504b14` for the fresh seed (the `GROUND between` line). Replaying that
+generator in Python reproduces our 24 types at (164,14) exactly, so the harness
+is faithful. A search over three schedules — `pick` then three parities, three
+parities then `pick`, and a `pick`/`parity` pair per unit — at every start
+offset 0..79 scores at most **15 of 24** against the capture, where chance is
+about 12. No schedule or offset reproduces it, so the capture's type sequence is
+not a shifted or reordered variant of our draw formula. Something else selects
+the type, and the pairing in the capture (R,R then B,B then M,M) is a clue that
+it follows the group/site structure rather than an independent draw per unit.
+
 `tactcom` and `live` still show ~470 area mismatches. They are later-turn
 campaigns whose previous state we do not have, so only `fixed` (with
 `CAMPAIGN-before.CG`) and `fresh` (a true first campaign) are like-for-like
