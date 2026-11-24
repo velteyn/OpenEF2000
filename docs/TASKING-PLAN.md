@@ -2082,6 +2082,44 @@ string appeared at `0x1018D623` and a push search for that address found
 nothing. The client now extracts the `hex` field; the string's true start is
 `0x1018D61C` (`"MOB GB %s %s %s \"%s\" …"`).
 
+### A39. The `MOB GB` writer is found at last
+
+After two corrections (A38) the push of the format string shows up exactly
+once in the live linear image:
+
+```
+push 0x18D61C   at linear 0x100B21B4   (CS offset 0x0B21B4, base 0x10000000)
+```
+
+and the same instruction sits at file offset `0xB7655` of `_EF2000.EXE`, so the
+surrounding code can be read offline. Decoded:
+
+```
+8A 43 0C                  mov  al,[ebx+0x0C]          ; record type index
+57                        push edi
+8B 2C 85 08 2B 13 00      mov  ebp,[eax*4+0x132B08]   ; ground type-name table
+55                        push ebp
+68 1C D6 18 00            push 0x18D61C               ; "MOB GB %s %s %s \"%s\" …"
+51                        push ecx
+E8 F1 F9 FF FF            call (formatter)
+83 C4 60                  add  esp,0x60
+89 CA                     mov  edx,ecx
+8B 43 4D                  mov  eax,[ebx+0x4D]
+E8 20 00 00 00            call
+68 7C D6 18 00            push 0x18D67C               ; second format
+```
+
+So the record pointer is **`EBX`**, the type byte is `[ebx+0x0C]` (status
+`+0x0D`, side `+0x0E`, position `+0x11`/`+0x15`), and the 27-entry ground
+type-name pointer table is at **flat `0x132B08`** (linear `0x10132B08`).
+
+Breakpoints, however, are only evaluated in the heavy build: `BP` is checked
+inside `DEBUG_HeavyIsBreakpoint()`, so a fast `--enable-debug` build accepts
+`BP` and never stops on it (measured: a control breakpoint on a hot idle
+address did not fire). The fast build therefore now mirrors that check in
+`core_normal.cpp` next to the value watch, which gives breakpoints without the
+heavy per-instruction cost.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
