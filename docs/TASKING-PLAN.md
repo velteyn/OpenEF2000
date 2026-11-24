@@ -2059,6 +2059,29 @@ The fast (non-heavy) build is the important part: at normal emulation speed the
 game boots in ~20 s and generation in ~25 s, so a probe is a minute rather than
 an afternoon.
 
+### A38. Two corrections that invalidated several searches
+
+**1. The game image is not in the physical low megabyte.** A pause inside the
+game reports `CS=002B EIP=000E9A4D`, but the bytes at *physical* `0xE9A4D` are
+unrelated (`ad de 95 70 …`), while *linear* `0x100E9A4D` is the code seen in the
+listing (`89 68 0C / 83 C2 20 / 83 C0 20`, matching ef.asm `0xFB49D`). The
+extender keeps the image at linear `0x10000000+` behind its page tables, so
+`MEMDUMPBIN 0033:…` — which walks physical memory and starts with the real-mode
+IVT — can never see game code.
+
+Consequence: every "no reference found in 6 MB" result from a physical dump was
+searching DOS and BIOS, not the game. Linear `mem_read` is the only correct
+instrument for the image, and the earlier note (A33) that code lives "below
+1 MB" was wrong.
+
+**2. `hex_to_bytes` in the client folded in JSON field names.** The tool answers
+`{"address":…,"hex":"…"}`, and stripping non-hex characters from the *whole*
+document turns `address` into `a d d e`, prepending two bogus bytes to every
+read. That shifted every scan by one byte — which is exactly why the format
+string appeared at `0x1018D623` and a push search for that address found
+nothing. The client now extracts the `hex` field; the string's true start is
+`0x1018D61C` (`"MOB GB %s %s %s \"%s\" …"`).
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
