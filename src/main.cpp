@@ -1690,6 +1690,7 @@ int main(int argc, char** argv) {
     int did_entry = -1;
     bool did_text = false;
     std::string did_name;
+    std::string did_bytes;
     std::string did_write;
     int gui_scale = 0;
     bool gui_list = false;
@@ -1767,6 +1768,8 @@ int main(int argc, char** argv) {
             did_text = true;
         } else if (std::strcmp(argv[i], "--did-name") == 0 && i + 1 < argc) {
             did_name = argv[++i];
+        } else if (std::strcmp(argv[i], "--did-bytes") == 0 && i + 1 < argc) {
+            did_bytes = argv[++i];
         } else if (std::strcmp(argv[i], "--did-scan") == 0 && i + 1 < argc) {
             did_scan = argv[++i];
         } else if (std::strcmp(argv[i], "--did-write") == 0 && i + 2 < argc) {
@@ -1885,6 +1888,7 @@ int main(int argc, char** argv) {
         !render_path.empty() || gui_list || !gui_screen.empty() ||
         !gui_render.empty() || !dump_palette.empty() || !gui_raw.empty() ||
         !did_find.empty() || did_entry >= 0 || did_text || !did_name.empty() ||
+        !did_bytes.empty() ||
         !did_write.empty() || !did_scan.empty() || gui_routines ||
         gui_dump || gui_selftest || boot || !conflict_path.empty() ||
         !conflict_out.empty() || !campaign_src.empty() || !campaign_state.empty() ||
@@ -2631,6 +2635,7 @@ int main(int argc, char** argv) {
 
     if (gui_list || !gui_screen.empty() || !dump_palette.empty() || !gui_raw.empty() ||
         !did_find.empty() || did_entry >= 0 || did_text || !did_name.empty() ||
+        !did_bytes.empty() ||
         !did_write.empty() || !did_scan.empty()) {
         namespace fs = std::filesystem;
         // EF2000 ships two archives. DID1ST.DAT holds the later, larger GUI
@@ -2688,6 +2693,44 @@ int main(int argc, char** argv) {
                 std::printf("\n");
             }
             return hits == 0 ? 1 : 0;
+        }
+        if (!did_bytes.empty()) {
+            std::vector<unsigned char> needle;
+            for (std::size_t i = 0; i + 1 < did_bytes.size(); i += 2) {
+                auto hex = [](char c) -> int {
+                    if (c >= '0' && c <= '9') return c - '0';
+                    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+                    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+                    return -1;
+                };
+                const int hi = hex(did_bytes[i]), lo = hex(did_bytes[i + 1]);
+                if (hi < 0 || lo < 0) {
+                    std::fprintf(stderr, "bad hex in --did-bytes\n");
+                    return 2;
+                }
+                needle.push_back(static_cast<unsigned char>((hi << 4) | lo));
+            }
+            int hits = 0;
+            for (const auto& e : did.entries()) {
+                auto bytes = did.read(e);
+                if (!bytes || bytes->size() < needle.size()) continue;
+                for (std::size_t at = 0; at + needle.size() <= bytes->size(); ++at) {
+                    if (!std::equal(needle.begin(), needle.end(), bytes->begin() + at))
+                        continue;
+                    std::printf("entry %u offset %zu size %zu storage %s\n", e.index, at,
+                                bytes->size(), did.storage(e).c_str());
+                    const std::size_t from = at > 16 ? at - 16 : 0;
+                    const std::size_t to = std::min(bytes->size(), at + 64);
+                    for (std::size_t i = from; i < to; ++i)
+                        std::printf("%02x", (*bytes)[i]);
+                    std::printf("\n");
+                    ++hits;
+                    if (hits >= 20) return 0;
+                    break;
+                }
+            }
+            std::printf("%d hit(s)\n", hits);
+            return hits > 0 ? 0 : 1;
         }
         if (!did_name.empty()) {
             auto entry = did.lookup(did_name);

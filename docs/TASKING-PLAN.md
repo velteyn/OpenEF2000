@@ -2615,6 +2615,58 @@ with the current loader.
 (`0x100C0D16`), then walk `+4` from the record in `EBX` and read `+0x2a` for
 each node. That yields the exact counts for all 543 areas in file order.
 
+### A54. Most target models are not in this install, so counts cannot come from them
+
+Following A53 to its source: of the **40 distinct models** the area table
+references, only **19 resolve** in the archives. The 21 missing ones are whole
+families, and they cover hundreds of areas:
+
+| model family | areas |
+|---|---|
+| `v_amytwn.sss` | 69 |
+| `tun_rl1.sss` / `tun_rr1.sss` | 43 / 42 |
+| `f_amytwn.sss` | 43 |
+| `v_c4twn.sss` | 27 |
+| `v_poltwn.sss` | 18 |
+| `v_pwrtwn.sss` | 15 |
+| `v_suptwn.sss` | 14 |
+| others (`f_oiltwn`, `f_pwrtwn`, `f_c4twn`, `oil_dok`, capitals) | 2–13 each |
+
+`v_suptwn` is `Oppdal`'s model, which is why our extractor reports zero elements
+there while the original flies six-ship strikes. It is not a parser bug: the
+name occurs in `DID1ST.DAT` only inside **entry 57**, and that entry is the area
+table itself in text form:
+
+```
+armydok.sss "Liepaja" ;95 325 298 0 v_suptwn.sss "Pechenga" ;96 355 298 90 ...
+```
+
+i.e. the model name and the `;96` class are *data in the table*, not archive
+entry names. No third archive exists (`DID.DAT`, `DID1ST.DAT`, `HISCORES.DAT`
+only), so those models are simply not installed — the tables still let the game
+generate missions without them.
+
+Two consequences:
+
+* the element count cannot be reconstructed from models for roughly 300 areas;
+  it has to come from `TARGET_AREA_DATA` (A53);
+* our current fallback (clamp the label count to 2..6) is defensible: for the
+  missing models it yields 2, which is what the captures show for most of those
+  targets. The known divisions are areas whose true count is 4 or 6 but whose
+  model is absent (`Oppdal` 6).
+
+**Tooling added:** `--did-bytes HEX` searches every decoded archive entry for a
+byte pattern and prints the entry, offset and a hex window. It settles questions
+like "is this table in the archive at all?" in one command; used here it found
+no area-order class sequence in either archive.
+
+**Dynamic attempts, recorded honestly:** four automated runs tried to read the
+count at `0x100C0D16` and walk the record list. All four failed at the *keys*
+stage — no campaign was produced — so they say nothing about the breakpoint.
+The address and the walk are sound; the harness's key delivery is not
+reproducible on demand, so the next attempt should be interactive rather than
+another blind retry.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
