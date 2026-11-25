@@ -2410,6 +2410,68 @@ What does hold, and is worth keeping:
 Also recorded: the strike **bases** metric (24/28) hides this, because the
 target comparison passes while every SEAD/INTERD base is wrong.
 
+### A49. The two sides order their interdiction lists differently (measured)
+
+Twelve captures, six seeds (`829929601`, `1795323235`, `1795287667`,
+`1795287949`, `1795519723`, `1795550303`) and two turns (0 and 2):
+
+| side | interdiction targets |
+|---|---|
+| RUSSIAN | **`Oppdal`, every capture** |
+| NATO | first five always `Trondheim, Bodo Dock, Molde Dock, Albuskjell, Bukkavik`; the tail changes with seed (`Rokland` appears and disappears, extra entries appear) |
+
+So the Russian pick is structural and the NATO tail is state-dependent. NATO's
+order is exactly **campaign order** (A48). The Russian pick is exactly the
+interdiction area **nearest the attacker's own bases** (`Oppdal`, 20.8 from
+Vaernes; `Bergen Dock`, the campaign-order first, is 90.9).
+
+Implemented: the Russian interdiction list is ordered by distance to the
+attacker's own bases; NATO's stays in campaign order. Measured effect:
+
+| campaign | before | after |
+|---|---|---|
+| fresh | `RUSSIAN INTERD` Bergen (missing 1 / extra 1) | **MATCH, 0 missing / 0 extra** |
+| fresh sequence | FAIL | **PASS** (all five sequences) |
+| fixed (turn 2) | `RUSSIAN INTERD` Bergen | **MATCH** |
+
+`OPENEF2000_INTERD_SORT=nato|both|off` overrides it; applied to NATO the
+overridden order breaks NATO immediately (`Molde` first, `Steinkjer` twice),
+which is why the asymmetry is not "sort everything".
+
+**Mechanism unconfirmed.** This is capture-exact, not "logically right". Two
+readings fit equally well: the original has two genuinely different planning
+paths (doctrinal asymmetry), or one path has a defect that leaves its list
+unsorted. Nothing we can measure distinguishes them, because the map geometry
+is identical in every capture.
+
+The decisive test is to make the original emit **more than one** Russian
+interdiction package and watch whether package 2 and 3 keep receding from the
+Russian bases (distance order confirmed) or follow campaign order (this
+inference was wrong). The package counts are binary constants — `CONFLICT.CG`
+contains no role table — so that test needs a patched immediate, not an edited
+data file.
+
+### A50. Viability is the package the role will actually fly
+
+A base used to stay viable while it could field **two** airframes, so a
+remainder kept it in the queue: we flew SEAD and INTERD from Vaernes while the
+capture had already moved on (Bodo for SEAD, Narvic for INTERD). The gate now
+mirrors the emitted package: strike flight + escort (every fourth interdiction
+serial) + the port SEAD flight.
+
+| metric | before | after |
+|---|---|---|
+| timeslot rows (fresh, capture 451) | 452 | **451 — MATCH** |
+| strike packages | 28 vs 28, 1 missing / 1 extra | **28 vs 28, 0 / 0** |
+| bases (fixed, capture 26) | 22 | 23 |
+
+`OPENEF2000_INTERD_NEED_MIRROR=0` restores the old two-airframe test.
+
+Known-failing selftest checks, present **before** these changes: `air defence
+missions in range` and `13 sea supply missions`. The timetable check was pinned
+to an internal number under a synthetic setting (`turn 2`, `between 5`); it is
+now anchored to the capture itself (`turn 0`, `between 9`, 451 rows) and passes.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime

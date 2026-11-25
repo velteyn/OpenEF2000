@@ -2364,12 +2364,15 @@ int main(int argc, char** argv) {
         // captured 451 TIMESLOT rows exactly. (The fixed seed currently
         // produces 452 because its NATO INTERD quota is 11 against the
         // capture's 9; that two-package stock gap is still open.)
+        // Pinned to the captured first campaign (fresh-20261121-140151):
+        // seed 1795287667, turn 0, nine draws between the two ground rosters.
+        // The capture's MISSION.CFG has exactly 451 TIMESLOT rows.
         check("fresh seed timetable has 451 rows", [&] {
             ef::GenSettings s;
             s.seed = 1795287667u;
             s.difficulty = 6;
-            s.world_status = {0, 0, 0, 2};
-            s.between_draws = 5;
+            s.world_status = {0, 0, 0, 0};
+            s.between_draws = 9;
             s.data_dir = data;
             ef::GeneratedCampaign c;
             std::string e;

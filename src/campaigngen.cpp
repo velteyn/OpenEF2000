@@ -2411,23 +2411,93 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     // afterwards. Requiring four here skipped the last areas
                     // whose base held only a two-airframe remainder.
                     const int need = 2;
-                    auto can_supply = [&](const GenBase* b) {
+                    // A50: a base is only viable for the package the role
+                    // will actually emit - strike flight + escort (every
+                    // fourth interdiction serial) + the port SEAD flight. A
+                    // two-airframe remainder used to keep a base in the queue,
+                    // which is why we reused Vaernes while the capture had
+                    // moved on to Narvic and Bodo. Set
+                    // OPENEF2000_INTERD_NEED_MIRROR=0 to restore the old test.
+                    const char* mirror_env =
+                        std::getenv("OPENEF2000_INTERD_NEED_MIRROR");
+                    const bool need_mirror =
+                        mirror_env == nullptr || std::string(mirror_env) != "0";
+                    auto mirrored_need = [&](const GenArea* a) {
+                        int n = (a != nullptr && !a->elements.empty())
+                                    ? std::clamp(
+                                          static_cast<int>(a->elements.size()), 2, 6)
+                                    : 6;
+                        if (role == "SEAD") return n + 4 + 4;
+                        if (serial % 4 == 2) n += 4;
+                        return n;
+                    };
+                    auto can_supply = [&](const GenBase* b, const GenArea* a) {
+                        const int want =
+                            need_mirror ? mirrored_need(a) : need;
                         for (const auto& t : types) {
-                            if (unused_at(b, t) >= need) return true;
+                            if (unused_at(b, t) >= want) return true;
                         }
                         return false;
                     };
+                    // A49: the two sides order their interdiction lists
+                    // differently in the original. NATO's packages follow
+                    // campaign order (the captured sequence is four fixed
+                    // entries then seed-dependent ones), while every captured
+                    // Russian campaign flies its single package to Oppdal,
+                    // the interdiction area nearest Russian-held ground, for
+                    // three different seeds and two turns. So the Russian list
+                    // is distance-ordered. The mechanism behind the asymmetry
+                    // is unconfirmed; OPENEF2000_INTERD_SORT=nato|both|off
+                    // overrides it for experiments.
+                    std::vector<const GenArea*> sorted_list;
+                    const std::vector<const GenArea*>* work = &list;
+                    {
+                        const char* which = std::getenv("OPENEF2000_INTERD_SORT");
+                        const std::string want = which != nullptr
+                                                     ? std::string(which)
+                                                     : std::string("russian");
+                        const std::string mine =
+                            req.side == std::string("RUSSIAN") ? "russian"
+                                                               : "nato";
+                        if (want == "both" || want == mine) {
+                            std::vector<std::pair<int, int>> own;
+                            for (const auto& b : campaign.bases) {
+                                if (b.side == req.side)
+                                    own.emplace_back(b.x, b.y);
+                            }
+                            if (!own.empty()) {
+                                sorted_list = list;
+                                auto nb = [&own](const GenArea* a) {
+                                    double best = -1.0;
+                                    for (const auto& [bx, by] : own) {
+                                        const double dx = a->x - bx;
+                                        const double dy = a->y - by;
+                                        const double d = dx * dx + dy * dy;
+                                        if (best < 0.0 || d < best) best = d;
+                                    }
+                                    return best;
+                                };
+                                std::stable_sort(sorted_list.begin(),
+                                                 sorted_list.end(),
+                                                 [&nb](const GenArea* a,
+                                                       const GenArea* b) {
+                                                     return nb(a) < nb(b);
+                                                 });
+                                work = &sorted_list;
+                            }
+                        }
+                    }
                     std::size_t& index =
                         target_index[std::string(req.side) + "/" + role];
-                    while (index < list.size()) {
-                        const GenArea* area = list[index++];
+                    while (index < work->size()) {
+                        const GenArea* area = (*work)[index++];
                         const GenBase* pick = nullptr;
                         for (const GenBase* b : scan) {
                             if (b->port) continue;
                             const double dx = static_cast<double>(b->x - area->x);
                             const double dy = static_cast<double>(b->y - area->y);
                             if (std::sqrt(dx * dx + dy * dy) > hi) continue;
-                            if (!can_supply(b)) continue;
+                            if (!can_supply(b, area)) continue;
                             pick = b;
                             break;
                         }
