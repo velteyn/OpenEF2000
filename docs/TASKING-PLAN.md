@@ -2315,6 +2315,25 @@ offset) and, if that is empty, a linear `mem_read` of the same address *during*
 generation rather than after it (after the write the emulator exits, which is
 why the post-run reads failed with `ConnectionError`).
 
+### A46. Harness facts that decide whether a run is meaningful
+
+Four findings, each of which invalidated at least one earlier run:
+
+1. **The menu appears at ~60–75 s**, but a screenshot at 20 s sometimes already
+   shows it. Fixed sleeps are therefore unreliable; wait on a screenshot or on
+   `CAMPAIGN.CG`.
+2. **`BPINT` only arms after `RUN`.** Arming it on an already-running emulator
+   does nothing (measured: `BPINT 21 40` then no `RUN` never stops).
+3. **A stale probe holds port 5599**, and the next run dies with
+   `Address already in use` — kill the port owner first.
+4. **Exactly one `c` → `Return`.** Further attempts land inside the generation
+   screen and cancel it, which is what made several `campaign: False` runs look
+   like a broken hook.
+
+With those three of four satisfied, `BPINT 21 40` did stop once at the campaign
+write with `EDX=0x01E8D3E4`, `ECX=0x1000`, handle `0x0A` — that measurement is
+reliable. Reproducing it on demand is what remains.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
