@@ -2506,23 +2506,31 @@ capture's third Vaernes package leaves three SU-34, too few for the interdiction
 package, so it moves to Narvic; ours leaves six and stays. Both mismatches
 follow from the split, and the target sets match exactly.
 
-**What sets the size.** For `AF_KILL` the strike flight tracks the target
-airfield's live element count (clamped 2..6). The captures imply:
+**What sets the size — only one constraint survives.** The western strike cap is
+4 and the eastern one 6, so every captured western strike of 4 is simply at the
+cap and carries no information. That leaves exactly one below-cap observation:
+Orland, at 2 ships, repeatedly.
 
-| target airfield | implied live elements | captured strike ships |
+| target airfield | captured strike ships | informative? |
 |---|---|---|
-| Rygge | 6 | 6, 6, 6 |
-| Kristiansand | 6 | 6, 6 |
-| Vaernes | 4 | 4, 4, 4 |
-| Bodo | 4 | 4, 4, 4 |
-| Orland | 2 | 2, 2, 2 |
+| Rygge, Kristiansand (eastern side flies them) | 6 | no, at the eastern cap |
+| Vaernes, Bodo (western) | 4 | no, at the western cap |
+| Orland (western) | **2** | **yes** |
 
-Our element model returns **6 for every airfield**: the extractor keeps "up to
-six target elements" per installation, which flattens exactly the variation the
-original uses. So the fix does not belong in the base scan (which is already
-right) but in element extraction, the same `.sss` subsystem as the value/low
-residual (A13). That also predicts later turns fly smaller packages as elements
-die, which is consistent with the smaller flights in the turn-2 captures.
+Two readings fit that single point, and they are not yet separable:
+
+1. the strike flight follows the target's live element count, so Orland has 2
+   (our extractor returns 6 for it, because it keeps up to six candidate
+   labels and Orland's model offers 12);
+2. the split is a stock reservation rule, independent of elements, that leaves
+   two airframes for the last package.
+
+The earlier version of this note listed "Vaernes 4, Bodo 4, Rygge 6" as if they
+were measured element counts; they are cap values and were retracted.
+
+What is *not* in doubt is the arithmetic: with the capture's split, Rygge's
+three packages consume exactly its ten TORNADOs and the third one still flies
+from Rygge, while our 4+2/4 split leaves nothing and moves to Bodo.
 
 Verified after the change: bases 24/28 unchanged, all five sequences PASS,
 451/451 rows, 28/28 packages, 0 missing / 0 extra.
