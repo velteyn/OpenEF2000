@@ -2185,6 +2185,32 @@ armed. The register pane confirmed breakpoints work (`BP 002B:000E9A71` fires in
 protected mode) and an 8-byte guinea-pig `.COM` fires (`BP 0814:0106`, 0.3 s),
 so the mechanism is not in question.
 
+### A42. A traceback ring in the fast build (the trace the debugger lacks)
+
+DOSBox-X's own logging (`LOG`, `LOGS`, `LOGL`, `LOGC`) needs `C_HEAVY_DEBUG`,
+logs everything unfiltered, and stops long before interesting code: 2 M
+instructions produced **984 MB** and covered seconds of guest time. Its
+20 000-entry `TLogInst` ring buffer is fed only by the heavy build's hook.
+
+So the fork now carries a small traceback ring usable at full speed:
+
+```c
+struct DbgTraceEntry { u16 cs; u32 eip, eax, ebx, ecx, edx, esi, edi, ebp, esp; };
+static DbgTraceEntry dbg_trace[20000];   // ~700 KB, no cost when disabled
+void DEBUG_TraceStep(void);              // called from core_normal
+void DEBUG_TraceDump(const char* why);   // writes TRACE.TXT once
+```
+
+- armed with `DOSBOX_TRACE=1`, path override `DOSBOX_TRACE_FILE`;
+- **dumped automatically** on a value-watch hit (`WATCH`/`WATCHI`) or a
+  breakpoint hit, so the file always ends at the event;
+- the tail is therefore the call chain into that event: for the `MOB GB`
+  writer it shows which selector and offset execute the `push $0x18D61C`, the
+  return addresses on the stack, and `EBX` (the record) at each step.
+
+Validated on the guinea-pig `.COM`: with `BP 0814:0106` the dump produced
+20 000 entries ending exactly at `0814:00000106`, registers intact.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
