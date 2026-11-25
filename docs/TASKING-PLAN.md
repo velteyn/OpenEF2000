@@ -2261,6 +2261,36 @@ any code patching it will hold the pointer.
 Also settled along the way: keystroke delivery must be a **single** `c` then
 `Return`; extra attempts land after generation has started and cancel it.
 
+### A44. The campaign text lives in a heap buffer, not in the image
+
+`BPINT 21 40` (DOS write) stops on the campaign write with:
+
+```
+EAX=00004042 (AH=40, AL=42)  EBX=0000000A (handle)  ECX=00001000 (4 KB)
+EDX=01E8D3E4 (buffer)        CS=002B  EIP=001103E0
+```
+
+So `CAMPAIGN.CG` is written in 4 KB chunks from a buffer at linear
+`0x01E8D3E4` — an address far below the image at `0x10000000+`, i.e. a heap
+allocation by the extender. That is why the image-side writer at
+`0x100B21B4` is never executed (A43): the file is built in this buffer.
+
+Watching the buffer range in registers (protected mode, dedupe raised to
+65 536) gives **1 677 distinct code addresses** that touch it. Two clusters use
+pointers into the buffer's first 4 KB:
+
+| code | pointer seen |
+|---|---|
+| `002B:000B16C0` (…) | `0x01E8D528` (buffer + 0x144) |
+| `002B:000B3FC0` | `0x01E8D3FC` (buffer + 0x18) |
+
+`0xB16C0` sits immediately below the writer at `0xB21B4`, so the code around it
+is the prime candidate for the text builder/patcher.
+
+A breakpoint at `002B:000B16C0` did not confirm during the next run, but that
+run's instrumentation could not distinguish "did not fire" from "keys did not
+start generation", so it is unresolved rather than negative.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
