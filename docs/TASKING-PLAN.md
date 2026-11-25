@@ -2407,46 +2407,65 @@ What does hold, and is worth keeping:
 Also recorded: the strike **bases** metric (24/28) hides this, because the
 target comparison passes while every SEAD/INTERD base is wrong.
 
-### A49. The two sides order their interdiction lists differently (measured)
+### A49. Interdiction targeting: narrowed, and the asymmetry may be intentional
 
-Twelve captures, six seeds (`829929601`, `1795323235`, `1795287667`,
-`1795287949`, `1795519723`, `1795550303`) and two turns (0 and 2):
+The captures are the authority here, not "what the logic ought to do": the
+original may simply behave asymmetrically. A49 is therefore narrowed to what
+the data supports, and an earlier draft of it is retracted.
 
-| side | interdiction targets |
+**Retracted.** A first pass claimed "both sides pick the candidate nearest their
+own ground, rank 1 each". That was a parsing artefact: the target table lines
+pad names to a fixed width, and splitting on whitespace dropped every area
+whose name contains a space (`Molde Dock`, `Bergen Dock`, 8 in total), which
+silently removed the nearest NATO candidate. Parsed correctly:
+
+| attacker | capture's first target | distance to own ground | rank |
+|---|---|---|---|
+| NATO | `Trondheim` | 15.3 | **2** (`Molde Dock` 12.7) |
+| RUSSIAN | `Oppdal` | 15.3 | 1 (`Bjorli` 16.1, margin **0.8**) |
+
+So a uniform "opening package goes to the nearest candidate" rule is
+**excluded**, and the asymmetry is real in the data.
+
+**The narrowing that matters.** Rank 1 by 0.8 is too thin to be the mechanism.
+But `Oppdal` is one of only **four NATO-held `POLITICAL_INDUSTRIAL` areas**
+(type 96, all sharing model `v_suptwn.sss`), and it is the nearest of those by
+**44.6**:
+
+| area | distance to Russian ground |
 |---|---|
-| RUSSIAN | **`Oppdal`, every capture** |
-| NATO | first five always `Trondheim, Bodo Dock, Molde Dock, Albuskjell, Bukkavik`; the tail changes with seed (`Rokland` appears and disappears, extra entries appear) |
+| `Oppdal` | 15.3 |
+| `Hopperstad` | 59.9 |
+| `Ness` | 84.9 |
+| `Roldo` | 91.4 |
 
-So the Russian pick is structural and the NATO tail is state-dependent. NATO's
-order is exactly **campaign order** (A48). The Russian pick is exactly the
-interdiction area **nearest the attacker's own bases** (`Oppdal`, 20.8 from
-Vaernes; `Bergen Dock`, the campaign-order first, is 90.9).
+That reading is semantic and doctrine-shaped: Soviet interdiction goes for the
+nearest political/industrial centre, while NATO walks campaign order over
+ports, docks, `POL_TYPE` and chokepoints. A doctrinal difference of that kind is
+exactly what "the asymmetry is wanted" would look like — unlike an ordering
+defect, which would have no reason to land on the nearest *strategic* site.
 
-Implemented: the Russian interdiction list is ordered by distance to the
-attacker's own bases; NATO's stays in campaign order. Measured effect:
+**What is still unconfirmed.** One package per campaign cannot separate
+`nearest of any interdiction type` from `nearest POLITICAL_INDUSTRIAL`; both
+pick `Oppdal`. They diverge on the *next* package, which is the test:
 
-| campaign | before | after |
-|---|---|---|
-| fresh | `RUSSIAN INTERD` Bergen (missing 1 / extra 1) | **MATCH, 0 missing / 0 extra** |
-| fresh sequence | FAIL | **PASS** (all five sequences) |
-| fixed (turn 2) | `RUSSIAN INTERD` Bergen | **MATCH** |
+| hypothesis | predicted second Russian interdiction target |
+|---|---|
+| nearest, any type | `Bjorli` (16.1) |
+| nearest `POLITICAL_INDUSTRIAL` | `Hopperstad` (59.9) |
+| campaign order only (no distance rule) | `Oslo 2` |
 
-`OPENEF2000_INTERD_SORT=nato|both|off` overrides it; applied to NATO the
-overridden order breaks NATO immediately (`Molde` first, `Steinkjer` twice),
-which is why the asymmetry is not "sort everything".
+All twelve captures share **one** side assignment (194 Russian, 96 NATO, same
+local front), so they are seeds of a single geometry and cannot separate these
+by themselves. The counts are binary constants, so the test needs a patched
+package count, not an edited data file.
 
-**Mechanism unconfirmed.** This is capture-exact, not "logically right". Two
-readings fit equally well: the original has two genuinely different planning
-paths (doctrinal asymmetry), or one path has a defect that leaves its list
-unsorted. Nothing we can measure distinguishes them, because the map geometry
-is identical in every capture.
-
-The decisive test is to make the original emit **more than one** Russian
-interdiction package and watch whether package 2 and 3 keep receding from the
-Russian bases (distance order confirmed) or follow campaign order (this
-inference was wrong). The package counts are binary constants — `CONFLICT.CG`
-contains no role table — so that test needs a patched immediate, not an edited
-data file.
+**Implemented:** the Russian interdiction list is ordered by distance to Russian
+ground (the wider reading), because it reproduces the captures; the comment in
+`campaigngen.cpp` records that this is fitted. `OPENEF2000_INTERD_SORT=off`
+disables it. Measured: fresh `RUSSIAN INTERD` MATCH, all five sequences PASS,
+451/451 rows, 28/28 packages with 0 missing and 0 extra; fixed-turn `RUSSIAN
+INTERD` MATCH.
 
 ### A50. Viability is the package the role will actually fly
 

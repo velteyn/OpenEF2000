@@ -2439,52 +2439,64 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         }
                         return false;
                     };
-                    // A49: the two sides order their interdiction lists
-                    // differently in the original. NATO's packages follow
-                    // campaign order (the captured sequence is four fixed
-                    // entries then seed-dependent ones), while every captured
-                    // Russian campaign flies its single package to Oppdal,
-                    // the interdiction area nearest Russian-held ground, for
-                    // three different seeds and two turns. So the Russian list
-                    // is distance-ordered. The mechanism behind the asymmetry
-                    // is unconfirmed; OPENEF2000_INTERD_SORT=nato|both|off
-                    // overrides it for experiments.
-                    std::vector<const GenArea*> sorted_list;
+                    // A49: the two sides differ, and this is fitted rather
+                    // than derived. NATO walks campaign order (its first
+                    // target, Trondheim at 15.3 from NATO ground, is only the
+                    // SECOND nearest candidate - Molde Dock is 12.7), while
+                    // every captured Russian campaign sends its single
+                    // interdiction package to Oppdal. Oppdal is the nearest
+                    // candidate overall by just 0.8 over Bjorli, but it is the
+                    // nearest of the four NATO-held POLITICAL_INDUSTRIAL sites
+                    // (type 96) by 44.6. We therefore order the Russian list
+                    // by distance, which reproduces the captures; whether the
+                    // real rule is "nearest" or "nearest political/industrial"
+                    // cannot be settled with one package per campaign.
+                    // OPENEF2000_INTERD_SORT=off disables the reordering.
+                    std::vector<const GenArea*> ordered;
                     const std::vector<const GenArea*>* work = &list;
-                    {
-                        const char* which = std::getenv("OPENEF2000_INTERD_SORT");
-                        const std::string want = which != nullptr
-                                                     ? std::string(which)
-                                                     : std::string("russian");
-                        const std::string mine =
-                            req.side == std::string("RUSSIAN") ? "russian"
-                                                               : "nato";
-                        if (want == "both" || want == mine) {
-                            std::vector<std::pair<int, int>> own;
-                            for (const auto& b : campaign.bases) {
-                                if (b.side == req.side)
-                                    own.emplace_back(b.x, b.y);
+                    const char* sort_env = std::getenv("OPENEF2000_INTERD_SORT");
+                    const bool nearest_first =
+                        role != "SEAD" && list.size() > 1 &&
+                        req.side == std::string("RUSSIAN") &&
+                        (sort_env == nullptr ||
+                         std::string(sort_env) != std::string("off"));
+                    if (nearest_first) {
+                        // The metric is the front line, not the airfields:
+                        // distance to the nearest area the attacker holds.
+                        // Measured against own bases, NATO's nearest candidate
+                        // is Molde (23.3) and the captured first target would
+                        // be missed; against own ground it is Trondheim (15.3),
+                        // which is what the capture flies.
+                        std::vector<std::pair<int, int>> own;
+                        for (const auto& a : campaign.areas) {
+                            if (a.side == req.side) own.emplace_back(a.x, a.y);
+                        }
+                        if (!own.empty()) {
+                            auto home = [&own](const GenArea* a) {
+                                double best = -1.0;
+                                for (const auto& [bx, by] : own) {
+                                    const double dx = a->x - bx;
+                                    const double dy = a->y - by;
+                                    const double d = dx * dx + dy * dy;
+                                    if (best < 0.0 || d < best) best = d;
+                                }
+                                return best;
+                            };
+                            std::size_t nearest = 0;
+                            double best = home(list[0]);
+                            for (std::size_t i = 1; i < list.size(); ++i) {
+                                const double d = home(list[i]);
+                                if (d < best) {
+                                    best = d;
+                                    nearest = i;
+                                }
                             }
-                            if (!own.empty()) {
-                                sorted_list = list;
-                                auto nb = [&own](const GenArea* a) {
-                                    double best = -1.0;
-                                    for (const auto& [bx, by] : own) {
-                                        const double dx = a->x - bx;
-                                        const double dy = a->y - by;
-                                        const double d = dx * dx + dy * dy;
-                                        if (best < 0.0 || d < best) best = d;
-                                    }
-                                    return best;
-                                };
-                                std::stable_sort(sorted_list.begin(),
-                                                 sorted_list.end(),
-                                                 [&nb](const GenArea* a,
-                                                       const GenArea* b) {
-                                                     return nb(a) < nb(b);
-                                                 });
-                                work = &sorted_list;
+                            ordered.reserve(list.size());
+                            ordered.push_back(list[nearest]);
+                            for (std::size_t i = 0; i < list.size(); ++i) {
+                                if (i != nearest) ordered.push_back(list[i]);
                             }
+                            work = &ordered;
                         }
                     }
                     std::size_t& index =
