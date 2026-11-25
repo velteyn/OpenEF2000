@@ -2334,6 +2334,36 @@ With those three of four satisfied, `BPINT 21 40` did stop once at the campaign
 write with `EDX=0x01E8D3E4`, `ECX=0x1000`, handle `0x0A` — that measurement is
 reliable. Reproducing it on demand is what remains.
 
+### A47. Write stops catch a staging buffer, and chunk pointers rotate
+
+Filtering `AH=40h` stops by register (trap 11) exposes three separate stops in one
+generation run:
+
+| CS | EIP | EAX | ECX | EDX |
+|---|---|---|---|---|
+| `002B` | `000FA541` | `00004000` | `0` | `DFFFE488` (stack, zero-length) |
+| `002B` | `00000743` | `00004080` | `0` | `0FFFE488` |
+| `002B` | `001103E0` | `00004042` | **`0`** | `01D78E2C` |
+| `002B` | `001103E0` | `00004042` | **`1000`** | `01E8D3E4` (earlier run) |
+
+Two conclusions:
+
+* the same call site (`0x1103E0`) hands over **different pointers on different
+  runs and different chunks** — `0x01E8D3E4` once with `ECX=0x1000`, then
+  `0x01D78E2C` with `ECX=0` — so the writer walks a rotating/staged buffer rather
+  than one contiguous image;
+* reading the pointed-to 256 bytes **linearly while paused** returns
+  non-printable bytes, i.e. the staged chunk does not yet hold text at the
+  interrupt entry. So `EDX` at the stop is not the text.
+
+Therefore the write path cannot give us the text directly: the file (192 512
+bytes, `DIFFICULTY…`, `WORLD_STATUS…`) is assembled before this staging step,
+somewhere still unidentified.
+
+Cost note: each attempt costs ~7–9 minutes and ~50 % of them never reach the
+write. Further progress on this question should come from **offline analysis of
+the captures**, not from more write-stopping.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
