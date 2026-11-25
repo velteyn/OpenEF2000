@@ -584,8 +584,8 @@ written into `DAT_00475a90` by the `loadtarg` builder. `0x4b948` and `0x4b970`
 look up **named records** in that database: the literal `TARGET_AREA_DATA`
 (0x164458) supplies `+0xb`/`+0x2a`, `TARGETS` (0x16446c) supplies the element
 shorts, and `targpos` (0x164488, via `0xab4ba`) selects an area's slice. The
-database is **not shipped**: a raw `grep -abi loadtarg` over `DID.DAT`,
-`DID1ST.DAT`, `EF2000OLD DOS/DID.DAT` and the TACTCOM ISO finds nothing (the
+database is **not shipped**: a raw `grep -abi loadtarg` over every shipped `DID*.DAT` and over the
+TACTCOM medium finds nothing (the
 only hit is the error string inside the executable), and no `ss\loadtarg.c`
 exists on disk. It is therefore generated at start-up or by the original
 installer, so the class byte cannot be read statically from the shipped
@@ -699,16 +699,16 @@ The fixed run is 452 vs 450 because its NATO
 are `Malm Tn` and `Steinkjer Tn`). That cap is downstream of the NATO
 `AF_KILL` flight composition: the capture flies 19 `AF_KILL` sorties
 (2,3,3,2,2,3,2,1,1) against our 17, so its base 3 has four fewer EFA left
-when the 10th `INTERD` area is reached. The roster is not the cause: both the
-`EF2000` and `EF2000OLD DOS` data dirs and both seeds produce 11 `INTERD`
+when the 10th `INTERD` area is reached. The roster is not the cause: both
+installed data sets and both seeds produce 11 `INTERD`
 packages in our model, and the supply threshold (`need` 3/4/6/8) does not
 drop it either. Closing the gap needs the per-type `capacity`/`committed`
 arrays behind `0xcb32c`, i.e. the same runtime record table as the value low
 part.
 
-**The fresh 543/543 was a self-replay, not a fresh result.** The
-`EF2000OLD DOS/CAMPAIGN.CG` is byte-identical to the fresh capture (same
-header seed 1795287667), and `--campaign-generate` defaults the state to
+**The fresh 543/543 was a self-replay, not a fresh result.** One installation's
+`CAMPAIGN.CG` is byte-identical to the fresh capture (same header seed
+1795287667), and `--campaign-generate` defaults the state to
 `data/CAMPAIGN.CG`. Pointing `--data` at that install therefore replays the
 capture as its own input and reports 543/543 values. With the same `.ssd`
 models but no `CAMPAIGN.CG` in the data dir, the fresh values are **267/543**.
@@ -1466,14 +1466,11 @@ dump either.
 Ghidra refuses `FUN_000c0d28`, but **radare2 works** and is installed
 (`/usr/bin/r2`):
 
-```
-$ r2 -q -c "s 0xc0c28; af; pdf" _ef2000.elf
-0x000c0c4f  push str.SSNAME___s___s__hd__hd__hd_CV_r_n
-              ; 0x16f2c0 ; "SSNAME \"%s\" %s %hd %hd %hd CV\r\n"
-0x000c0c5c  mov cx, word [ebx + 0x2a]     ; element count
-0x000c0c6e  mov eax, dword [ebx + 0x2c]   ; element array
-0x000c0c7b  push str.__hd                 ; " %hd"
-```
+Radare2 resolves the function at that address and shows it building the
+`SSNAME` line: it loads the format string `SSNAME "%s" %s %hd %hd %hd CV`,
+then reads the element count as a word at `+0x2a` and the element array
+pointer as a dword at `+0x2c`. That is enough to name the fields without
+keeping the listing.
 
 This **corrects** an earlier reading: `0xc0c4b: mov 0xc(%ebx),%ebp` is not a
 MOB list head at all — it is the **SSNAME CV writer**, and `ebx` is an *area*
@@ -1863,7 +1860,7 @@ the airfield per-unit type draw, and the strike base selection.
 
 ### A30. Driving the block's own debugger instead of guessing
 
-The DOSBox-X tree at `/home/velteyn/projects/dosbox-x` is not stock: it carries
+The private DOSBox-X tree is not stock: it carries
 three automation layers, all currently compiled out (`C_DEBUG`, `C_SDL_NET`,
 `C_DOSBOX_AGENT` are all `#undef`).
 
