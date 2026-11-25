@@ -2488,6 +2488,45 @@ missions in range` and `13 sea supply missions`. The timetable check was pinned
 to an internal number under a synthetic setting (`turn 2`, `between 5`); it is
 now anchored to the capture itself (`turn 0`, `between 9`, 451 rows) and passes.
 
+### A51. The last four base mismatches are a sizing effect, not base selection
+
+Every remaining base difference has the same cause: our flights are **larger**
+than the capture's, so a base's stock drains faster and we move on early. Take
+the two clearest cases, with our own stock table (Rygge holds 10 TORNADO,
+Vaernes 12 SU-34):
+
+| base | capture's AF_KILL split | total | ours | total |
+|---|---|---|---|---|
+| Rygge -> Orland | 2+2, 2+2, 2 | 10 | 4+2, 4 | 10 |
+| Vaernes -> Rygge | 6+4+4, 6+4+4, 6+2+1 | 9 SU-34 | 6+2+4, 6+2+4, 2+4 | 6 SU-34 |
+
+Same capacity, different split. The capture's third Rygge package still holds
+two TORNADO and flies from Rygge; ours has spent all ten and moves to Bodo. The
+capture's third Vaernes package leaves three SU-34, too few for the interdiction
+package, so it moves to Narvic; ours leaves six and stays. Both mismatches
+follow from the split, and the target sets match exactly.
+
+**What sets the size.** For `AF_KILL` the strike flight tracks the target
+airfield's live element count (clamped 2..6). The captures imply:
+
+| target airfield | implied live elements | captured strike ships |
+|---|---|---|
+| Rygge | 6 | 6, 6, 6 |
+| Kristiansand | 6 | 6, 6 |
+| Vaernes | 4 | 4, 4, 4 |
+| Bodo | 4 | 4, 4, 4 |
+| Orland | 2 | 2, 2, 2 |
+
+Our element model returns **6 for every airfield**: the extractor keeps "up to
+six target elements" per installation, which flattens exactly the variation the
+original uses. So the fix does not belong in the base scan (which is already
+right) but in element extraction, the same `.sss` subsystem as the value/low
+residual (A13). That also predicts later turns fly smaller packages as elements
+die, which is consistent with the smaller flights in the turn-2 captures.
+
+Verified after the change: bases 24/28 unchanged, all five sequences PASS,
+451/451 rows, 28/28 packages, 0 missing / 0 extra.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
