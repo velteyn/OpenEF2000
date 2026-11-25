@@ -2364,6 +2364,52 @@ Cost note: each attempt costs ~7–9 minutes and ~50 % of them never reach the
 write. Further progress on this question should come from **offline analysis of
 the captures**, not from more write-stopping.
 
+### A48. Interdiction target selection: four rules measured and rejected
+
+The only fresh-campaign strike discrepancy left is one package: the capture
+flies **Narvic (214,301) → `POLITICAL_INDUSTRIAL "Oppdal"` (109,137)**, we fly
+**Vaernes (121,154) → `PORT "Bergen Dock"` (45,89)**. The same Narvic→Oppdal
+package appears in **all four** captures (`fixedclock-1`, `fresh`, `tactcom`,
+`live-20261124`), so it is a rule, not noise.
+
+Implementing the current rule (area-major, campaign order, viability = two
+airframes) reproduces NATO's eleven interdiction targets *exactly*:
+
+```
+Trondheim, Bodo Dock, Molde Dock, Albuskjell, Bukkavik, Rokland,
+Ruyrvik, Malm, Trofors Tn, Malm Tn, Steinkjer Tn
+```
+
+So the baseline is right for NATO and wrong for the single Russian package.
+Three variants were built and measured (fresh capture, `strike-sequence.py`):
+
+| variant | NATO INTERD | RUSSIAN INTERD | RUSSIAN SEAD | verdict |
+|---|---|---|---|---|
+| baseline: campaign order, need **2** | MATCH | Bergen Dock | MATCH | reference |
+| `INTERD_SORT`: list by distance to own bases | DIFF (`Molde` first) | **Oppdal** | MATCH | rejected |
+| `INTERD_NEED_FULL`: base must field the whole flight | DIFF (9 of 11) | Bergen Dock | MATCH | rejected |
+| `INTERD_BASE_FIRST`: base first, then nearest target | DIFF (`Trondheim` ×6) | **Oppdal** | DIFF (`Blaho` ×2) | rejected |
+
+Geometry kills the "smaller reach" explanation as well: NATO's own targets are
+up to **135.9** from the nearest NATO base (`Rokland`), while `Bergen Dock` is
+only **90.9** from the nearest Russian base — no single radius can drop Bergen
+Dock and keep Rokland. Values do not explain it either (`Bergen Dock` 5000,
+`Oppdal` 997), and both areas have element data (6 and 6).
+
+What does hold, and is worth keeping:
+
+* `Oppdal` is the NATO interdiction area **nearest to Russian-held ground**
+  (20.8 from Vaernes); `Bergen Dock` is 90.9;
+* across the whole roster the capture *consumes bases in sequence*: Orland and
+  Vaernes for AF_KILL, then **Bodo** for both SEAD packages, then **Narvic** for
+  INTERD. We reuse Vaernes for SEAD and INTERD because a two-airframe remainder
+  still passes the viability test — that is a real, separate defect, and
+  `NEED_FULL` fixed the bases but over-demanded (it must count the *actual*
+  package: escort only every fourth serial, SEAD flight only for ports).
+
+Also recorded: the strike **bases** metric (24/28) hides this, because the
+target comparison passes while every SEAD/INTERD base is wrong.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime

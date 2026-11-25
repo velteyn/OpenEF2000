@@ -116,6 +116,18 @@ Regenerate a reference run:
 Useful flags: `--campaign-difficulty N`, `--campaign-advance N`,
 `--conflict FILE`, `--targets`, `--did-scan`, `--did-write`, `--ssd-labels`.
 
+Replaying caveat: if `$EF2000_DATA/CAMPAIGN.CG` exists it is loaded as the
+**previous campaign** and the ground roster is carried forward instead of
+regenerated. A first-campaign comparison must therefore pass a state path that
+does not exist:
+
+```sh
+--campaign-state /tmp/no-such-state.cg
+```
+
+Without it the output has no `MOB GB` records at all and a parity run reports
+`ground units 0`.
+
 Parity scripts (arguments are paths in the private workspace):
 
 ```sh
