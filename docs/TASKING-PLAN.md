@@ -2216,6 +2216,20 @@ snapshot (`DEBUG_TraceDump` refuses to write twice), about 2.2 MB by default.
 `DOSBOX_TRACE_TAIL=N` writes only the last N instructions, which is where the
 event and its call chain are — 500 lines is ~55 KB.
 
+Controls, as built:
+
+| variable | effect |
+|---|---|
+| `DOSBOX_WATCHLO` / `DOSBOX_WATCHHI` | address or range watched in registers and immediates |
+| `DOSBOX_WATCH_MASK` | masked compare, so a relocated address matches |
+| `DOSBOX_WATCH_PM` | protected mode only — the correct filter; real-mode `rep movs` drags watched addresses through `EDI` and fakes hits |
+| `DOSBOX_WATCH_SEG_MIN` | selector floor; **not** a reliable game-code filter (DOS/4GW also uses `0x17`, `0x1F`) |
+| `DOSBOX_WATCH_BYTES` | scan the first 10 instruction bytes, catching `disp32` operands; 10 reads per instruction, so generation slows to minutes |
+| `DOSBOX_TRACE` / `_FILE` / `_TAIL` | arm the ring, choose the path, limit the written lines |
+
+Emitted line formats: `WATCH` (register), `WATCHI` (immediate, prefixes
+skipped), `WATCHB` (byte window).
+
 ### A43. The `MOB GB` writer is never executed during generation
 
 With keys, control channel and trace all working, generation was confirmed
