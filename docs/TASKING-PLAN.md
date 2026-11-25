@@ -2157,6 +2157,34 @@ A second lesson from these runs: the register pane repeats labels
 (`CS=F000CS=`), so a greedy regex reads `F000C`; parsing must be limited to the
 first pane rows and to 1–4 hex digits for selectors.
 
+### A41. The writer's bytes are confirmed in the live image at `002B:000B21B4`
+
+`MEMDUMP` through the game's own selectors settles the address space:
+
+```
+002B:000E9A71 -> 7D C7 83 C3 20 7E 28 83 EB 08 …      (code, idle loop)
+0033:0018D61C -> 4D 4F 42 20 47 42 20 25 73 …          "MOB GB %s …"
+002B:000B21B4 -> 68 1C D6 18 00 51 E8 F1 F9 FF FF …    push $0x18D61C; push ecx; call
+```
+
+So `base(002B) = base(0033) = 0x10000000`, and the writer's `push` really is at
+`002B:000B21B4` — the same instruction found by the linear scan and in the
+file at `0xB7655`.
+
+Two breakpoint runs then generated a full campaign (`CAMPAIGN.CG`, 1 007 684
+bytes) and never stopped. Ten selectors were armed at that offset, then twelve
+more with the correct LPT/RPL pattern for the game's own `CS=0x2B` (LDT index 5,
+RPL 3 → siblings `0x07, 0x0F, 0x17, …`), and neither set fired. The remaining
+possibilities are that the writer executes from a selector with a *different
+base* (so the offset differs), or that the armed-run keystrokes were lost and
+no campaign was generated — the last run had no `CAMPAIGN.CG` at all, which
+makes the second explanation likely for at least some attempts.
+
+The blocker is now only the trigger: starting a campaign while the breakpoint is
+armed. The register pane confirmed breakpoints work (`BP 002B:000E9A71` fires in
+protected mode) and an 8-byte guinea-pig `.COM` fires (`BP 0814:0106`, 0.3 s),
+so the mechanism is not in question.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
