@@ -2667,6 +2667,37 @@ The address and the walk are sound; the harness's key delivery is not
 reproducible on demand, so the next attempt should be interactive rather than
 another blind retry.
 
+### A55. Strike size is not a function of the type or the model
+
+Cheap test that would have avoided the runtime read entirely: is the capped
+strike size determined by the area type? Measured from every capture (first
+strike package per target, maximum across the twelve seeds, grouped by
+attacker's cap of 4 west / 6 east):
+
+| type | areas | strict sizes | verdict |
+|---|---|---|---|
+| 96 | `Oppdal`, `Steinkjer` | **6 and 2** | conflict |
+| 63 | `Blaho`, `Salekinna`, `Sandnessjoen` | 2 | consistent |
+| 79, 97, 127, 142, 143, 159 | rigs, oil town, bridges, tunnels, dam | 2 | consistent |
+| 40/41/44/45/47/91/95 | airfields and docks | at cap | no information |
+
+`Oppdal` and `Steinkjer` are the clean counter-example: **same type (96), same
+model (`v_suptwn`, absent from this install), different sizes** — 6 against 2.
+A missing model cannot explain both, and a type rule cannot either. So the
+size is per-area data, which is exactly what A53 found in the code
+(`TARGET_AREA_DATA[index].word[2]`).
+
+Also checked: the area-order class sequence is not in `_EF2000.EXE`,
+`DID.DAT` or `DID1ST.DAT` (`--did-bytes`), and no archive entry holds it, so
+the table is assembled at run time rather than stored as a blob we can parse.
+
+**Consequence.** The current fallback (clamp the label count to 2..6, which
+yields 2 for every area without a model) is the best available; areas like
+`Oppdal` fly 2 ships where the original flies 6 until the count is read at
+runtime. That is a bounded, documented limitation rather than a modelling
+error, and it does not affect ground types or values, the two largest
+remaining deltas.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
