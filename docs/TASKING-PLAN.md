@@ -2216,6 +2216,37 @@ snapshot (`DEBUG_TraceDump` refuses to write twice), about 2.2 MB by default.
 `DOSBOX_TRACE_TAIL=N` writes only the last N instructions, which is where the
 event and its call chain are — 500 lines is ~55 KB.
 
+### A43. The `MOB GB` writer is never executed during generation
+
+With keys, control channel and trace all working, generation was confirmed
+three times (`Generating Campaign…` on screen, `CAMPAIGN.CG` written), and the
+value watch was armed on the writer's format pointer under every plausible
+condition:
+
+| watch | filter | result |
+|---|---|---|
+| `0x0018D61C` (segment-relative) | game segments | no hit |
+| `0x1018D61C` (flat) | game segments | no hit |
+| `0x18D61C` under a 24-bit mask (any relocation) | game segments | no hit |
+| `0x18D61C` under the same mask | **protected mode** (any selector) | no hit |
+| first 10 instruction bytes scanned (catches `disp32`) | game segments | no hit |
+
+Both `MEMDUMP` checks are unambiguous: `002B:000B21B4` really does hold
+`68 1C D6 18 00`, and `0033:0018D61C` really is `"MOB GB %s …"`.
+
+So the code at that address is **dead during generation**. The campaign file
+must be produced another way — the most likely one being that `CONFLICT.CG` is
+read into memory as text, the variable fields are patched **in place**, and the
+buffer is written back, so no line is ever formatted from scratch.
+
+That moves the target from "the writer" to "the patcher". A workable next probe
+is to locate the text buffer: pause mid-generation, scan memory for `MOB GB `
+occurrences to get its address, then arm the register watch on that address —
+any code patching it will hold the pointer.
+
+Also settled along the way: keystroke delivery must be a **single** `c` then
+`Return`; extra attempts land after generation has started and cancel it.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
