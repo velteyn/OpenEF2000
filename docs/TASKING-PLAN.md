@@ -2211,6 +2211,11 @@ void DEBUG_TraceDump(const char* why);   // writes TRACE.TXT once
 Validated on the guinea-pig `.COM`: with `BP 0814:0106` the dump produced
 20 000 entries ending exactly at `0814:00000106`, registers intact.
 
+Size is bounded by construction: the ring is 720 KB of RAM and the dump is one
+snapshot (`DEBUG_TraceDump` refuses to write twice), about 2.2 MB by default.
+`DOSBOX_TRACE_TAIL=N` writes only the last N instructions, which is where the
+event and its call chain are — 500 lines is ~55 KB.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
