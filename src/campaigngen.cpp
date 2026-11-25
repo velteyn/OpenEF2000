@@ -2537,8 +2537,13 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     strike_ships = std::clamp(std::min(ship_cap, avail), 2,
                                               ship_cap);
                     if (target != nullptr && !target->elements.empty()) {
-                        strike_ships = std::min<int>(
-                            strike_ships, target->elements.size());
+                        // The package is sized by the target's live elements,
+                        // but never below two ships: the capture has no
+                        // one-ship strike (Albuskjell and Bukkavik are two).
+                        strike_ships = std::clamp(
+                            std::min<int>(strike_ships,
+                                          static_cast<int>(target->elements.size())),
+                            2, ship_cap);
                     }
                 }
                 const std::string escort = choose_flight_type(base, "ESCORT");

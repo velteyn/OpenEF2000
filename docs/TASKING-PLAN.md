@@ -2535,6 +2535,44 @@ from Rygge, while our 4+2/4 split leaves nothing and moves to Bodo.
 Verified after the change: bases 24/28 unchanged, all five sequences PASS,
 451/451 rows, 28/28 packages, 0 missing / 0 extra.
 
+### A52. Strike size is the target's element count, floored at two
+
+Method: for each strike target, compare the STRIKE flight size across all twelve
+captures. Targets attacked once per campaign have the **same** size in every
+capture, while only multi-package targets vary:
+
+| target | size in every capture | attacked |
+|---|---|---|
+| `Trondheim` | 4 | once |
+| `Malm`, `Rokland`, `Ruyrvik`, `Trofors Tn`, `Albuskjell`, `Bukkavik` | 2 | once |
+| `Oppdal`, `Rygge` | 6 | once |
+| `Vaernes`, `Orland`, `Bodo` | 4, 4, 2 | three times |
+
+So the size is a property of the target, and only later repeats of the same
+target shrink, as its base's stock runs down.
+
+Rule: `ships = clamp(live element count, 2, cap)` — validated against the
+capture-implied size on **22 of 24** targets. Two remain, and both are failures
+of our *extractor*, not of the rule:
+
+| target | capture implies | our label count |
+|---|---|---|
+| `Oppdal` | 6 | 0 |
+| `Gardemoen` | 5 | 6 |
+
+`Oppdal`'s model (`v_suptwn.sss`) yields no labels at all under our filter, and
+`Gardemoen`'s yields six where the capture uses five. That extractor feeds the
+element lists used by the interdiction veto and by the value/low residual, so
+fixing it serves more than one metric.
+
+**Fixed here:** `min(strike_ships, elements.size())` ran *after* the two-ship
+clamp, so a one-element target produced a one-ship strike. The capture has none
+(`Albuskjell` and `Bukkavik` fly two). With the floor restored, the new
+`scripts/flight-compare.py` (exact flight list per package, which the other
+scripts do not measure) goes from **5/28 to 6/28**, while rows stay 451/451,
+all five sequences stay PASS, and packages stay 28/28 with 0 missing and 0
+extra.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
