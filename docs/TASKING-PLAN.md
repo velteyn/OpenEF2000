@@ -2291,6 +2291,30 @@ A breakpoint at `002B:000B16C0` did not confirm during the next run, but that
 run's instrumentation could not distinguish "did not fire" from "keys did not
 start generation", so it is unresolved rather than negative.
 
+### A45. The write buffer's mapping is still unidentified
+
+At the `BPINT 21 40` stop the buffer pointer is `EDX=0x01E8D3E4` with `ECX=0x1000`.
+Dumping that offset through ten selectors gives:
+
+| selector | at `+0x01E8D3E4` |
+|---|---|
+| `000B`, `0013`, `001B` | 48 zero bytes |
+| `0023`, `002B`, `0033`, `003B`, `0043`, `004B` | invalid for `MEMDUMP` |
+| `0053` | interrupt-vector-looking bytes (`60 CA 00 F0 …`) |
+
+So the campaign text is not reachable at that offset through any selector
+tried, and the 4 KB block being written is not visible at `buffer + 0`.
+
+Two consistent readings: the write loop formats each 4 KB chunk into a
+*rotating* buffer (so "the buffer start" at write time is not the text start),
+or `0x01E8D3E4` is a **physical** address reached through a base-0 selector that
+`MEMDUMP`'s segmented form did not hit.
+
+The cheap discriminator: `MEMDUMP 0000:01E8D3E4` (segment 0, so address =
+offset) and, if that is empty, a linear `mem_read` of the same address *during*
+generation rather than after it (after the write the emulator exits, which is
+why the post-run reads failed with `ConnectionError`).
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
