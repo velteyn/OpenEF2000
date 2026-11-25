@@ -2573,6 +2573,48 @@ scripts do not measure) goes from **5/28 to 6/28**, while rows stay 451/451,
 all five sequences stay PASS, and packages stay 28/28 with 0 missing and 0
 extra.
 
+### A53. The element count is a stored per-area field, not a label count
+
+Static answer to A52's open question, from the reconstructed listing.
+
+**Where the count comes from.** `0x4b948` takes an area index, looks up the
+`TARGET_AREA_DATA` resource and copies two fields into the live record:
+
+| source | destination | meaning |
+|---|---|---|
+| `TARGET_AREA_DATA[index] + 0` (byte) | `record + 0x0b` | installation class |
+| `TARGET_AREA_DATA[index] + 2` (word) | `record + 0x2a` | **element count** |
+
+So the count is an **authored field per area**, not something derived from the
+`.sss` label table. Our extractor counts labels (`kind < 106`, excluding the
+parking kind 56, capped at six), which is why it returns 6 for airfields the
+capture treats as 2 or 4, and 0 for `v_suptwn.sss` where the original has six.
+
+`0x4b970` loads the companion `TARGETS`/`targpos` resources, whose records are
+21 bytes (`0x15`) — the same stride the count loop walks.
+
+**Why the captures cannot report the count.** The per-area writer `0xc0bf4`
+walks `record+0x2c` in 21-byte steps and compares the byte at `+5` of each
+element with 100. If every element is 100 it prints the `ALL` form of the
+`SSNAME` line; only a non-default element switches to the `CV` form with one
+`%hd` per element. A freshly generated campaign has every element at 100, so
+all 543 lines read `ALL` — in every capture we hold, including the turn-2 ones.
+
+**Records are a linked list.** The caller `0xc0cdc` starts at the head in
+`[esi]` and follows `record + 4` until null, calling the writer once per node.
+So the whole roster is reachable from one pointer, in file order.
+
+**The table is not a named archive entry.** The registrar `0xaba2c` reads
+`ssinfo.lab` and builds the name table the ss library resolves through;
+`TARGET_AREA_DATA` occurs only in `DID.DAT`'s name directory (offset ~50.5 M),
+and `--did-find` confirms no archive entry's *data* contains that string. The
+records are therefore addressed by resource type, not by a name we can resolve
+with the current loader.
+
+**Consequence.** One runtime read settles it: break at the per-area call
+(`0x100C0D16`), then walk `+4` from the record in `EBX` and read `+0x2a` for
+each node. That yields the exact counts for all 543 areas in file order.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
