@@ -4513,6 +4513,39 @@ The Pareto frontier is therefore A114 (bases exact, one row short) versus the
 class-rule variant (rows exact, four bases wrong). A114 ships because it is one
 metric off by one rather than four metrics off.
 
+### A116. Per-mission landings diverge; the row total is a weak proxy
+
+Adding the captured escort to 708 **works**: a "third pass over the target, same
+strike type" predicate reproduces `STRIKE4 WW2 ESCORT4` exactly. But it cannot be
+shipped alone, because the Orland passes then cascade (our strike is 4 ships
+where the capture flies 2), and the totals move to 454 rows and 27 bases.
+
+Comparing landing counts mission by mission explains why the last row resists
+every tweak:
+
+| id | role | ours | capture |
+|---|---|---:|---:|
+| 706 | `AF_KILL` | 1 | 2 |
+| 707 | `AF_KILL` | 1 | 0 |
+| 708 | `AF_KILL` | 1 | 3 |
+| 712 | `AF_KILL` | 2 | 0 |
+| 728 | `AF_KILL` | 3 | 1 |
+| 732 | `SEAD` | 1 | 3 |
+| 733 | `SEAD` | 3 | 1 |
+
+The totals are within one (172 against 171) while each mission is off by up to
+two. That is only possible because the **takeoff starts differ**, so different
+flights clamp onto the last row and the collisions shuffle.
+
+Consequence: the row total cannot be closed by a clamp tweak. Matching it exactly
+requires the start times, which A109 showed are not a plain campaign-RNG draw,
+or the task counts from A113. The aggregate is a weak proxy and further
+single-row tuning would be fitting, not reconstruction.
+
+Also: the capture's Orland packages are 2-ship strikes while ours are 4. That is
+the same per-mission request that A113 names, and it is the upstream cause of the
+708 cascade.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
