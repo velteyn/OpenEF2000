@@ -2460,7 +2460,17 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         // the first package and flies the captured 733 with a
                         // three-ship escort.
                         if (role == "SEAD") return 6 + 4 + 1;
-                        if (serial % 4 == 2) n += 4;
+                        if (role == "INTERD") {
+                            // The gate must ask for exactly what the package
+                            // flies: an escort only on POL/POLITICAL targets,
+                            // never on a chokepoint.
+                            const char* c = a != nullptr
+                                                ? area_class_name(a->type)
+                                                : "";
+                            if (std::string(c) == "POL_TYPE" ||
+                                std::string(c) == "POLITICAL_INDUSTRIAL")
+                                n += 4;
+                        }
                         return n;
                     };
                     auto can_supply = [&](const GenBase* b, const GenArea* a) {
@@ -2635,13 +2645,16 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 } else if (role == "INTERD") {
                     const bool port = target != nullptr &&
                                       is_port_type(target->type);
+                    const char* cls =
+                        target != nullptr ? area_class_name(target->type) : "";
+                    const bool choke = std::string(cls) == "CHOKE_POINT";
                     interd_sead = port &&
                                   unused_at(base, type) >= strike_ships + 2;
                     int available = unused_at(base, escort);
                     if (escort == type) available -= strike_ships;
                     escort_ships = std::clamp(std::min(4, available), 0, 4);
-                    interd_escort = !interd_sead && escort_ships > 0 &&
-                                    serial % 4 == 2;
+                    interd_escort = !interd_sead && !choke &&
+                                    escort_ships > 0;
                     if (interd_sead) escort_ships = 0;
                     if (std::getenv("OPENEF2000_DUMP_INTERD") != nullptr)
                         std::fprintf(stderr,

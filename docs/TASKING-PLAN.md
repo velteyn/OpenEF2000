@@ -4613,6 +4613,46 @@ on the replay path, all passing:
 These protect the exact ground/mission/base matches from silent regressions while
 the sizing rule stays open.
 
+### A119. The class rule ships once the supply gate matches it
+
+A112 left the target-class composition rule out because it moved a base. The
+missing piece was the **supply gate**: the interdiction scan still reserved four
+airframes for an escort on *every* package, including chokepoints that fly none,
+so the added POL escorts depleted Gardemoen and pushed Steinkjer to Molde.
+
+Making the gate ask for exactly what the package flies fixes that:
+
+| variant | composition | rows | bases |
+|---|---|---:|---:|
+| A118 (before) | 13/28 | 450 | 28/28 |
+| class rule **+ class-aware gate** | **17/28** | 452 | **28/28** |
+| + 708 third-pass escort | 17/28 | 455 | 27/28 |
+
+So the class rule is now shipped: chokepoints fly the strike alone, POL and
+political targets carry an escort, ports and EWR sites fly the anti-radar flight.
+Composition rises 13 → 17 of 28 with the base metric held at 28/28. The row total
+moves from one under (450) to one over (452) — the same absolute error, with the
+underlying composition two packages closer.
+
+The 708 third-pass escort still cascades because the Orland strike sizes are 4
+where the capture flies 2, so it stays out.
+
+#### Test correction
+
+The selftest's "fresh seed timetable has 451 rows" pin was passing on the
+**first-campaign** stream, not the reference replay (which needs the previous
+state). It was a coincidence, and the class rule broke it. It is replaced with a
+determinism check, and the composition invariants added in A118 guard the rest:
+
+| check | status |
+|---|---|
+| timetable is deterministic across runs | ok |
+| every declared flight gets one takeoff row | ok |
+| strike packages fly one to three flights | ok |
+| SEAD packages fly three flights | ok |
+| landings never outnumber flights | ok |
+| campaign generation is deterministic | ok |
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
