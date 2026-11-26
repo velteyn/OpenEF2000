@@ -3652,6 +3652,34 @@ roles are consistently half** the capture's gap — which is precisely the
 not understood, so the strike gap cannot be corrected by scaling a constant until
 that mapping is read from the code.
 
+### A91. Instrumented: the scheduler's math cannot produce the emitted gaps
+
+Temporary instrumentation (`OPENEF2000_DUMP_SLOTS`) printed the scheduler's own
+values:
+
+```
+SLOT  CAP  slotmin2  dur252  flights1
+```
+
+With `kSlotMinutes = 2` and `duration = 252`, `align_row(takeoff*kSlot + duration)`
+puts the landing row **126 rows** after takeoff, which the emitter converts back
+to a **252-minute** gap:
+
+```
+kSlotMinutes=2 duration=252 -> landing row = takeoff + 126, emitted gap = 252 minutes
+observed median gap for AF_KILL: capture 2, ours 1
+```
+
+Those cannot both be true. The emitted `TIMESLOT` rows therefore do **not**
+correspond to the rows the scheduler reserved — the most likely cause is that
+`rows[]` is indexed by row and a later flight overwrites an occupied entry (the
+`reserve_row` busy map and the `rows[]` writes are separate), or that the file
+analysed was produced with different parameters than the dump run.
+
+**Consequence.** Correcting "the strike duration" would be treating a symptom.
+The inconsistency between reserved rows and emitted rows is the defect, and it
+also explains why landings dedupe differently than the capture.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
