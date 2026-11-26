@@ -2811,6 +2811,41 @@ match the reconstructed image at the same virtual address. `[0x1907a8]` holds
 earlier by `MEMDUMP`). Any live structure read must first establish the data
 base — or hook the loader `0x1f83c` and read its arguments instead.
 
+### A59. Three different builds, and the listing belongs to none of them
+
+Trying to hook the campaign loader exposed a provenance problem that blocks
+every dynamic read of the structures.
+
+**The evidence.**
+
+| artifact | identifying bytes |
+|---|---|
+| reconstructed listing (`ef.asm`) | has `mov ecx,0x1dfb4` at `0x1f859` (4 occurrences) |
+| later install's game exe | **no** `0x1dfb4`; `68 1c d6 18 00` at file `0xb7655` |
+| older install's game (`EF2000.DAT`) | no `0x1dfb4`; **no** `18 d6 1c` |
+| the reference captures | `CAMPAIGN.CG` byte-identical to the older install's |
+
+So the static image we have been reading, the binary the emulator runs, and the
+binary that produced the captures are **three different builds**. Concretely:
+
+* a breakpoint at `0x1001F83C` (the loader in the listing) never fires, and the
+  live bytes there are unrelated (`5a 59 5b c3` in the old build, `dd 05 …`
+  floating-point code in the later one);
+* scanning live `.text` for the listing's distinctive sequences finds nothing;
+* the global `0x1907a8` holds `"ter "` at runtime while the image has zeros —
+  the same mismatch seen from the data side.
+
+**Consequence.** No dynamic read can be trusted until the reconstructed image is
+rebuilt from the exact binary the captures came from — the older install's game
+executable. Until then, address arithmetic from `ef.asm` describes a build that
+is not running, which also explains several dead ends (the "dead" `MOB` writer
+in A43 among them: that writer belongs to the later build's layout).
+
+**Plan.** Re-run the reconstruction against the older install's executable, then
+re-check the captured `CAMPAIGN.CG` against it, and only then retry the loader
+hook (A58). The captures are the anchor: whichever binary reproduces them
+byte-for-byte is the one to analyse.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
