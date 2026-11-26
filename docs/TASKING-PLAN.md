@@ -3204,6 +3204,29 @@ The generation call tree is now largely mapped as plumbing; the value path is
 still not in it. Ten consecutive rules (A63–A73) have eliminated candidates
 without finding the patcher.
 
+### A74. Toolchain status: reko runs, retdec absent, base matters
+
+Working through the mandated tools on the reference image:
+
+| tool | status | detail |
+|---|---|---|
+| `radare2` | available | used earlier; fine for targeted disassembly |
+| `reko` 0.12.2 | **invoked** | full 5 MB image decompile exceeded 300 s (`rc=124`); a 0x470-byte slice around the parser decompiled in seconds (`rc=0`, 69 lines) |
+| `retdec` | **not installed** | neither `retdec-decompiler` nor `retdec-decompiler.py` is on `PATH`; it cannot be run without installing it |
+| Unicorn testbench | not yet driven | `unicorn 2.1.4` + `pyelftools` are present in the venv |
+
+Two concrete obstacles found while using reko:
+
+* the **base address** must be supplied, or every call target is resolved
+  relative to 0 (`Call target address FFFFE77C is invalid`), which makes the
+  output useless;
+* the full image is too large to decompile in one pass at a 300 s budget, so
+  per-function slices are the workable unit.
+
+So the toolchain is now demonstrated on a slice, but neither decompiler has
+produced a usable parser body yet, and the Unicorn replay still has no routine
+it can call without a crafted file handle and record.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
