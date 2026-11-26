@@ -3270,6 +3270,38 @@ Comparing by mission id is not useful — our mission numbering differs from the
 capture's (extras cluster at 485+, missing at 494+), so the comparison must key
 on `(side, role, target)` or on the flight's base and wave.
 
+### A77. The row gap decomposes into four named defects
+
+`TIMESLOT`'s id field is the **mission id** (verified: `MISSION PLANE SWEDISH
+CAP OK 0 534 1` pairs with `TIMESLOT … CAP 534 0`). Mission ids are assigned
+differently in the capture and in our output, so rows were attributed through
+the mission's `(side, role)` and compared per action:
+
+| side | role | action | capture | ours | delta |
+|---|---|---|---:|---:|---:|
+| NATO | `AF_KILL` | LANDING | 11 | 16 | **+5** |
+| RUSSIAN | `CAP` | LANDING | 59 | 62 | **+3** |
+| NATO | `SEA_SUPPLY` | LAUNCH | 21 | 18 | **−3** |
+| RUSSIAN | `SEAD` | LANDING | 4 | 6 | **+2** |
+| NATO | `INTERD` | LANDING | 16 | 15 | −1 |
+| NATO | `INTERD` | TAKE_OFF | 16 | 15 | −1 |
+| RUSSIAN | `INTERD` | TAKE_OFF | 2 | 1 | −1 |
+| NATO | `CAP` | LANDING | 12 | 11 | −1 |
+| RUSSIAN | `AF_KILL` | TAKE_OFF | 14 | 13 | −1 |
+
+Four real defects, net +2:
+
+1. **`SEA_SUPPLY` convoys:** capture 21 `LAUNCH` = **7 convoys × 3 ships**;
+   ours 18 = **6 convoys**. One convoy is missing (or never launched).
+2. **NATO `AF_KILL` landings:** 5 too many — a package lands more flights than
+   the capture schedules.
+3. **RUSSIAN `CAP` landings:** 3 too many.
+4. **RUSSIAN `SEAD` landings:** 2 too many, plus several −1 `TAKE_OFF`s that
+   suggest a package/timeslot pairing off by one in `INTERD` and `AF_KILL`.
+
+The convoy count is the cleanest: it is a pure arithmetic mismatch (7 vs 6) with
+no ambiguity, so it is the first thing to fix and re-measure.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
