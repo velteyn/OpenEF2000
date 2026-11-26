@@ -1724,20 +1724,35 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 auto it = bases_by_side.find(req.side);
                 if (it == bases_by_side.end()) continue;
                 std::vector<std::pair<int, const GenBase*>> ranked;
+                std::map<const GenBase*, int> ranked_count;
                 for (const GenBase* base : it->second) {
                     int rank = -1;
+                    int have = 0;
                     for (std::size_t i = 0; i < preferred.size(); ++i) {
-                        if (count_type_at_base(base, preferred[i]) >= 4) {
+                        const int n = count_type_at_base(base, preferred[i]);
+                        if (n >= 4) {
                             rank = static_cast<int>(i);
+                            have = n;
                             break;
                         }
                     }
                     if (rank < 0) continue;
                     ranked.emplace_back(rank, base);
+                    ranked_count[base] = have;
                 }
+                const bool sead = role == "SEAD";
                 std::sort(ranked.begin(), ranked.end(),
-                          [](const auto& a, const auto& b) {
+                          [sead, &ranked_count](const auto& a, const auto& b) {
                               if (a.first != b.first) return a.first < b.first;
+                              // A114: both captured Russian SEAD packages fly
+                              // from the airfield holding the most of the
+                              // preferred type (Bodo's 37 Su-35), not the one
+                              // nearest the radar.
+                              if (sead) {
+                                  const int ca = ranked_count[a.second];
+                                  const int cb = ranked_count[b.second];
+                                  if (ca != cb) return ca > cb;
+                              }
                               return a.second->index < b.second->index;
                           });
                 auto& order = role_base_order[std::string(req.side) + "/" + role];
@@ -2438,7 +2453,13 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                     ? std::clamp(
                                           static_cast<int>(a->elements.size()), 2, 6)
                                     : 6;
-                        if (role == "SEAD") return n + 4 + 4;
+                        // A114: a SEAD package is a 6-ship strike, a 4-ship
+                        // anti-radar flight and an escort sized to whatever
+                        // remains. Demanding a full four-ship escort here
+                        // rejected Bodo, which has exactly 13 Su-35 left after
+                        // the first package and flies the captured 733 with a
+                        // three-ship escort.
+                        if (role == "SEAD") return 6 + 4 + 1;
                         if (serial % 4 == 2) n += 4;
                         return n;
                     };

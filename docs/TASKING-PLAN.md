@@ -4454,6 +4454,36 @@ struct fields those three spans read (`+0x02, +0x10, +0x18, +0x22, +0x24, +0x04,
 
 No parity change this turn: layouts are knowledge, not behaviour yet.
 
+### A114. Strike base assignments now match: 28/28
+
+Two defects kept the last SEAD package off Bodo:
+
+1. **Base ranking.** The role base order ranked airfields by the preferred type
+   and broke ties by index, so for `RUSSIAN/SEAD` the order began Vaernes,
+   Orland, Bodo. The capture flies both radar kills from Bodo. Ranking by
+   *quantity* of the preferred type (Bodo holds the most Su-35) puts it first
+   without disturbing the other roles.
+2. **Supply gate.** A SEAD package is a 6-ship strike, a 4-ship anti-radar
+   flight, and an escort sized to the remainder. The gate demanded a full
+   four-ship escort, so Bodo — which has exactly 13 Su-35 after the first
+   package, enough for 6+4+3 — was rejected and the second package moved to
+   Andoya. The gate now asks for 6+4+1 and lets the escort shrink, which is what
+   the captured 733 does (a three-ship escort).
+
+Measured on the fresh replay:
+
+| metric | before | after |
+|---|---|---|
+| strike base assignments | 27/28 | **28/28** |
+| timetable rows | 450 | 450 |
+| ground / missions / role counts | MATCH | MATCH |
+
+That closes the base metric for the primary capture. The fixed-clock capture is
+25/26, so this is not yet a general rule — its state supplies different stock.
+
+Re-applying the A112 class rule on top of this gives 452 rows and drops one base,
+so it stays out; the two effects still trade against each other.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
