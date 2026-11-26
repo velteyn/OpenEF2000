@@ -3302,6 +3302,38 @@ Four real defects, net +2:
 The convoy count is the cleanest: it is a pure arithmetic mismatch (7 vs 6) with
 no ambiguity, so it is the first thing to fix and re-measure.
 
+### A78. Convoys: the ships are identical, only the split differs
+
+The convoy count cannot be a simple function of ships per position. Both files
+carry **the same 390 ships**, distributed identically:
+
+| side | position | ships |
+|---|---|---:|
+| NATO | `0,148` | 60 |
+| NATO | `0,20` | 54 |
+| NATO | `118,0` | 54 |
+| RUSSIAN | `225,0` | 90 |
+| RUSSIAN | `399,229` | 66 |
+| RUSSIAN | `399,344` | 66 |
+
+But the convoys they produce differ:
+
+| side | capture | ours |
+|---|---|---|
+| NATO | **7** — 3 at `118,0`, 3 at `0,20`, 1 at `0,148` | **6** — 2/2/2 |
+| RUSSIAN | 7 | 7 |
+
+Our rule is `max(1, (ships + 15) / 30)` per position, which gives 2 for 54 and
+60 ships and 3 for 90. The capture instead builds 3 convoys from 54 ships and
+**1** from 60 at a different position, so the allocation is not per-position
+`ceil(ships/30)`: it looks like a **per-side convoy count distributed over the
+positions** (NATO: 7 convoys for 168 ships), not a per-group calculation.
+
+The next step is to recover that distribution rule: 7 convoys per side over
+these ship totals, with the capture's 3/3/1 split for NATO. Since the ships are
+byte-identical, this is a pure allocation rule and should be derivable from the
+capture alone.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
