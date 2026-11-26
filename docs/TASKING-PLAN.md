@@ -5080,6 +5080,43 @@ structure that supplies the package count.
 The second is cheaper and falsifiable; the first is definitive. Both are now
 tractable because the selector table itself is no longer in doubt.
 
+### A133. Inverting the selector against the capture: four firm conclusions
+
+With the selector tables known, every captured package constrains `(f, V)` where
+`f` is the variant/divisor flag and `V` the valid-entry count. Solving each
+package (ignoring escorts) gives:
+
+| package group | feasible `f` and `V` |
+|---|---|
+| NATO `STRIKE 4 + WW 2` (706–708) | f 2–5, V = 4f (8–9 for f=2) |
+| NATO `STRIKE 2 + WW 2` (709–710) | f 2–5, V ≤ 5 for f=2 |
+| NATO `STRIKE 4` alone (712–715) | any f, V = 4f |
+| NATO `STRIKE 2` alone (718–725) | any f, V ≤ 5 for f=2 |
+| Russian `STRIKE 6 + WW 4` (726, 728, 729) | **f = 1**, V ≥ 6 |
+| Russian `STRIKE 6 + WW 2` (730) | f ≥ 2, V ≥ 12 |
+| Russian `STRIKE 2 + WW 2` (727) | f ≥ 2, V ≤ 5 |
+| any package with `SEAD_STRIKE` (716, 717, 732, 733) | **no solution** |
+
+Four conclusions, all falsifiable and none requiring another disassembly read:
+
+1. **Escort ships do not come from this selector.** Packages like 708
+   (`WW 2` + `ESCORT 4`) have no `f` that satisfies both: WW 2 needs f ≥ 2 while
+   the selector gives ESCORT 4 only at f = 1. That matches the port's finding
+   that escort groups copy an escort record instead.
+2. **`f` is per package, not per side.** 726 (Kristiansand, WW 4) requires f = 1
+   while 727 (same target, WW 2) requires f ≥ 2. Consistent with A132: the flag
+   is a tasking-loop value.
+3. **`V` must be dynamic.** On one target, 726 needs V ≥ 6 and the later 727
+   needs V ≤ 5, so the valid-entry count falls as packages attack the area. It
+   is live state, not a static property of the installation.
+4. **`SEAD_STRIKE` is a separate mechanism.** Role index 10 has no case in any
+   selector, yet those flights carry 2, 3 and 4 ships. Whatever sizes them is not
+   this function, so the role-to-`sel` mapping for that flight is still open.
+
+So the composition is `ships = clamp(V / f, 2, 6)` with both inputs dynamic, plus
+escorts and SEAD flights sized elsewhere. That is the completed specification of
+A131 taken as far as the capture alone can drive it.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
