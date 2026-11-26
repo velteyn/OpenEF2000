@@ -5040,6 +5040,12 @@ This reproduces the captured NATO packages exactly under variant 0 with divisor
   capture flies `SEAD_STRIKE` (table index 10) flights with ships. Either the
   role index for `SEAD_STRIKE` differs in this build's table, or those entries
   are sized elsewhere — unresolved, and the next thing to check.
+* The element-array builder `0x3ba20` allocates `count * 0x15` and writes the
+  type, three coordinates and the heading — it does **not** write `+0x05` or
+  `+0x06`. So the two fields the valid-entry predicate tests are not set by that
+  path at all, which strengthens A128's conclusion that they come from a
+  different source (campaign state or `campstat.cg`), not from geometry code.
+
 
 ## B. Turn machinery
 
