@@ -3411,6 +3411,30 @@ property (port capacity or supply requirement), not the ship counts.
 
 `CONFLICT.CG` carries no convoy ids at all, confirming they are generated.
 
+### A82. The BASE field encodes the convoy count: `32767 - 8*convoys`
+
+The convoy split stopped being a guess. Each convoy base in the capture carries a
+field that matches its convoy count exactly:
+
+| idx | side | base | field | convoys | `(32767-field)/8` |
+|---|---|---|---:|---:|---:|
+| 71 | NATO | Helsingor | 32743 | 3 | **3** |
+| 72 | NATO | Muros | 32743 | 3 | **3** |
+| 73 | NATO | Inverness | 32759 | 1 | **1** |
+| 74 | RUSSIAN | Baltiysk | 32743 | 3 | **3** |
+| 75 | RUSSIAN | nayyanmar | 32751 | 2 | **2** |
+| 76 | RUSSIAN | Archangelsk | 32751 | 2 | **2** |
+
+So the field is a supply counter drained by **8 per convoy**, starting at
+`32767`; non-convoy bases read 32767. Our generator writes a flat `1000` there,
+which is simply wrong and independently measurable.
+
+The rule also explains why no ship-based allocation matched: the *count* is not
+derived from ships — the base's counter is the output, and something else seeds
+it. What remains is the driver of the per-base count (Inverness needs 1 with 60
+ships while Helsingor needs 3 with 54), and then the field follows mechanically
+as `32767 - 8*convoys`.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
