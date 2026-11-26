@@ -3458,6 +3458,32 @@ No metric regressed: areas 267/543, rows 452 vs 451, packages 28/28, bases 25/28
 The `BASE` field is therefore a second, independent read-out of the convoy
 split — six numbers per campaign — which is what the next fix must reproduce.
 
+### A84. The convoy count correlates with escort stock, but no obvious rule fits
+
+`OPENEF2000_DUMP_STOCK=1` on the six convoy ports:
+
+| base | ships | SUPPLY | TANKER | escorts | convoys |
+|---|---:|---:|---:|---|---:|
+| Helsingor | 54 | 6 | 12 | LEANDER 7 | 3 |
+| Muros | 54 | 6 | 12 | LEANDER 7 | 3 |
+| Inverness | 60 | 12 | 12 | **LEANDER 1** | **1** |
+| Baltiysk | 90 | 6 | 12 | UDALOY 31 | 3 |
+| nayyanmar | 66 | 6 | 12 | UDALOY 12, KIROV 12, SLAVA 7 | 2 |
+| Archangelsk | 66 | 6 | 12 | UDALOY 12, KIROV 12, SLAVA 7 | 2 |
+
+Inverness is the clear outlier in escort stock (`LEANDER 1` against 7), which
+matches its single convoy. But no simple rule fits all six:
+
+* `min(3, escorts)` gives 3,3,1,3,3,3 — fails the two Russian ports;
+* `min(3, escorts/8)`, `/12`, `-4` and supply/tanker-based variants each fail at
+  least one case;
+* Helsingor (7 escorts → 3) and nayyanmar (7 at its smallest type → 2) differ
+  only in the number of escort *types*.
+
+So the count looks like a function of the base's ship-type mix, not a single
+total, and the six-base table is now the constraint set to test candidates
+against.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
