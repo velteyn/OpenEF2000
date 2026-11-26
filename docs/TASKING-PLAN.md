@@ -3184,6 +3184,26 @@ these two phases. The remaining candidates in the tree are `0x10009190` (called
 with the area count) and whatever `0x1000c614`/`0x1000c79c` do — the per-area
 loop is most likely `0x10009190`.
 
+### A73. `0x10009190` clears counters, it does not damage
+
+Disassembled the routine called with the area count. It zeroes five word
+arrays of eight entries each (`0x194fc0`, `0x194fe0`, `0x195010`, `0x195020`,
+`0x194fd0`):
+
+```
+10009196: movswl %dx,%eax
+1000919a: mov %bx,0x194fc0(,%eax,2)
+...
+100091c2: cmp $0x8,%dx ; jl 0x10009196
+```
+
+It ignores its argument and never touches an area record. So it is counter
+initialisation, not the damage pass, and the A71 hypothesis remains unconfirmed.
+
+The generation call tree is now largely mapped as plumbing; the value path is
+still not in it. Ten consecutive rules (A63–A73) have eliminated candidates
+without finding the patcher.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
