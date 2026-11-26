@@ -3103,6 +3103,27 @@ specifically the generation run.
 Until one succeeds the value gap (267/543) stays open and the Unicorn replay
 has nothing to exercise.
 
+### A69. Static hunt for the patcher: first format sites
+
+Started the emulator-free route: every `%hd`/`%d` format string in the reference
+image was located (251 candidates) and checked for offset-form references. Only
+four carry them:
+
+| format string | reference site |
+|---|---|
+| `0x17f604` | `0x1002050a` |
+| `0x17f97c` | `0x10025f38`, `0x10026012` |
+| `0x1806d0` | `0x10032d37` |
+
+`0x1002050a` is a `sprintf(buf, "%hd", value)` inside a 20-iteration loop that
+also calls `0x100c6fac` per iteration — a row builder, not the `SSNAME` value
+patcher, but it establishes the shape to look for: `lea` a stack buffer, push
+the format offset, push the value, call `0x100a26f2`.
+
+Next: find the call sites of `0x100a26f2` whose destination buffer is the
+campaign text (not a stack row) and whose format is the value field of an
+`SSNAME` line.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
