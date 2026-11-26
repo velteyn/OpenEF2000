@@ -3845,6 +3845,26 @@ decompiler on the reference build, not only by objdump.
 What remains is to use the same invocation on the *generation* call tree to find
 the damage computation, which is the question still open.
 
+### A98. Decompiled generation tree writes the value field **zero** times
+
+retdec on the generation tree (`0x1000a000-0x1000f200`, entry `0x1000b8e0`,
+`--select-ranges`): `rc=0`, **86 functions**, 12 811 lines of C.
+
+Searching that decompilation:
+
+* `+ 50)` (the value, `+0x32`) appears only in **reads** — e.g.
+  `0x1000d7b8`: `v64 = *(int16_t *)(v12 + 50)` compared against a table at
+  `0x1a2f40`, i.e. value *ranking*, not assignment;
+* **zero** assignments to `+ 50` or `+ 42` anywhere in the tree.
+
+So the decompiler confirms what the store scans and the dead-writer watch had
+already suggested: **the campaign generator does not compute the value.** It is
+loaded (the parser at `0x10010014` writes it from the text) and then ranked.
+
+That leaves two possible sources for the capture's damage, both outside this
+tree: the input state file, or a separate statistics file (`campstat.cg`, whose
+loader is at `0x583xx`). The next probe is that loader, not the generator.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
