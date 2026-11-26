@@ -3069,6 +3069,40 @@ address left to anchor on.
 Until the patcher is observed, the value gap (267/543) cannot be closed and the
 Unicorn replay has no routine to exercise.
 
+### A68. Polling the live buffer kills the MCP connection
+
+Tried to catch the text by polling the known write address (`0x01A882C0`) at
+10 Hz during generation, with no control channel in the path:
+
+```
+mcp: True
+read fail ConnectionError
+non-empty reads: 0 hit: False
+```
+
+The MCP socket closed during generation. This is the same failure mode that
+killed the `BPINT 21 40` probes: the emulator's server becomes unavailable
+while the campaign generator runs. Three different probes have now died at
+that moment (channel after `RUN`, channel after the second stop, MCP under
+polling), so the dynamic route to the patcher is blocked by harness behaviour,
+not by the search itself.
+
+`post_scan` succeeded after generation, so the server recovers; the window is
+specifically the generation run.
+
+**Two ways forward.**
+
+1. **Static, no emulator.** The text is patched in place, so the patcher is a
+   routine that formats a number into a buffer at a computed offset. Hunt the
+   `sprintf`/integer-format call sites used by the campaign writer and read the
+   one whose output is a 1–18 damage figure. This needs no emulator and no
+   addresses at run time.
+2. **Harness.** Reduce the poll rate, or run the probe on the heavy build where
+   the debugger owns the CPU, and accept minutes-long generation.
+
+Until one succeeds the value gap (267/543) stays open and the Unicorn replay
+has nothing to exercise.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
