@@ -3948,6 +3948,31 @@ this install does not contain a `campstat.cg`. Neither the generation tree
 (A98: zero writes to `+0x32`) nor this parse path computes it. What remains is
 the resource residency itself — the same place A53 pointed to.
 
+### A103. Area totals are per-type constants; the AA split varies per area
+
+Grouping the capture's areas by `(AA units, base units)`:
+
+```
+(2,1) 77   (1,2) 52   (3,3) 42   (2,4) 31   (0,2) 30   (4,2) 29
+```
+
+and per installation class:
+
+| type | observed splits |
+|---|---|
+| 41, 43, 44 | `(12,12)` — constant |
+| 45 | `(10,14)` — constant |
+| 42 | `(11,13)` or `(15,9)` |
+| 40 | `(8,16)`, `(9,15)`, `(11,13)`, `(13,11)`, `(14,10)` |
+
+So for airfields (type 40) the **total is always 24** and only the AA/base split
+varies, 8–14 against 16–10. That is per-area variation inside a fixed total —
+the same shape as A96, and it cannot be a class rule.
+
+This is the third quantity (with the value and the ground type draw) that varies
+per area within a constant frame, which is consistent with all of them being
+fields of the same per-area record we cannot read from this install.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
