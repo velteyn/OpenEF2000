@@ -3901,6 +3901,29 @@ slice covering it (`0x10034000-0x10036000`), not `0x583xx`.
 This is the same aux-vs-reference trap the workspace rules warn about, caught
 this time before any conclusion was drawn from it.
 
+### A101. The campstat loader is `0x10035d90`; the parse is `0x10035184`
+
+Corrected reference address: the immediate `0x180a70` (`campstat.cg`) is loaded by
+
+```
+10034a3e: mov $0x180a70,%eax
+10034a43: call 0x10035d90        <- the loader
+```
+
+retdec on `0x10035d90` (`rc=0`, 3 492 lines) shows a state machine over
+`0x19d2xx` flags: it stores the incoming arguments, sets `0x19d248 = 1`,
+`0x19d265 = 2`, calls `function_10035184(0.0)` (the parse), then
+`unknown_100a5c98(*(0x19cfe4))` (the file handle read) and finally
+`unknown_100e04f4()`. The `v4 == -1` (missing file) branch decompiled as an
+**empty** block, so how a missing `campstat.cg` is defaulted is still unknown.
+
+Next: decompile `function_10035184` (`0x10035184`), the parse itself — that is
+where per-area values would be written from the file, and where the default for
+a missing file must live.
+
+Note the run also re-confirmed the build trap: `0x583xx` (aux listing) has
+nothing to do with this; the reference address is `0x10034a3e`.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
