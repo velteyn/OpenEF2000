@@ -4484,6 +4484,35 @@ That closes the base metric for the primary capture. The fixed-clock capture is
 Re-applying the A112 class rule on top of this gives 452 rows and drops one base,
 so it stays out; the two effects still trade against each other.
 
+### A115. The last row is a takeoff/landing pair, not a flight count
+
+Attempts to close the 450-versus-451 row gap, all measured on the fresh replay
+with the A114 build (28/28 bases):
+
+| variant | rows | bases |
+|---|---:|---:|
+| A114 (shipped) | **450** | **28/28** |
+| + A112 class rule | 452 | 27/28 |
+| + class rule + EFA-first interdiction ranking | **451** | 24/28 |
+| + class rule + nearest-base interdiction | 446 | 23/28 |
+| + escort on package 708 only | **450** | 27/28 |
+
+Two things follow.
+
+**The row total is not monotone in flights.** Adding the captured escort to
+package 708 adds a flight but **not** a row: its landing clamps onto an occupied
+slot, so the takeoff and the landing cancel in the count. Any future fix must
+reason about both sides.
+
+**The capture's arithmetic is +2 takeoffs and −1 landing.** It has 238 takeoffs
+and 171 landings against our 236 and 172. So closing the gap needs the two
+missing flights (708's escort and one interdiction escort) *and* one more landing
+merged, not merely more flights.
+
+The Pareto frontier is therefore A114 (bases exact, one row short) versus the
+class-rule variant (rows exact, four bases wrong). A114 ships because it is one
+metric off by one rather than four metrics off.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
