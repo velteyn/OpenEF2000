@@ -110,25 +110,32 @@ Regenerate a reference run:
 ```sh
 # Point EF2000_DATA at the install that produced the captures: it carries all
 # 40 target models, and its CAMPAIGN.CG is byte-identical to the fresh capture.
+# Replay that state: the game regenerated *from* it, so the previous campaign
+# must be loaded and the turn must be the one the capture records.
 ./build/openef2000 --data "$EF2000_DATA" \
   --campaign-generate "$EF2000_DATA/CONFLICT.CG" \
-  --campaign-seed 829929601 --campaign-offset 0 --campaign-out /tmp/out
+  --campaign-seed 1795287667 --campaign-difficulty 6 --campaign-turn 0 \
+  --campaign-state "$EF2000_DATA/CAMPAIGN.CG" --campaign-out /tmp/out
 ```
 
 Useful flags: `--campaign-difficulty N`, `--campaign-advance N`,
 `--conflict FILE`, `--targets`, `--did-scan`, `--did-write`, `--ssd-labels`.
 
-Replaying caveat: if `$EF2000_DATA/CAMPAIGN.CG` exists it is loaded as the
-**previous campaign** and the ground roster is carried forward instead of
-regenerated. A first-campaign comparison must therefore pass a state path that
-does not exist:
+Replay caveat: whether a run counts as a **regeneration** decides the random
+stream. `generate_campaign` treats it as one when a previous state is loaded or
+`WORLD_STATUS`'s turn byte is non-zero, and a regeneration consumes three clock
+draws before the ground stream. A first-campaign run skips them and diverges
+from every later draw.
 
-```sh
---campaign-state /tmp/no-such-state.cg
-```
+The fresh capture is a regeneration from the install's own `CAMPAIGN.CG`, so the
+matching invocation loads that state and passes `--campaign-turn 0`. Generating
+without a state (or leaving the default turn of 2) still produces output, but it
+is a *different* campaign: the ground roster misses on ~471 areas instead of 0
+and the mission total is 730 instead of 734.
 
-Without it the output has no `MOB GB` records at all and a parity run reports
-`ground units 0`.
+The replay carries the area values in, because the generator does not compute
+them (see the value note below); only the roster, missions and timetable are
+regenerated.
 
 Parity scripts (arguments are paths in the private workspace):
 
