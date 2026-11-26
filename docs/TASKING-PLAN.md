@@ -3924,6 +3924,30 @@ a missing file must live.
 Note the run also re-confirmed the build trap: `0x583xx` (aux listing) has
 nothing to do with this; the reference address is `0x10034a3e`.
 
+### A102. The campstat parse is a resource-loading wrapper, not a value loop
+
+retdec on `0x10035184` (`rc=0`) gives a short wrapper, not a per-area loop:
+
+```c
+if (unknown_100a2a7c(v2, v1, g4) == 0) { ... return unknown_100a4270(); }
+int32_t v3 = unknown_100a5c0c(v2);
+if (v3 == 0) { ... return unknown_100a4270(); }
+uint16_t v4 = *(int16_t *)(v3 + 4);
+unknown_1009bb34(v4);
+if (unknown_100a5c0c((int32_t)(a1 * v4)) != 0) unknown_100a5810();
+return unknown_100a4270();
+```
+
+Every call goes into the **ss resource layer** (`0x100a5c0c`, `0x100a2a7c`,
+`0x100a4270`) rather than to area records. So the campstat path is a loader chain
+over the same resource system that also holds `TARGET_AREA_DATA`, not a simple
+"read N values per area" routine.
+
+**Consequence.** The value low part is supplied through the resource system, and
+this install does not contain a `campstat.cg`. Neither the generation tree
+(A98: zero writes to `+0x32`) nor this parse path computes it. What remains is
+the resource residency itself — the same place A53 pointed to.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
