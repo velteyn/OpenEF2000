@@ -3124,6 +3124,26 @@ Next: find the call sites of `0x100a26f2` whose destination buffer is the
 campaign text (not a stack row) and whose format is the value field of an
 `SSNAME` line.
 
+### A70. The formatter only writes to stack buffers
+
+Every reference to the printf-family routine `0x100a26f2` in the reference image
+was enumerated. All destinations are stack temporaries:
+
+```
+100026e9: lea 0x8(%esp),%eax      ... call 0x100a26f2
+1000bb60: lea 0x8(%esp),%eax      ... call 0x100a26f2
+100204f7: (loop) 20 iterations, lea 0x1c(%esp) ... call 0x100a26f2
+```
+
+Not one formats directly into a heap line. So the patcher does not write text
+through this routine: it formats into a temporary and **copies** the digits into
+the line (or writes bytes directly).
+
+**Next.** Find the copy into the campaign line: string/memory-copy calls
+(`strcpy`/`memcpy`-equivalents) whose destination is a line buffer at a computed
+offset, or byte stores that follow a format call. That is the patcher's actual
+write, and the value it copies is the damage figure.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
