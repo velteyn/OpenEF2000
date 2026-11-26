@@ -2769,6 +2769,48 @@ All parity measurements must therefore use the older DOS install as `--data`
 and that install's `CONFLICT.CG`. The generator itself already takes the directory as an
 argument; only our reference commands were wrong.
 
+### A58. Corrected area-record layout, and what writes the value
+
+Re-reading the writer with the calling convention spelled out corrects A53.
+
+**The `SSNAME` line is built from three fields.** In the `ALL` branch (`0xc0ca7`)
+the code pushes, in order: the same value twice, one more value, the side name
+and the record's name pointer, then the format and the file handle. With cdecl
+that is `fprintf(file, fmt, name, side, w32, w2a, w2a)`, so for
+`SSNAME "Vaxjo" SWEDISH 3982 30 30 ALL`:
+
+| record field | printed as | Vaxjo |
+|---|---|---|
+| `+0x0c` (dword) | `%s` name | `"Vaxjo"` |
+| `+0x09` (byte) | `%s` side | `SWEDISH` |
+| **`+0x32` (word)** | **first `%hd`** | **3982 — the value** |
+| `+0x2a` (word) | second and third `%hd` | `30 30` |
+
+So **`+0x2a` is not the element count** (that was A53's error): it is the
+`30 30` / `23 23` pair the lines carry, and it doubles as the length of the CV
+list, which the same routine walks at `+0x2c` in 21-byte steps. A CV list is
+therefore up to ~30 values, and `ALL` means every one of them is 100.
+
+**The value comes from the file, not from a computation at write time.**
+`0x1fa86` (the campaign-text reader) stores a parsed token into `+0x32` and then
+reads `+0x2a` values into the element array. The stores seen at `0x201db`,
+`0x2060b` and `0x20ad8` are record-to-record copies (`+0x28` of the source into
+`+0x32` of the destination). So whatever produced the damage did it before the
+file was written or when the state was loaded.
+
+**`campstat.cg` is real** — two references in the image (`0x163d1c`,
+`0x165584`), and the loader at `0x583xx` initialises the globals
+`0x190790`/`0x190794`/`0x1907a0`/`0x1907a4`/`0x1907a8` and passes
+`campstat.cg` into the parser at `0x1f83c`. For a first campaign the file does
+not exist, so the low parts are created during initialisation.
+
+**New obstacle, recorded so it is not re-discovered:** the live `.data` does not
+match the reconstructed image at the same virtual address. `[0x1907a8]` holds
+`"ter "` at runtime while the ELF has zeros there, so reading globals by
+`0x10000000 + vaddr` is unreliable even though `.text` matches exactly (proven
+earlier by `MEMDUMP`). Any live structure read must first establish the data
+base — or hook the loader `0x1f83c` and read its arguments instead.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
