@@ -2984,6 +2984,33 @@ address. If it fires during generation we get `EBX` = the record (and the
 traceback), which yields `record+0x32` directly; if it does not fire, the
 writer is dead on the reference build too, which would finally settle A43.
 
+### A65. The SSNAME writer is dead on the reference build too — A43 closed
+
+Armed the value watch on the writer's format string during a full, successful
+generation on the **reference** build:
+
+```
+DOSBOX_WATCHLO=0x1018c11c  DOSBOX_WATCHHI=0x1018c120
+DOSBOX_WATCH_PM=1  DOSBOX_TRACE=1
+watch fired: False   campaign written: True   watch lines: 0
+```
+
+Generation completed (`CAMPAIGN.CG` written) with **zero** hits on the format
+string. So the formatter at `0x100b11xx` is not executed during generation on the
+correct binary either. A43 was measured on an aux build and could have been an
+artefact; it is not.
+
+**Consequence.** The `SSNAME` text is not produced by formatting a record. It is
+built some other way — consistent with the A43/A47 finding that the file is
+written in 4 KB chunks from a heap buffer, i.e. the text is patched in place.
+That also explains the store scans: nothing writes `+0x32` in the generation
+tree because the value enters as a **patch to the text buffer**, not as a field
+write.
+
+**Next probe.** `BPINT 21 40` to stop at the campaign write, read the buffer
+linearly through MCP, locate the value field in the text, then arm the value
+watch on that address. The instruction that writes it is the patcher.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
