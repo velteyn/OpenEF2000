@@ -137,6 +137,34 @@ The replay carries the area values in, because the generator does not compute
 them (see the value note below); only the roster, missions and timetable are
 regenerated.
 
+## Batch Ghidra export
+
+Decompiling one address at a time does not scale. The image is a flat memory
+dump with no symbols, so seed Ghidra from a one-segment ELF wrapper and let it
+analyse once, then export every function as inventory plus pseudo-C.
+
+```sh
+# 1. wrap the dump as a single PT_LOAD at its real load address
+python3 re/tools/rawelf.py image.bin 0x0 image.elf
+
+# 2. headless import + auto-analysis + export (long: tens of minutes on 8 MB)
+export GHIDRA=/opt/ghidra_12.2_PUBLIC
+export JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64
+export EF_EXPORT_DIR=/tmp/ghidra-export
+mkdir -p "$EF_EXPORT_DIR" proj
+$GHIDRA/support/analyzeHeadless ./proj RefImage \
+  -import image.elf \
+  -scriptPath re/tools/ghidra \
+  -postScript EfExport.java \
+  -analysisTimeoutPerFile 5400
+```
+
+`EfExport.java` writes `functions.tsv` (`address`, `size`, `name`, `c_bytes`)
+and one `.c` file per decompiled function. Ghidra's image base and the load
+address must agree with the image's own absolute references, or every global
+access appears unresolved — for the memory dump that means base 0, not the
+address a disassembler shows.
+
 Parity scripts (arguments are paths in the private workspace):
 
 ```sh
