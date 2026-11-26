@@ -3568,6 +3568,29 @@ change is not a regression: the +3 launches are now correct, and what remains is
 exactly the A77 landing/take-off defect (NATO `AF_KILL` +5, RUSSIAN `CAP` +3,
 `SEAD` +2, with four −1 take-offs), which is untouched.
 
+### A88. The row gap is a sortie-duration effect, not an emission-count bug
+
+Attributing `TIMESLOT` rows through the mission id (the timeslot block is a
+separate section, so the role must be mapped by id) gives, for NATO `AF_KILL`:
+
+| | takeoffs | landings | first landings (minutes) |
+|---|---:|---:|---|
+| capture | 31 | 22 | 3, 3, 3, 3, 3, 4, 4, 5, 5, 5 |
+| ours | 30 | 27 | 1, 1, 2, 2, 2, 2, 2, 2, 2, 3 |
+
+The capture's strike sorties land **3–5 minutes** after a takeoff that is spread
+across minutes 0–3; ours land **1–2 minutes** after takeoffs that pile up at 0.
+Landing rows dedupe by slot, so a shorter duration spreads our landings into more
+distinct rows (27 against 22) — which is exactly the +5 `LANDING` and the shortfall
+of takeoffs seen in A77.
+
+So the fix is not an emission rule: `duration` for strike packages is too small.
+The code already notes the strike preferred times are "an approximation until the
+target-arrival formula is decoded", and this is the same formula.
+
+Next: fit `duration` per role from the capture's takeoff→landing gaps (strike
+3–5 slots, CAP 252 minutes per the existing note) and re-measure.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
