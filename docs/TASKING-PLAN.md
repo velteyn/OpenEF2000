@@ -4171,12 +4171,15 @@ Pseudo-code, in order of availability:
 
 | command | provider | status |
 |---|---|---|
-| `pdc` | built into r2 | **works now**, verified on `0x10010014` |
-| `pdg` / `pd:g` | r2ghidra (`r2pm -ci r2ghidra`) | not installed |
-| `pdd` | r2dec (`r2pm -ci r2dec`) | not installed |
+| `pdc` | built into r2 | **installed**, verified on `0x10010014` |
+| `pdg` / `pd:g` | r2ghidra | not installed, by decision |
+| `pdd` | r2dec | not installed |
 
-r2ghidra is the one to add: it runs the same Ghidra decompiler REA already uses,
-so its bodies can be cross-checked against `rea decompile`.
+r2ghidra is **not** installed. It embeds the same Ghidra decompiler REA already
+provides (`rea decompile … --provider ghidra`), so it is a second front end to
+one engine, and retdec already covers the raw image that REA cannot import.
+`pdc` gives the quick triage view; adding a third Ghidra copy buys no new
+analysis.
 
 ## B. Turn machinery
 
