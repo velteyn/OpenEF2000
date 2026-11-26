@@ -4357,6 +4357,50 @@ Ten of the 28 airframes are still available in 709 yet the strike is 2, while 71
 flies 4 with 4 left — so the second flight's size and the WW-versus-ESCORT choice
 are policy, not arithmetic we can derive from the capture alone.
 
+### A112. Interdiction composition follows the target class (verified, gated)
+
+Tabulating all 28 strike packages against the target's class shows the second
+flight is chosen by class, not by a counter:
+
+| class | capture's second flight | packages |
+|---|---|---|
+| `CHOKE_POINT` | none — strike alone | 720-725 |
+| `POL_TYPE`, `POLITICAL_INDUSTRIAL` | `ESCORT` | 718, 719, 731 |
+| `PORT` | `SEAD_STRIKE` | 716, 717 |
+| `EWR_SITE` (SEAD) | `SEAD_STRIKE` + `ESCORT` | 732, 733 |
+
+Implemented in the interdiction branch (`area_class_name(target->type)`):
+chokepoints fly the strike alone, everything else keeps an escort. Composition
+match rises **12 → 16 of 28**.
+
+It is **not** in the build yet, because the extra escorts consume airframes our
+strike sizing already mis-budgets, and the aggregate metrics move the wrong way:
+
+| variant | composition | rows | bases |
+|---|---|---:|---:|
+| without the class rule | 12/28 | **450** | **27/28** |
+| with the class rule | **16/28** | 452 | 26/28 |
+
+The stock consumed by 718/719's escorts is what pushes Steinkjer Tn's package
+from Rygge to Molde. So the class rule is proven but gated on the strike-sizing
+policy below.
+
+#### The strike size contradicts every arithmetic rule tried
+
+Sizes from the capture, with the airframes available before the package:
+
+| id | target | type | before | strike |
+|---|---|---|---:|---:|
+| 726 | Kristiansand | SU35 | 36 | 6 |
+| 727 | Kristiansand | SU35 | 22 | 2 |
+| 729 | Rygge | SU35 | 22 | 6 |
+
+Same type, same stock (22), different size (2 versus 6) for different targets, so
+it is not `min(cap, stock)`. `TORNADO` packages are all 2 while `EFA` with fewer
+airframes flies 4, so it is not the type either. The size must come from a
+per-mission request the tasking loop computes, which is exactly the value retdec
+fails to recover in `0x100cac00`.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
