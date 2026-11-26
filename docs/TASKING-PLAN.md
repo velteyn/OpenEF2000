@@ -2937,6 +2937,31 @@ values, the damage must be produced by that dword write. Next step: disassemble
 the eleven `+0x30` dword stores and identify the one inside the campaign
 generation call tree (entry `0x1000b8e0`, phases at `0x1000b973`).
 
+### A63. The value is written through a computed pointer, not a constant displacement
+
+Extending the store scan to indexed forms (`66 89 modrm sib 32`) raised the
+candidate set from 3 to 19, but the extra hits are mostly **stack locals**
+(`mov %ax,0x32(%esp)` at `0x10037e60`…`0x10037f14`) — false positives. The
+surviving record stores group as:
+
+| region | count | role |
+|---|---|---|
+| `0x10010xxx` | 4 | campaign-text parsers (each record type stores its parsed value) |
+| `0x10036c96` | 1 | unclassified |
+| `0x100C8xxx`, `0x100CB0xx`, `0x100E43xx` | 5 | later subsystems |
+| `0x101020cd` | 1 | slot initialiser (zeroes) |
+
+No site in the generation call tree (`0x1000b8e0`, phases at `0x1000b973`)
+writes the field with a constant displacement. Conclusion: the generator
+writes it **through a computed pointer** (`&rec->value` in a register), which
+no opcode-pattern scan can show.
+
+**Next probe.** Find one area record at runtime (locate a known name string,
+then the record pointing at it), and arm a write watch on `record+0x32`.
+DOSBox-X's `BPM` (memory breakpoint on write) does exactly this, and the value
+watch patch (A37/A42) can log the writer's registers. That turns "which code
+writes the value" into a single observed instruction instead of a search.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
