@@ -2909,6 +2909,34 @@ at `0x10010086` and a second site at `0x10036c96`. The value's low part is
 therefore not computed in the generation phases at `0x1000b9xx`; following
 the phase calls from `0x1000b973` is the next step.
 
+### A62. Value hunt on the reference build: what is ruled out
+
+Working from the reference image (A61), three results narrow the value question.
+
+**Only three instructions store to `+0x32`** in the whole image:
+
+| address | what it is |
+|---|---|
+| `0x10010086` | the campaign-text parser (stores a parsed token) |
+| `0x10036c96` | one other site |
+| `0x101020cd` | a slot initialiser that zeroes it |
+
+So the value is not written as a word in the generation path. It must be
+written as the **high half of a dword store to `+0x30`** — there are eleven
+such stores, and one of them packs the value.
+
+**`TARGET_AREA_DATA` is ruled out as the source.** Its accessor at
+`0x1003b9f8` copies only two fields into the record: `entry[0]` → `+0x0b`
+(class) and `entry[2]` → `+0x2a` (the CV-list length). It does not touch the
+value. This is the reference-build analogue of the aux build's `0x4b948`, and
+it behaves identically.
+
+**Conclusion so far.** The value arrives either from the file (parser) or from
+a dword write to `+0x30` elsewhere. Since a fresh campaign's input has round
+values, the damage must be produced by that dword write. Next step: disassemble
+the eleven `+0x30` dword stores and identify the one inside the campaign
+generation call tree (entry `0x1000b8e0`, phases at `0x1000b973`).
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
