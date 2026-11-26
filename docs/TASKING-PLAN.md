@@ -4137,6 +4137,47 @@ So two flights are missing (`AF_KILL` one, `INTERD` one) and three extra landing
 survive. Mission ids align one-to-one; the residual is flight allocation inside a
 package plus a few base assignments (711, 731, 733).
 
+### A108. Toolchain: reko removed, radare2 promoted (with pseudo-code plugins)
+
+reko is dropped from the roster. A74/A75 recorded the reasons and they have not
+changed: on the reference image it needs the ELF wrapper, resolves no call
+targets (30–45 "Call target address … is invalid" per slice), and a whole-image
+run does not finish in 300 s. It never produced a body for a routine that
+mattered, so it was cost without evidence.
+
+radare2 6.0.7 takes its place for addresses, xrefs and quick structure. Verified
+against the reference memory image:
+
+```bash
+# flat image, game code mapped at 0x10000000
+r2 -q -a x86 -b 32 -m 0x10000000 ref-high.bin
+
+# parser routine, disassembly and one-shot pseudo-C
+s 0x10010014; af; pdf
+s 0x10010014; af; pdc
+
+# xref by immediate bytes: "campstat.cg" at image offset 0x180a70
+r2 -q -a x86 -b 32 -m 0x10000000 -c '/x 700a1800' ref-high.bin
+# 0x10034a3f hit0_0 700a1800      <- the loader, matching the earlier analysis
+```
+
+`/r` does **not** find those references: the code carries image-relative
+offsets, and `/r` searches for the absolute value. `/x` on the immediate's
+bytes is the working xref path, and it needs no analysis at all — which is
+exactly where REA/Ghidra fail on this image (no entry points, no data
+definitions).
+
+Pseudo-code, in order of availability:
+
+| command | provider | status |
+|---|---|---|
+| `pdc` | built into r2 | **works now**, verified on `0x10010014` |
+| `pdg` / `pd:g` | r2ghidra (`r2pm -ci r2ghidra`) | not installed |
+| `pdd` | r2dec (`r2pm -ci r2dec`) | not installed |
+
+r2ghidra is the one to add: it runs the same Ghidra decompiler REA already uses,
+so its bodies can be cross-checked against `rea decompile`.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
