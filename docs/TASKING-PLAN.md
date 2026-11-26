@@ -4294,6 +4294,20 @@ Representative disagreements:
 The strike size itself is usually right; the second and third flights are
 mis-predicted, which is why the row total stays one short.
 
+#### Next target located
+
+The stock/assignment code is not at `0xcb32c` (that offset is mid-function, which
+is why the retdec entry landed in garbage). The enclosing function is
+`0x100cb000`, and the string it allocates against identifies it:
+
+```
+0x18d0e0  "unable to alloc mobile_nbs in BuildADMIssion"
+```
+
+so `0x100cb000` is **`BuildADMIssion`** — the mission builder that allocates
+`mobile_nbs`, i.e. the airframe-to-mission assignment. It is the function to read
+for the flight sizing, and the only `Build*` mission routine in the image.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
