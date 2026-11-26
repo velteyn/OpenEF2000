@@ -4764,6 +4764,33 @@ globals (e.g. the difficulty byte at `0x123be6`) seeded before it completes.
 
 `re/tools/rawelf.py` now documents and defaults to base 0.
 
+### A124. The strike builder runs; flight roles come from element type
+
+At base 0 with the allocator stubbed and a synthetic target area, `0x100f96f0`
+now returns a measurable request. Sweeping the area's element type shows the
+**flight roles are chosen from the target's elements**, not from stock:
+
+| element type | flights returned |
+|---|---|
+| `0x02`, `0x3a`, `0x3e` | `STRIKE`, `SEAD_STRIKE` |
+| `0x3c`, `0x40` | `STRIKE`, `SEAD_STRIKE`, `ESCORT` |
+| most others | `STRIKE` alone |
+| most others, flag set | `STRIKE`, `ESCORT` |
+
+Reproduced by `re/tools/emu_strike_probe.py`, which drives the builder with a
+crafted area and reads the returned request's count (`+5`) and entry roles
+(`+9`).
+
+That is the mechanism A112 inferred from the capture: whether a package carries a
+wild weasel or an escort is a property of what the target is made of, not of
+airframe counts. It also explains why every stock rule failed — the input was
+never stock.
+
+What the probe still does not give is the **number of ships per flight** (the
+capture's 2, 4 and 6). Those are not the entry count; the request list only names
+the flights. They live in the entry's other fields (`+3`, `+4`) or in the
+per-flight sizing done later, and remain unrecovered.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
