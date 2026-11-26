@@ -4308,6 +4308,55 @@ so `0x100cb000` is **`BuildADMIssion`** — the mission builder that allocates
 `mobile_nbs`, i.e. the airframe-to-mission assignment. It is the function to read
 for the flight sizing, and the only `Build*` mission routine in the image.
 
+### A111. BuildADMIssion is air-defence only; the strike builder is elsewhere
+
+Decompiling and disassembling `0x100cb000` corrects A110's next-step assumption.
+It is **not** the strike package builder:
+
+* the only `Build*` strings in the image are `BuildADMIssion` and `BuildAD`
+  (no strike analogue), so the naming is literal;
+* its four call sites (`0x100cadee`, `0x100cae61`, `0x100caf21`, `0x100caf92`)
+  all pass `ebx = 8`, i.e. a **fixed eight aircraft** per air-defence mission;
+* just before the calls the caller writes a flight/weapon byte, one of
+  `0x1a` (26), `0x16` (22) or `0x17` (23), from a `switch` on a threat class;
+* the call is guarded by `cmp $0x8, %ebx` — a distance test, not a stock test.
+
+So `BuildADMIssion` builds the 8-ship air-defence groups; the strike sizing is a
+different routine and A110's pointer to it was wrong.
+
+Two tables are now identified for that search:
+
+| table | contents |
+|---|---|
+| `0x1308b0` | mission roles: `NO_MISSION, INTC, CAP, CAS, RESCAP, AWACS_KILL, AF_KILL, SEAD, WILD_WEASEL, NCONV_KILL, …` |
+| `0x130d50` | flight roles: `ESCORT, WW, STRIKE, INTERCEPT, RESCUE, EECM, REFUEL, AWACS` |
+
+The mission writer indexes the flight-role table with the byte at
+`flight_record + 2` (`*(int32_t *)(4 * *(char *)(v1 + 2) + 0x130d50)` at
+`0x100b073c` and `0x100b0a90`), so the composition is a byte set by the builder —
+but the setter is not in the decompiled body, and the tasking loop's control flow
+at `0x100cac00` decompiles incompletely (retdec returns early and never reaches
+the `BuildADMIssion` call branches).
+
+#### Where the composition analysis stands
+
+Reconstructing the stock state before each package from the capture (airframes
+are consumed greedily in file order by mission id, A110) gives the exact inputs,
+and shows the sizing is neither stock-only nor target-size-only:
+
+| id | target | type | airframes before | capture flights |
+|---|---|---|---:|---|
+| 706 | Vaernes | EFA | 38 | 4+2 |
+| 709 | Orland | TORNADO | 10 | 2+2 |
+| 711 | Orland | TORNADO | 2 | 2 |
+| 713 | Bodo | EFA | 4 (+12 F22) | 4+2 (F22 escort) |
+| 726 | Kristiansand | SU35 | 36 | 6+4+4 |
+| 727 | Kristiansand | SU35 | 22 | 2+2 |
+
+Ten of the 28 airframes are still available in 709 yet the strike is 2, while 713
+flies 4 with 4 left — so the second flight's size and the WW-versus-ESCORT choice
+are policy, not arithmetic we can derive from the capture alone.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
