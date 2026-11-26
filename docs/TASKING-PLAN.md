@@ -3381,6 +3381,36 @@ proportional would give 2/2/3 and 3/2/2.
 
 Next: find the split rule that yields 3/3/1 for 54/54/60 and 3/2/2 for 90/66/66.
 
+### A81. The convoy split is per base and is not explained by ships or types
+
+Four allocation rules were tested against both observed splits
+(`(54,54,60)->(3,3,1)` NATO, `(90,66,66)->(3,2,2)` RUSSIAN):
+
+| rule | NATO | RUSSIAN | both? |
+|---|---|---|---|
+| largest remainder (ships/8) | (2,2,3) | (3,2,2) | no |
+| round robin | (3,2,2) | (3,2,2) | no |
+| size descending | (2,2,3) | (3,2,2) | no |
+| size ascending | (3,2,2) | (2,3,2) | no |
+
+Only the RUSSIAN split is reproduced, and the NATO case defeats every
+size-based rule: the position with the **most** ships (60) gets the **fewest**
+convoys (1).
+
+The convoys are tied to **bases**, not raw positions — `base 71/72/73` for NATO
+and `74/75/76` for RUSSIAN. Ship types per position rule out a mix model too:
+
+| side | position | SUPPLY | TANKER | escorts | convoys |
+|---|---|---:|---:|---:|---:|
+| NATO | `118,0` | 6 | 12 | 36 | 3 |
+| NATO | `0,20` | 6 | 12 | 36 | 3 |
+| NATO | `0,148` | **12** | 12 | 36 | **1** |
+
+The base with twice the supply ships gets one convoy. So the driver is a base
+property (port capacity or supply requirement), not the ship counts.
+
+`CONFLICT.CG` carries no convoy ids at all, confirming they are generated.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
