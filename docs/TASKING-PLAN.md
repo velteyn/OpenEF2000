@@ -4240,6 +4240,60 @@ form a window of `(next()>>16)%240*2` (or four other mappings) anywhere in 60 00
 draws, so the starts are not a plain run of campaign-RNG draws either. Five of
 the 28 values coincide by chance.
 
+### A110. The generator reassigns airframes; the greedy rule is file order
+
+Two decisive measurements from the capture pair (`CAMPAIGN-before.CG` is the state
+present before the fresh run):
+
+* **612 of 3566 airframes change mission** between before and after (e.g.
+  `PYTHON417` 699 → 711, `JESTER543` 721 → 732), while each callsign keeps its
+  type. So the generator **recomputes and re-tasks**; carrying the previous
+  assignment is ruled out.
+* Within a mission the aircraft are contiguous in file order, and at a base the
+  missions consume airframes **in file order by ascending mission id**. Base 1
+  shows it cleanly: 49 airframes, missions 507 `[0,1]`, 532 `[2,3,4,5]` plus the
+  AWACS at `48`, then 542 `[6,7]`, 543 `[8,9]`, 544 `[10,11]`, 545 `[12,13]`.
+
+That confirms `mobile_first` (first unused airframe in file order) as the right
+shape; the remaining error is in the per-package **sizes**, not the walk.
+
+#### Two size rules corrected from the capture
+
+| package | capture | before |
+|---|---|---|
+| Russian `AF_KILL` wild weasel | 4 ships (726, 728, 729) | hard-coded 2 |
+| NATO escort cadence | packages 3, 7, 8 carry one | `serial % 4 == 0` |
+
+The wild-weasel flight is now `min(4 for RUSSIAN / 2 for NATO, airframes left
+after the strike)`; the NATO escort predicate is `serial % 4 == 3`.
+
+Measured on the fresh replay:
+
+| metric | before | after |
+|---|---|---|
+| strike base assignments | 25/28 | **27/28** |
+| timetable rows | 450 | 450 |
+| ground / mission total | MATCH | MATCH |
+
+The one remaining base miss is `RUSSIAN SEAD Salekinna`: Bodo `158,234` in the
+capture, Andoya `201,298` here — Bodo's Su-35 stock runs out one package early
+in our accounting.
+
+#### Still open: per-package composition
+
+Only **12 of 28** packages have the capture's exact `(flight role, count)` list.
+Representative disagreements:
+
+| id | capture | ours |
+|---|---|---|
+| 708 | `STRIKE4 WW2 ESCORT4` | `STRIKE4 WW2` |
+| 709 | `STRIKE2 WW2` | `STRIKE4 ESCORT4` |
+| 712 | `STRIKE4 ESCORT4` | `STRIKE4 WW2` |
+| 715 | `STRIKE4 ESCORT4` (INTERD) | `STRIKE4 SEAD_STRIKE2` |
+
+The strike size itself is usually right; the second and third flights are
+mis-predicted, which is why the row total stays one short.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime

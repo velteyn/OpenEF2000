@@ -2568,8 +2568,16 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 bool interd_escort = false;
                 int escort_ships = 4;
                 std::string af_escort = escort;
+                int ww_ships = 2;
                 if (role == "AF_KILL") {
-                    af_ww = unused_at(base, type) >= strike_ships + 2;
+                    // A110: the capture's wild-weasel flight is two ships for a
+                    // western package and up to four for an eastern one, always
+                    // limited by what the base still holds of the same type.
+                    const int ww_cap = req.side == std::string("RUSSIAN") ? 4 : 2;
+                    ww_ships = std::clamp(
+                        std::min(ww_cap, unused_at(base, type) - strike_ships),
+                        0, 4);
+                    af_ww = ww_ships >= 2;
                     // The strike flight reserves the primary type first. If
                     // that leaves fewer than two airframes, the escort takes
                     // the next type the base still holds (base 6 flies its
@@ -2593,7 +2601,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     // Russian 5/5, NATO 4/9).
                     af_extra = escort_ships > 0 &&
                                (req.side == std::string("RUSSIAN") ||
-                                serial % 4 == 0);
+                                serial % 4 == 3);
                     if (std::getenv("OPENEF2000_DUMP_AFKILL") != nullptr) {
                         std::fprintf(stderr, "AFK\t%s\tbase%d\t%s\tserial%d\tavail%d\tships%d\t",
                                      req.side, base->index, type.c_str(), serial,
@@ -2670,8 +2678,9 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     emit_flight(base, type.c_str(), "STRIKE", strike_ships, target, pkg_route, wave, true, id);
                     out->aircraft += strike_ships;
                     if (af_ww) {
-                        emit_flight(base, type.c_str(), "WW", 2, target, pkg_route, wave + 2, true, id);
-                        out->aircraft += 2;
+                        emit_flight(base, type.c_str(), "WW", ww_ships, target,
+                                    pkg_route, wave + 2, true, id);
+                        out->aircraft += ww_ships;
                     }
                     if (af_extra) {
                         emit_flight(base, escort.c_str(), "ESCORT", escort_ships,
