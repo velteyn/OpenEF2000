@@ -2822,20 +2822,20 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                        role == "JSTARS_PATROL") {
                 duration = 460;
             } else if (role == "REFUELLER_KILL") {
-                duration = 132;
+                // A90: capture median 240 minutes.
+                duration = 240;
             } else if (role == "AWACS_KILL") {
-                duration = 294;
+                // A90: capture median 194 minutes.
+                duration = 194;
             } else if (role == "AF_KILL" || role == "INTERD" ||
                        role == "SEAD") {
-                const int len = mission_route_len[id];
-                const double a = role == "AF_KILL"   ? 0.095
-                                 : role == "INTERD" ? 0.168
-                                                    : 0.133;
-                const double b = role == "AF_KILL"   ? 49.1
-                                 : role == "INTERD" ? 43.5
-                                                    : -16.8;
-                duration = std::clamp(
-                    static_cast<int>(std::lround(a * len + b)), 60, 300);
+                // A90: the route-length formulas produced roughly half the
+                // captured sortie time (84/90/60 against 150/136/148), which
+                // changed how landings collided and inflated the row count.
+                // Use the captured medians.
+                duration = role == "AF_KILL"   ? 150
+                           : role == "INTERD" ? 136
+                                              : 148;
             }
             const int spacing = kSlotMinutes;
             const bool support_role =

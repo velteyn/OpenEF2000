@@ -3680,6 +3680,40 @@ analysed was produced with different parameters than the dump run.
 The inconsistency between reserved rows and emitted rows is the defect, and it
 also explains why landings dedupe differently than the capture.
 
+### A92. Corrected durations (A90 was misparsed); rows barely move
+
+A90's gap table was wrong twice over: the `TIMESLOT` time is `f[2]:f[3]` (`f[1]`
+is the world-status byte), not `f[1]:f[2]`. With the columns corrected, the real
+capture medians are:
+
+| role | capture | ours (before) |
+|---|---:|---:|
+| `AF_KILL` | 150 | 84 |
+| `INTERD` | 136 | 90 |
+| `SEAD` | 148 | 60 |
+| `AWACS_KILL` | 194 | 294 |
+| `REFUELLER_KILL` | 240 | 132 |
+| `CAP` | 253 | 253 |
+| `AWACS_PATROL`, `JSTARS_PATROL`, `REFUELLER_PATROL` | 460 | 460 |
+| `SEA_SUPPLY` | 390 | 390 |
+
+So the support roles and `CAP` were already right, and the strike durations were
+roughly **half**. Replaced the route-length formulas with the captured medians
+(`150/136/148`) and corrected the two kill roles.
+
+Effect on the fresh capture:
+
+| action | capture | before | after |
+|---|---:|---:|---:|
+| `LANDING` | 171 | 179 | **178** |
+| `TAKE_OFF` | 238 | 235 | **236** |
+| `LAUNCH` | 42 | 42 | 42 |
+| total rows | 451 | 456 | **456** |
+
+Both counts moved by one in the right direction; the total is unchanged. The
+remaining 7-landing surplus means the *collision* model still differs: the
+capture keeps 67 takeoffs that share a landing row, ours 58.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
