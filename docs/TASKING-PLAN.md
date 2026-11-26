@@ -3818,6 +3818,33 @@ So the roster **size** rule is right, and the error is the per-area AA slot
 count — a rounding or remainder question inside our own slot computation, not a
 class table and not the type draw.
 
+### A97. retdec is usable on the reference image and confirms the record layout
+
+`retdec` (snap, 1.x) is installed. Snap confinement matters: it cannot read the
+project tree or write to `$HOME`, so the image and the output must live under
+`~/snap/retdec/common/`.
+
+| invocation | result |
+|---|---|
+| `retdec -o out.c ref.elf` (ELF mode) | runs, **0 functions detected** — the image has no symbols or entry points |
+| raw mode on the full 8 MB image | needs `-a x86 -e little`; then exceeds a 300 s budget |
+| raw mode on a `0x5000` slice with `--raw-section-vma 0x1000d000 --raw-entry-point 0x10010014 --select-ranges` | **`rc=0`, 625 lines of C** |
+
+The decompiled parser body confirms the hand-derived record layout:
+
+```
+*(char *)(v8 + 9)   = ...   // +0x09  side
+*(int16_t *)(v8 + 50) = ... // +0x32  value        (50 decimal)
+*(int16_t *)(v8 + 42) = ... // +0x2a  second field (42 decimal)
+*(char *)(v19 + 5 + *(int32_t *)(v8 + 44)) = 100;   // elements at +0x2c, stride 21
+```
+
+So A53/A58's `+0x32` value / `+0x2a` CV-length layout is now confirmed by the
+decompiler on the reference build, not only by objdump.
+
+What remains is to use the same invocation on the *generation* call tree to find
+the damage computation, which is the question still open.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
