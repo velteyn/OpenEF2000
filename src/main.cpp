@@ -2425,6 +2425,66 @@ int main(int argc, char** argv) {
                 if (l.keyword == "TIMESLOT") ++n;
             return n == 451;
         }());
+        // Scheduler invariants on the replay path (the recipe that reproduces
+        // the capture): every declared flight gets exactly one takeoff/launch
+        // row, and a mission never lands more flights than it launched. This
+        // pins the row array against regressions where a takeoff is overwritten
+        // by a later reservation.
+        if (have_state) {
+            check("every declared flight gets one takeoff row", [&] {
+                ef::GenSettings s;
+                s.seed = 1795287667u;
+                s.difficulty = 6;
+                s.world_status = {0, 0, 0, 0};
+                s.between_draws = 9;
+                s.data_dir = data;
+                ef::GeneratedCampaign c;
+                std::string e;
+                if (!ef::generate_campaign(scenario, &state, table, s, &c, &e))
+                    return false;
+                std::map<int, int> declared, launched, landed;
+                for (const auto& l : c.missions.lines) {
+                    if (l.keyword == "MISSION" && l.args.size() >= 7 &&
+                        l.args[0] != "GBASED" && l.args[2] != "INTC") {
+                        // Intercepts launch on demand, so they carry no row.
+                        declared[std::stoi(l.args[5])] = std::stoi(l.args[6]);
+                    } else if (l.keyword == "TIMESLOT" && l.args.size() >= 7) {
+                        const int id = std::stoi(l.args[5]);
+                        if (l.args[3] == "TAKE_OFF" || l.args[3] == "LAUNCH")
+                            ++launched[id];
+                        else if (l.args[3] == "LANDING")
+                            ++landed[id];
+                    }
+                }
+                for (const auto& [id, n] : declared) {
+                    if (launched[id] != n) return false;
+                    if (landed[id] > n) return false;
+                }
+                return !declared.empty();
+            }());
+            check("landings never outnumber flights", [&] {
+                int land = 0, flights = 0;
+                ef::GenSettings s;
+                s.seed = 1795287667u;
+                s.difficulty = 6;
+                s.world_status = {0, 0, 0, 0};
+                s.between_draws = 9;
+                s.data_dir = data;
+                ef::GeneratedCampaign c;
+                std::string e;
+                if (!ef::generate_campaign(scenario, &state, table, s, &c, &e))
+                    return false;
+                for (const auto& l : c.missions.lines) {
+                    if (l.keyword == "MISSION" && l.args.size() >= 7 &&
+                        l.args[0] != "GBASED")
+                        flights += std::stoi(l.args[6]);
+                    else if (l.keyword == "TIMESLOT" && l.args.size() >= 7 &&
+                             l.args[3] == "LANDING")
+                        ++land;
+                }
+                return flights > 0 && land <= flights;
+            }());
+        }
         // Damage applies to every installation: a fresh campaign must put a
         // large share of areas below 1000 (the captures have 295).
         check("fresh damage lowers values below 1000", [&] {

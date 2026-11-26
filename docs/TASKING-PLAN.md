@@ -4181,6 +4181,65 @@ one engine, and retdec already covers the raw image that REA cannot import.
 `pdc` gives the quick triage view; adding a third Ghidra copy buys no new
 analysis.
 
+### A109. The last row is package composition, not the scheduler
+
+Two new selftest invariants pin the row array on the replay path, and both pass:
+
+* **every declared flight gets exactly one takeoff/launch row** (intercepts
+  excepted — they launch on demand), so no flight is ever lost to a reservation;
+* **landings never outnumber flights** in any mission.
+
+That settles the scheduler. The two-flight deficit is therefore *declared*
+flights, not dropped rows.
+
+Route-based durations appear to close the total but do not reproduce it. Sweeping
+the per-unit factor with the corrected replay:
+
+| factor (s per map unit) | rows | landings |
+|---|---:|---:|
+| 20 | 456 | 178 |
+| 22 (whole-route median) | 453 | 175 |
+| **24** | **451** | 173 |
+| 26 | 450 | 172 |
+| 28 | 450 | 172 |
+
+At 24 the total matches, but the sortie medians do not:
+
+| role | capture median | ours at factor 24 |
+|---|---:|---:|
+| `AF_KILL` | 150 | 117 |
+| `INTERD` | 136 | 116 |
+| `SEAD` | 148 | 174 |
+
+Our strike routes are shorter than the capture's, so 24 is compensating for
+geometry, and `SEAD` already overshoots. The total match is a coincidence, so the
+constant durations stay.
+
+The real residual, per package:
+
+| id | capture | ours |
+|---|---|---|
+| 706 | `4/EFA/STRIKE 2/EFA/WW` | adds `4/EFA/ESCORT` |
+| 708 | `4/EFA/STRIKE 2/EFA/WW 4/EFA/ESCORT` | missing the escort |
+| 718/719 | `2/EFA/…` | `2/F117A/…` (wrong type) |
+| 726/728/729 | WW is 4 ships | WW is 2 ships |
+| 730 | `6/SU34 2/SU35 1/SU34` | `2/SU35 4/SU35` |
+
+So the swing is airframe stock allocation (which type is still uncommitted at
+each base), not flight arithmetic. The three base-assignment misses follow the
+same cause:
+
+| group | capture base | ours |
+|---|---|---|
+| NATO `AF_KILL` Orland (third package) | Rygge `118,42` | Molde `66,134` |
+| Russian `INTERD` Oppdal | Narvic `214,301` | Vaernes `121,154` |
+| Russian `SEAD` Salekinna | Bodo `158,234` | Andoya `201,298` |
+
+One negative result worth recording: the capture's 28 strike start minutes do not
+form a window of `(next()>>16)%240*2` (or four other mappings) anywhere in 60 000
+draws, so the starts are not a plain run of campaign-RNG draws either. Five of
+the 28 values coincide by chance.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
