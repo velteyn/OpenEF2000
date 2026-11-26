@@ -4828,6 +4828,34 @@ targets whose strength fields have decayed. Implementing the rule needs the
 elements' strength/value/counter carried into `GenArea`, which the current SSD
 parser does not read (it keeps only kind and position).
 
+### A126. Static element kinds do not explain the strike sizes
+
+Before extending the element model, I checked whether the captured sizes follow
+from the model's label kinds. They do not.
+
+Non-marker, non-defence label counts: Vaernes 15, Orland 13, Bodo 14, Rygge 14.
+Captured strike sizes: **4, 2, 4, 6**. No single kind count tracks them either:
+
+| count of kind | Vaernes (4) | Orland (2) | Bodo (4) | Rygge (6) |
+|---|---:|---:|---:|---:|
+| 51 | 6 | 3 | 3 | 2 |
+| 44 | 2 | 2 | 1 | 3 |
+| 55 | 2 | 1 | 1 | 1 |
+| 30 | 0 | 4 | 2 | 1 |
+| all kinds | 15 | 13 | 14 | 14 |
+
+And the capture marks every one of these areas `ALL`, so their element health is
+100 — above the predicate's 50 threshold — which would make every one of them
+fully attackable.
+
+So the differentiator is a runtime element field the model does not carry (the
+`+0x06` term of `0x100bcb44`, whose static source is still unidentified), not the
+label set. Implementing `clamp(attackable, 2, cap)` with label data alone would
+reproduce the current behaviour at best and would be another guess.
+
+Our generator keeps `model_values` (the CV health, 100 when `ALL`) but not the
+second field the predicate needs, so the rule stays unimplemented.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
