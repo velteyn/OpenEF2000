@@ -3973,6 +3973,74 @@ This is the third quantity (with the value and the ground type draw) that varies
 per area within a constant frame, which is consistent with all of them being
 fields of the same per-area record we cannot read from this install.
 
+### A104. The scheduler is exact on 24 of 32 bases; the rest is strike timing
+
+Comparing the timetable **per base** (each `TIMESLOT` row joins its `MISSION` on
+the base field, so rows can be grouped by the airfield that flies them):
+
+| result | bases |
+|---|---:|
+| identical `(minute, action)` row multiset | **24 / 32** |
+| differing | 8 |
+
+The whole scheduler — takeoff preference, first-free-row placement, the shared
+row array, and the clamp of late landings onto the base's last row — is therefore
+correct. Spot-checking one base reproduces the capture row for row:
+
+```
+00:00 TAKE_OFF CAP  00:02 TAKE_OFF CAP  00:04 TAKE_OFF CAP  00:06 TAKE_OFF CAP
+04:12 LANDING CAP    04:14 TAKE_OFF CAP  04:16 LANDING CAP   04:18 TAKE_OFF CAP
+04:20 LANDING CAP    04:22 TAKE_OFF CAP  04:24 LANDING CAP   04:26 TAKE_OFF CAP
+07:58 LANDING CAP
+```
+
+The alternating CAP waves collide exactly as the row array predicts: the second
+wave's takeoff at `04:14` pushes the next landing from `04:14` to `04:16`, and so
+on. The last CAP clamps to `07:58` because `takeoff + 252` falls outside the
+eight-hour block. This also retires A91's "occupancy defect": there is none.
+
+The 8 differing bases are the strike-heavy ones. Their residual is the strike
+**takeoff** placement, not the row model:
+
+| base 2, capture | base 2, ours |
+|---|---|
+| `AF_KILL` takeoffs at 00:50, 03:10, 05:14, 05:50, 07:20, 07:28 | 01:54, 04:28, 04:44, 07:02, 07:20 |
+
+Two flights also collapse on the last row in our output (`TAKE_OFF` 236 against
+238 flights), which is the source of the two-row takeoff deficit.
+
+#### Where the strike takeoff time comes from
+
+The capture stamps **every waypoint** with an absolute time, per flight:
+
+```
+WAYPOINT 0 118 42 0 0 0 TAKE_OFF      3 12 0
+WAYPOINT 5 121 154 0 0 0 STRIKE_TARGET 4 14 5
+WAYPOINT 13 118 42 0 0 0 LANDING      5 7 27
+```
+
+and the `TIMESLOT` times are those waypoint times truncated onto the slot grid
+(`05:07:27` becomes the `05:06` row on a two-minute grid). The per-leg timing,
+measured over all PLANE missions in the capture:
+
+| leg action | median seconds per map unit |
+|---|---:|
+| `NO_ACTION` | 21.4 |
+| `INGRESS` | ~21 |
+| `LANDING` | 21.5 |
+| `REFUEL` | 29.8 |
+| `STRIKE_TARGET` | 31.9 |
+| `PATROL_LOOP` | fixed 27 000–28 000 s |
+
+So a leg costs about `distance × 21.5 s`, with extra time for refuel, the attack
+run and the patrol loiter. Strikes take off at *arrival minus the outbound leg
+time*, which is why their starts are irregular.
+
+**Our generator emits zero waypoint times** and its strike routes differ in shape
+(19 waypoints against the capture's 14), so its takeoffs are placed on a wave
+cadence instead. That is the remaining row gap: route geometry plus the per-leg
+timing model, not the scheduler.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime

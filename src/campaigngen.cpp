@@ -308,13 +308,6 @@ constexpr int kGroundTypeCount = 27;
 constexpr int kWestDefence[] = {17, 8, 19, 14};   // Rapier, Vulcan, Roland, Patriot
 constexpr int kEastDefence[] = {26, 22, 23, 23};  // ZSU, SA-6, SA-11, SA-11
 
-int ground_type_index(const std::string& name) {
-    for (int i = 0; i < kGroundTypeCount; ++i) {
-        if (name == kGroundTypes[i]) return i;
-    }
-    return -1;
-}
-
 const char* const kSideNames[] = {"NATO",   "RUSSIAN", "SWEDISH", "FINNISH",
                                   "BALTIC", "DANISH",  "NORWEGIAN", "US", "UK"};
 
@@ -786,6 +779,24 @@ const AttackNodeDef kMobile[2] = {
 };
 
 }  // namespace
+
+// These two are part of the generator's public surface, so they live at
+// namespace scope rather than in the anonymous namespace above.
+//! Convoy allocation rule recovered from two captures (A87): one convoy per
+//! eight ships of supply stock, further capped by the number of escort types.
+int convoys_for_base(int supply, int escort_types) {
+    int n = 3;
+    if (supply > 0) n = std::min(n, 18 / supply);
+    if (escort_types > 0) n = std::min(n, 8 / escort_types);
+    return std::max(1, n);
+}
+
+int ground_type_index(const std::string& name) {
+    for (int i = 0; i < kGroundTypeCount; ++i) {
+        if (name == kGroundTypes[i]) return i;
+    }
+    return -1;
+}
 
 namespace {
 
@@ -1539,10 +1550,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 b.value = 32767;
                 continue;
             }
-            int n = 3;
-            if (supply > 0) n = std::min(n, 18 / supply);
-            if (escorts > 0) n = std::min(n, 8 / escorts);
-            n = std::max(1, n);
+            const int n = convoys_for_base(supply, escorts);
             b.value = 32767 - 8 * n;
             if (supply == 0) continue;   // no ships based here
             const int side = side_code(b.side);

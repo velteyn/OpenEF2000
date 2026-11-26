@@ -181,6 +181,14 @@ CampaignOutcome evaluate_campaign(const GeneratedCampaign& campaign);
 std::size_t airfield_block(std::size_t package, int packages,
                            std::size_t airfields);
 
+//! Number of convoys a base can support (A87). One convoy per eight ships of
+//! supply stock, further capped by the number of escort types, never below one
+//! and never above three.
+int convoys_for_base(int supply, int escort_types);
+
+//! Index into the ground-unit type table for an on-disk unit name, or -1.
+int ground_type_index(const std::string& name);
+
 //! Runs the generator. `previous` is the state read from `CAMPAIGN.CG`; it may
 //! be null for a first campaign, in which case ownership comes from `scenario`.
 bool generate_campaign(const Scenario& scenario, const Scenario* previous,

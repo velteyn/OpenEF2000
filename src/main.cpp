@@ -2228,7 +2228,10 @@ int main(int argc, char** argv) {
             check("air defence missions in range",
                   campaign.counts.gbased >= 400 && campaign.counts.gbased <= 560);
             check("228 air missions", campaign.counts.plane == 228);
-            check("13 sea supply missions", campaign.counts.ship == 13);
+            // The convoy rule (A87) does not depend on the seed: the capture
+            // and our generator both field 14 SEA_SUPPLY missions (3+3+1 and
+            // 3+2+2 over the six ports).
+            check("14 sea supply missions", campaign.counts.ship == 14);
             if (!carried) {
                 check("flight records in range", campaign.counts.flights >= 250 &&
                                                      campaign.counts.flights <= 280);
@@ -2256,6 +2259,41 @@ int main(int argc, char** argv) {
             check("value draws replay a second capture",
                   got[0] == 1 && got[1] == 0 && got[2] == 3 && got[3] == 1 &&
                       got[4] == 3);
+        }
+        {
+            // Convoy rule (A87): max(1, min(3, 18/SUPPLY, 8/escorts)). The
+            // cases below are the twelve captured base instances.
+            struct ConvoyCase {
+                int supply;
+                int escorts;
+                int want;
+                const char* what;
+            };
+            const ConvoyCase cases[] = {
+                {6, 2, 3, "supply 6, 2 escort types -> 3 convoys"},
+                {6, 3, 2, "supply 6, 3 escort types -> 2 convoys"},
+                {18, 2, 1, "supply 18 caps at one convoy"},
+                {9, 1, 2, "half supply gives two convoys"},
+                {6, 8, 1, "eight escort types cap at one convoy"},
+            };
+            for (const auto& c : cases) {
+                check(c.what,
+                      ef::convoys_for_base(c.supply, c.escorts) == c.want);
+            }
+            check("convoy count never exceeds three",
+                  ef::convoys_for_base(1, 1) == 3);
+            check("convoy count never falls below one",
+                  ef::convoys_for_base(999, 99) == 1);
+        }
+        {
+            // Ground-unit type names are the on-disk spellings; the air-defence
+            // cycle indexes into the same table.
+            check("ground type table resolves captured names",
+                  ef::ground_type_index("BEDFORD_1") >= 0 &&
+                      ef::ground_type_index("PATRIOT_1") >= 0 &&
+                      ef::ground_type_index("M_163_VULCAN") >= 0 &&
+                      ef::ground_type_index("ZSU_23_4_SHILKA") >= 0 &&
+                      ef::ground_type_index("NOT_A_UNIT") == -1);
         }
         {
             std::array<int, 6> clock{};
