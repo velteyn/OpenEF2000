@@ -4791,6 +4791,43 @@ capture's 2, 4 and 6). Those are not the entry count; the request list only name
 the flights. They live in the entry's other fields (`+3`, `+4`) or in the
 per-flight sizing done later, and remain unrecovered.
 
+### A125. Ships per flight measured, and the attackable-element test decoded
+
+Reading the whole 10-byte request entry instead of just the role byte gives the
+ship counts directly: **fields `+2` and `+3` carry ships per flight**.
+
+Measured with the base-0 probe on synthetic areas:
+
+| flight | ships |
+|---|---:|
+| `STRIKE` | `clamp(attackable, 2, 4)` |
+| `SEAD_STRIKE` | 2 |
+| `ESCORT` | 4 |
+
+so a two-element target flies a 2-ship strike and a six-element target a 4-ship
+one, while a Russian package can reach 6 through the cap the probe has not yet
+varied.
+
+The "attackable" count is not the element total — `0x100f870c` counts only the
+elements that pass `0x100bcb44`:
+
+```
+attackable := element[0x14] < 4
+             && element[5] > 50
+             && element[6] > 0
+             && element[0] != 0xFF && element[0] != 0xFE
+```
+
+Those are live strength fields, not geometry. That is why Orland flies 2-ship
+strikes while Vaernes (same element count) flies 4-ship ones: the two targets have
+different numbers of elements with strength above 50 and a free assignment
+counter.
+
+Our generator uses `target->elements.size()` — the whole list — so it over-sizes
+targets whose strength fields have decayed. Implementing the rule needs the
+elements' strength/value/counter carried into `GenArea`, which the current SSD
+parser does not read (it keeps only kind and position).
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
