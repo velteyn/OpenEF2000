@@ -3227,6 +3227,25 @@ So the toolchain is now demonstrated on a slice, but neither decompiler has
 produced a usable parser body yet, and the Unicorn replay still has no routine
 it can call without a crafted file handle and record.
 
+### A75. reko accepts `--base` but still reports every call as invalid
+
+Configuration attempts on the parser slice:
+
+| invocation | result |
+|---|---|
+| `--base 0x1000FEF0` | `'0x1000FEF0' doesn't appear to be a valid address` |
+| `--base 1000FEF0` | runs (`rc=0`, 51 lines) but **45** "Call target address … is invalid" |
+| `--base 268500720` (decimal) | rejected |
+| slice widened to `0x1000d000..0x10012000` | runs, 36 lines, still **30** invalid call targets |
+
+So the hex-without-`0x` form is the accepted syntax, but the program image still
+does not resolve calls: widening the slice did not reduce the warnings, which
+rules out the "targets outside the slice" explanation. The raw-image loader is
+not giving reko a usable address space for this binary.
+
+Neither decompiler has produced a parser body yet: reko cannot resolve calls,
+and retdec is not installed. The Unicorn replay remains blocked behind that.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
