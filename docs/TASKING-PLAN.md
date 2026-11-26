@@ -3737,6 +3737,30 @@ both extremes are wrong and the middle has no obvious knob. It needs the
 scheduler's actual placement code, which is the same blocked toolchain problem as
 the value patcher: retdec not installed, reko resolving no calls.
 
+### A94. The 66 ground mismatches are air-defence types, not unit counts
+
+Per-area diff of `MOB GB` type sequences (501 areas compared, 66 mismatching):
+
+```
+(111,55)  cap BEDFORD_1,PATRIOT_1,PATRIOT_1
+          gen BEDFORD_1,BEDFORD_1,BEDFORD_1
+(113,55)  cap BEDFORD_1,BEDFORD_1,BEDFORD_1
+          gen BEDFORD_1,M_163_VULCAN,M_163_VULCAN
+(118,42)  cap …11x BEDFORD,8x M_163,1x PATRIOT,4x RAPIER   (24)
+          gen …11x BEDFORD,7x M_163,1x PATRIOT,4x RAPIER   (23)
+```
+
+Two facts matter:
+
+* the **total unit-count difference across all mismatching areas is 4**, so the
+  roster sizes are essentially right — the disagreement is *composition*;
+* the differing units are **air-defence types** (`PATRIOT_1`, `RAPIER`,
+  `M_163_VULCAN`, `SA_11`, `SA_6`) at named areas, i.e. the defence-slot
+  assignment per installation class, not the ground-unit parity draw.
+
+So the next target is the defence-ring slot rule (which AA type occupies which
+slot for a given area class), not the type draw that A52/A55 already pinned.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
