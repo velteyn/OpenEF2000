@@ -3761,6 +3761,34 @@ Two facts matter:
 So the next target is the defence-ring slot rule (which AA type occupies which
 slot for a given area class), not the type draw that A52/A55 already pinned.
 
+### A95. Defence slots: the type cycle is right, per-area counts drift by one
+
+Aggregating AA versus base units per installation class (capture vs ours):
+
+| type | cap AA | cap base | gen AA | gen base |
+|---|---:|---:|---:|---:|
+| 40 | 232 | 248 | 229 | 251 |
+| 41 | 12 | 12 | 11 | 13 |
+| 42 | 26 | 22 | 29 | 19 |
+| 43 | 12 | 12 | 13 | 11 |
+| 45 | 10 | 14 | 11 | 13 |
+| 46 | 16 | 8 | 15 | 9 |
+| 91 | 8 | 10 | 9 | 9 |
+| 95 | 15 | 24 | 16 | 23 |
+| 127 | 178 | 178 | 174 | 178 |
+| 204 | 22 | 18 | 24 | 16 |
+
+Two conclusions:
+
+* the **type cycle** (`Rapier, Vulcan, Roland, Patriot` / `ZSU, SA-6, SA-11,
+  SA-11`) is right — the names that differ in A94 are the same families;
+* the disagreement is a **per-area off-by-one in how many AA slots an area
+  receives**, not a mapping error: each class is within ±3, and the totals move
+  one unit from AA to base (or vice versa) per area.
+
+So the target is the slot count per area (the defence-group rule), applied to
+~66 areas, not the class table.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
