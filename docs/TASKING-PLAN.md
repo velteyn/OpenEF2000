@@ -3041,6 +3041,34 @@ either build. Two viable routes remain:
    memory *after* generation for the same text and use its address as the
    anchor in a fresh run, where the watch is armed from the start.
 
+### A67. The campaign text is not retained after generation
+
+Post-generation scan for `SSNAME "Vaxjo` across seven 16 MB windows
+(`0x00000000`, `0x01000000`, `0x01800000`, `0x02000000`, `0x04000000`,
+`0x08000000`, `0x0F000000`):
+
+```
+generated: True size: 1009757
+text hits: []
+```
+
+Nothing. So the text buffer is freed (or unmapped) once the file is written, and
+the "scan after the run, then arm the watch" route cannot work: there is no
+address left to anchor on.
+
+**Remaining route.** The buffer must be caught **while it is alive**:
+
+1. stop at a generation phase after the text is assembled but before the write
+   (`BPINT 21 40` reaches the write, but the buffer is a staging copy at that
+   point and the run died on the next resume);
+2. or single-step past the `AH=40h` interrupt and read the same `EDX` again —
+   the earlier run showed the data is placed *after* the interrupt returns;
+3. the control channel closing under load must be fixed first, because every
+   probe that needed two consecutive stops after the write has lost the second.
+
+Until the patcher is observed, the value gap (267/543) cannot be closed and the
+Unicorn replay has no routine to exercise.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
