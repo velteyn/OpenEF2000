@@ -2739,19 +2739,19 @@ Checked the other installs in the private workspace. Result:
 
 | install | `DID.DAT` | models referenced | missing |
 |---|---:|---:|---:|
-| `EF2000` (used so far) | 53 124 034 | 40 | **21** |
-| `EF2000OLD DOS` | 40 484 862 | 40 | **0** |
-| `EF20003DFX2` | 40 484 862 | 40 | **0** |
+| the install used so far (later release) | 53 124 034 | 40 | **21** |
+| the older DOS install | 40 484 862 | 40 | **0** |
+| the 3Dfx install (same archive) | 40 484 862 | 40 | **0** |
 
-And the provenance admits no doubt: `EF2000OLD DOS/CAMPAIGN.CG` is **byte
-identical** to the fresh capture, while the other two differ. The reference
+And the provenance admits no doubt: the older DOS install's `CAMPAIGN.CG`
+is **byte identical** to the fresh capture, while the other two differ. The reference
 captures were produced by the old install.
 
 Consequences:
 
 * **A54 is retracted.** "64 % of areas have no model" was an artefact of
-  generating from the wrong install; with `EF2000OLD DOS` all 540-odd areas
-  have one. The 21 "missing" families (`v_suptwn`, `v_amytwn`, `tun_rl1`, …)
+  generating from the wrong install; with the older DOS install all
+  540-odd areas have one. The 21 "missing" families (`v_suptwn`, `v_amytwn`, `tun_rl1`, …)
   are present in the old archive.
 * **A52/A55 survive, and are now stronger.** `Oppdal` and `Steinkjer` both use
   `v_suptwn`, which yields 15 candidate labels — yet the captures fly 6 and 2
@@ -2765,8 +2765,8 @@ Consequences:
   (better than the 24/28 measured against the wrong install); fixed turn 2 —
   454 rows (capture 450), bases 23/26.
 
-All parity measurements must therefore use `--data "<old install>"` and that
-install's `CONFLICT.CG`. The generator itself already takes the directory as an
+All parity measurements must therefore use the older DOS install as `--data`
+and that install's `CONFLICT.CG`. The generator itself already takes the directory as an
 argument; only our reference commands were wrong.
 
 ## B. Turn machinery
