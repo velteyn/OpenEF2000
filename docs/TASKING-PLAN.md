@@ -5184,6 +5184,94 @@ Composition is now a parity metric (`scripts/parity-score.py`): **18 of 28
 packages match on (ships, type, role)**. Ten remain, all of them the type/size
 turnover above or a stock slot the reference reads from state we cannot yet see.
 
+### A135. The port's mission builder: where the ship count is stored, and what the variant is
+
+A read of the external port's `mission_create.c` and `script_helpers2.c` (German
+TACTCOM image — auxiliary, so structure only) fills in the chain between the
+selector and the emitted `FLIGHT` line, and gives the variant a provenance we did
+not have.
+
+**The chain.** The record builder copies three template-entry bytes into the
+group in this order:
+
+| group field | from | meaning |
+|---|---|---|
+| `+0x00` | entry `+0x08` | aircraft type index |
+| `+0x01` | entry `+0x03` | **ship count** |
+| `+0x02` | entry `+0x09` | flight role (mode) |
+| `+0x03` | — | zero, i.e. `OK` |
+
+and the 10-byte entry is filled as `entry[0] = 1`, `entry[9] = mode`,
+`entry[3] = entry[2] = selector(...)`. So the ship count is decided once, in the
+slot record, and is never recomputed when ships are attached — the attachment
+step simply takes up to `group+0x01` ships from the pool and complains
+("NB ships too low") if the pool is short. That is the opposite of shrinking the
+flight to fit the pool, which is what our generator does today.
+
+**The class shortcuts are stronger than A131's table suggests.** Both selectors
+test the class *before* the role switch:
+
+* narrow (cap 4): class `0x15`, `0x19` or `2` → `4`, whatever the role is;
+* wide (cap 6): class `0x15` → `4`; class `0x19` or `2` → `6`, whatever the role.
+
+Only classes outside that set reach the per-role table, so a "4-ship escort" or a
+"6-ship anti-ship flight" can be a class artefact rather than a role decision.
+
+**Where the variant comes from.** In the port the variant is not a side, a type or
+a class: it is a **list index**. `fold_list_kinds_c02ec` walks
+`j = 0 .. count(list) - 1` (count from the linked-list counter `0xbc5d0`) and
+calls `fold_slot_nodes_c03b4(..., j, ...)`, which builds the slot record with
+`create_slot_record_fc0ec(j, kind)` — the variant is `j`. The same routine passes
+a separate, explicitly **1-based slot number** (`i + 1`) into the per-slot helper
+`0xfb87c`. This matches A132's finding that the reference's flag arrives from a
+loop, and it narrows it to an ordinal rather than a counter of drawn packages.
+
+**Consequence for the reference build.** In the reference the same value is used
+as both variant and divisor (A132), so it cannot be 0: a zero divisor in the
+`sel == 2` branch would fault, and the bench shows that branch is live. The
+port's 0-based `j` and its separate 1-based slot number therefore suggest the
+reference's returned value is the **1-based slot ordinal**. That is a testable
+prediction: the flag should stay small, start at 1 and repeat for the same slot
+across later packages.
+
+**A second hypothesis worth testing at the same time.** A131 already recorded that
+the captured NATO packages reproduce *exactly* under variant 0 with divisor 1 —
+which forces `V` to equal the captured ship count, i.e. `V <= 6`. That is
+incompatible with the ground-roster reading (12–24 elements) and fits a
+**taskable-slot count** instead: `ships = clamp(V, 2, 4)` (NATO) or `clamp(V, 2,
+6)` (Russian) with the flag at 1. Read that way, every captured area's sizes form
+a non-increasing run (Vaernes 4,4,4; Orland 2,2,2; Gardemoen 4,4,2,2;
+Kristiansand 6 then 2), which the roster reading never managed. So the model is
+probably right and only the *thing being counted* is wrong. This is a hypothesis
+to measure, not a rule.
+
+The port and the reference also disagree on two wide-variant entries (the port's
+wide table gives `sel 0 -> 2`, `sel 11 -> 4/6` where the reference gives 4 and 6,
+and its role-1 row differs). Our A131 table stays authoritative for the reference
+build; the port's value is in the chain and the variant provenance above.
+
+What this does **not** settle: the port's slot path passes a zero divisor and a
+null list, i.e. its GUI builder never evaluates the division at all, so the
+reference's campaign-side divisor is still only known from our own disassembly.
+`[record + 0x10]` in `0xbe388` remains the missing link, and A132's option 1
+(three reads inside the tasking loop) is still the cheapest way to close it.
+
+#### Measured invariant: one target member per ship
+
+The port calls the 0x15-byte records at group `+0x51` **target members** and reads
+them from `LEAD`/`TWO`/… rows. Counting those rows in the capture settles a
+question the composition metric could not see: a strike flight carries
+**exactly one member per ship**, in all 28 packages (4 ships → `LEAD`…`FOUR`,
+6 → `LEAD`…`SIX`, 2 → `LEAD`/`TWO`). When an installation has fewer distinct
+element types than ships the list repeats — Albuskjell's two-ship package lists
+`OILRIGS` twice.
+
+Our emitter capped the list at `min(ships, elements)`, so it wrote a single row
+for a two-ship oil-rig package. Fixed to always emit `ships` rows, cycling the
+element list; `scripts/parity-score.py` now reports both the per-package match
+(23/28, the residual being the same five ship-size packages) and the invariant
+(28/28).
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime

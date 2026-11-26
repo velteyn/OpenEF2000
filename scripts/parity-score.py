@@ -196,6 +196,55 @@ def cmp_composition(cap, gen):
     return ok, len(keys), diffs
 
 
+SLOT_LABELS = {"LEAD", "TWO", "THREE", "FOUR", "FIVE", "SIX"}
+
+
+def target_members(path):
+    """Strike packages with their flight size and TARGET_AREA member count."""
+    out = {}
+
+    def flush(cur):
+        if cur and cur["ships"] is not None and cur["key"][2] is not None:
+            out[cur["key"]] = (cur["ships"], cur["members"])
+
+    cur = None
+    for line in read_lines(path):
+        m = MISSION.match(line)
+        if m:
+            flush(cur)
+            cur = {"key": (m.group(2), m.group(3), None, int(m.group(6))),
+                   "ships": None, "members": 0}
+            continue
+        if cur is None:
+            continue
+        t = line.split()
+        if not t:
+            continue
+        if t[0] == "FLIGHT" and len(t) > 3 and t[3] == "STRIKE":
+            if cur["ships"] is None:
+                cur["ships"] = int(t[1])
+        elif t[0] == "TARGET_AREA":
+            mt = TARGET_AREA.match(line)
+            name = mt.group(2) if mt else t[-1].strip('"')
+            cur["key"] = (cur["key"][0], cur["key"][1], name, cur["key"][3])
+        elif t[0] in SLOT_LABELS:
+            cur["members"] += 1
+        elif t[0] == "ATTACK_PATTERN":
+            flush(cur)
+            cur = None
+    flush(cur)
+    return out
+
+
+def cmp_members(cap, gen):
+    a, b = target_members(cap), target_members(gen)
+    keys = set(a) & set(b)
+    same = sum(1 for k in keys if a[k][1] == b[k][1])
+    self_ok = sum(1 for k, v in b.items() if v[0] == v[1])
+    diffs = [(k, a[k], b[k]) for k in sorted(keys) if a[k][1] != b[k][1]]
+    return same, len(keys), self_ok, len(b), diffs
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("-")]
     if len(args) != 2:
@@ -256,6 +305,14 @@ def main():
     for key, want, got in cdiffs:
         print(f"  {key[0]} {key[1]} {key[2]} id{key[3]}: capture {want} gen {got}")
     ok &= cok == ctot2
+
+    mok, mtot, selfok, selftot, mdiffs = cmp_members(capmf, genmf)
+    print(f"target members {mok}/{mtot} packages match,"
+          f" {selfok}/{selftot} carry one per ship"
+          f"  {'MATCH' if mok == mtot and selfok == selftot else 'DIFF'}")
+    for key, want, got in mdiffs:
+        print(f"  {key[0]} {key[1]} {key[2]} id{key[3]}: capture {want} gen {got}")
+    ok &= mok == mtot and selfok == selftot
 
     print("== result:", "PASS" if ok else "FAIL")
     return 0 if ok else 1

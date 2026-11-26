@@ -2139,11 +2139,15 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     static const char* const kSlots[] = {"LEAD",  "TWO", "THREE",
                                                          "FOUR", "FIVE", "SIX"};
                     if (!target->elements.empty()) {
-                        const std::size_t n = std::min<std::size_t>(
-                            {target->elements.size(),
-                             static_cast<std::size_t>(std::max(ships, 1)), 6});
+                        // A strike flight always carries one target member per
+                        // ship: the captured Albuskjell package flies two ships
+                        // and lists OILRIGS twice, so the list repeats when the
+                        // installation has fewer distinct elements than ships.
+                        const std::size_t n = static_cast<std::size_t>(
+                            std::clamp(ships, 1, 6));
                         for (std::size_t i = 0; i < n; ++i) {
-                            const auto& element = target->elements[i];
+                            const auto& element =
+                                target->elements[i % target->elements.size()];
                             emit.addv(kSlots[i],
                                       {"TARGET", element_name(element.kind),
                                        "\"\"", Number(element.x),
