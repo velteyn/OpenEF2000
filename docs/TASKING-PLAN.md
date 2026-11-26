@@ -3165,6 +3165,25 @@ why the distribution is per-area, model-independent, and why nothing writes the
 field directly (the value may be recomputed from the damage count at write
 time, or through a pointer).
 
+### A72. The generation phases: a wrapper and a tally, no damage pass yet
+
+Disassembly of the phases called from `0x1000b973`:
+
+* `0x1000a3dc` is a three-call wrapper (`0x100a2a7c` with two string
+  pointers, then `0x100a5c0c`, then `0x1000c71c`) — read/initialise steps, not a
+  damage pass;
+* `0x1000c71c` **tallies**, it does not damage: it loops over the area count at
+  `0x120244`, sums words from `0x1a2f50(count*2)` into `0x120248`, and calls the
+  string routine again. That matches the known "side/victory evaluation"
+  between the two ground rosters;
+* `0x1000a3f8` initialises a record array from a fixed 3-dword template at
+  stride `0x19`.
+
+So the A71 hypothesis (difficulty-scaled initial damage) is **not** visible in
+these two phases. The remaining candidates in the tree are `0x10009190` (called
+with the area count) and whatever `0x1000c614`/`0x1000c79c` do — the per-area
+loop is most likely `0x10009190`.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
