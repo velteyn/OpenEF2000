@@ -3246,6 +3246,30 @@ not giving reko a usable address space for this binary.
 Neither decompiler has produced a parser body yet: reko cannot resolve calls,
 and retdec is not installed. The Unicorn replay remains blocked behind that.
 
+### A76. The timetable difference is +8 LANDING, -3 LAUNCH, -3 TAKE_OFF
+
+First measurable result in several turns. Comparing every `TIMESLOT` line of the
+reference capture with our generated campaign by action:
+
+| action | capture | ours | delta |
+|---|---:|---:|---:|
+| `TAKE_OFF` | 238 | 235 | **-3** |
+| `LAUNCH` | 42 | 39 | **-3** |
+| `LANDING` | 171 | 179 | **+8** |
+| total | 528 | 530 | +2 |
+
+(These totals count all timeslot rows; `parity-score`'s "rows" metric uses a
+narrower subset and reports 451 vs 453 — the same +2.)
+
+So the row gap is not a global off-by-two: we are **three flights short** on
+take-off and launch, and emit **eight surplus landings**. A flight that lands but
+never took off, three times over, plus five more landings without a matching
+departure, is the shape of the defect.
+
+Comparing by mission id is not useful — our mission numbering differs from the
+capture's (extras cluster at 485+, missing at 494+), so the comparison must key
+on `(side, role, target)` or on the flight's base and wave.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
