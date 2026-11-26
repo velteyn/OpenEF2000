@@ -3011,6 +3011,36 @@ write.
 linearly through MCP, locate the value field in the text, then arm the value
 watch on that address. The instruction that writes it is the patcher.
 
+### A66. The reference write stop: same staging behaviour, and a truncated run
+
+`BPINT 21 40` on the reference build, generation running:
+
+```
+ 1 eax=00004080 ecx=    0 edx=0FFFE9D0     (zero-length write, stack)
+ 2 eax=00004042 ecx=    0 edx=01A882C0     (the campaign write site)
+buffer with SSNAME: none
+ConnectionError: DOSBox-X closed the control channel
+```
+
+So the reference build reproduces the aux build's behaviour exactly at this
+point: the campaign write arrives at `AL=0x42` with `ECX=0` and a heap pointer,
+and the 4 KB at that pointer contains **no** text — the staging-buffer result of
+A47, now confirmed on the correct binary.
+
+The run then died on the next resume (the control channel closed), so the
+following stops and the post-write state were not observed.
+
+**Implication.** Reading the destination buffer at the interrupt is useless on
+either build. Two viable routes remain:
+
+1. stop **before** the write (a breakpoint in the generation phase, or the
+   `SSNAME` format-string watch is dead, so use a phase entry), scan the guest
+   linearly for the campaign text (`SSNAME "Vaxjo"` with a final value), and
+   watch that address while generation completes — the patcher writes it there;
+2. skip the buffer entirely: since the text exists on disk after the run, scan
+   memory *after* generation for the same text and use its address as the
+   anchor in a fresh run, where the watch is armed from the start.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
