@@ -3509,6 +3509,36 @@ one more dataset: another capture with different port stock (`fixedclock-1` has
 a different seed) gives a third and fourth instance of mixed versus single-type
 bases to test against.
 
+### A86. The second capture kills the escort hypothesis; supply stock is the invariant
+
+`fixedclock-1` (different seed, turn 2) gives a second constraint set:
+
+| idx | base | convoys | field | SUPPLY | TANKER | escorts |
+|---|---|---:|---:|---:|---:|---|
+| 71 | Helsingor | 3 | 32743 | 6 | 12 | LEANDER 12 |
+| 72 | Muros | 3 | 32743 | 6 | 12 | LEANDER 12 |
+| 73 | Inverness | **1** | 32759 | **12** | 12 | LEANDER **12** |
+| 74 | Baltiysk | 2 | 32751 | 6 | 12 | UDALOY 36, KIROV 12, SLAVA 18, NEUTRASHIMY 6 |
+| 75 | nayyanmar | 2 | 32751 | 6 | 12 | UDALOY 12, KIROV 12, SLAVA 18, NEUTRASHIMY 6 |
+| 76 | Archangelsk | 2 | 32751 | 6 | 12 | UDALOY 12, KIROV 12, SLAVA 18, NEUTRASHIMY 6 |
+
+**A84's escort hypothesis is dead:** Inverness has full escort stock here
+(LEANDER 12) and still gets **one** convoy. What is constant across *both*
+captures is its **`SUPPLY_SHIP` 12** against 6 everywhere else — and its counter
+32759 (one convoy) against 32743 (three).
+
+Two further facts from this dataset:
+
+* the split is **not** seed-invariant — Baltiysk drops from 3 to 2 — so it is a
+  function of state, and any rule must explain both values;
+* the Russian ports carry **four** escort types against NATO's two, which is the
+  only structural difference consistent with Russian 2 versus NATO 3 at equal
+  supply stock.
+
+So the count tracks supply stock (12 -> 1, 6 -> 2 or 3) and, at equal stock, the
+side's escort-type breadth. No rule tested so far fits both captures, and the
+second dataset is now the arbiter.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
