@@ -3714,6 +3714,29 @@ Both counts moved by one in the right direction; the total is unchanged. The
 remaining 7-landing surplus means the *collision* model still differs: the
 capture keeps 67 takeoffs that share a landing row, ours 58.
 
+### A93. The landing-collision model: skip-if-taken is far too aggressive
+
+Hypothesis from A92: the capture shares landing rows across more takeoffs (67
+against our 58), so a landing whose slot is taken should be **dropped** rather
+than pushed to the next free row.
+
+Implemented and measured:
+
+| model | `LANDING` | total rows |
+|---|---:|---:|
+| first-free-row (baseline) | 178 | 456 |
+| skip-if-occupied | **98** | 376 |
+| capture | **171** | **451** |
+
+Dropping is far too aggressive, so the truth is neither model: the capture keeps
+171 landings for 238 takeoffs (71 shared), between our 178 (58 shared) and the
+98 (140 shared). Reverted; baseline restored at 456 rows.
+
+**Conclusion.** The collision rule cannot be inferred from the totals alone —
+both extremes are wrong and the middle has no obvious knob. It needs the
+scheduler's actual placement code, which is the same blocked toolchain problem as
+the value patcher: retdec not installed, reko resolving no calls.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
