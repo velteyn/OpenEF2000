@@ -3484,6 +3484,31 @@ So the count looks like a function of the base's ship-type mix, not a single
 total, and the six-base table is now the constraint set to test candidates
 against.
 
+### A85. Five type-mix rules tested; none fits all six bases
+
+Candidate rules evaluated offline against the six-base constraint table:
+
+| rule | Helsingor | Muros | Inverness | Baltiysk | nayyanmar | Archangelsk |
+|---|---|---|---|---|---|---|
+| want | 3 | 3 | 1 | 3 | 2 | 2 |
+| `min escort / 2` | 3 | 3 | 1 | 3 | **3** | **3** |
+| `sum escorts / 8` | 1 | 1 | 1 | 3 | 3 | 3 |
+| `sum escorts / 16` | 1 | 1 | 1 | 1 | 1 | 1 |
+| `(supply+tanker) / 8` | 2 | 2 | **3** | 2 | 2 | 2 |
+| number of escort types | 1 | 1 | 1 | 1 | 3 | 3 |
+
+`min escort / 2` is closest — right on four bases — and fails only on the two
+Russian ports with **mixed stock** (12/12/7), where it predicts 3 and the capture
+says 2. Both mixed ports are identical, so the discriminator is the stock's
+*shape*: a base with several escort types yields fewer convoys than its smallest
+type alone suggests, which points at a complete-set requirement (a convoy needs
+one of each type) rather than a scalar total.
+
+That single pair is now the whole remaining question, and it can be settled by
+one more dataset: another capture with different port stock (`fixedclock-1` has
+a different seed) gives a third and fourth instance of mixed versus single-type
+bases to test against.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
