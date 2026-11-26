@@ -2462,6 +2462,68 @@ int main(int argc, char** argv) {
                 }
                 return !declared.empty();
             }());
+            check("strike packages fly one to three flights", [&] {
+                ef::GenSettings s;
+                s.seed = 1795287667u;
+                s.difficulty = 6;
+                s.world_status = {0, 0, 0, 0};
+                s.between_draws = 9;
+                s.data_dir = data;
+                ef::GeneratedCampaign c;
+                std::string e;
+                if (!ef::generate_campaign(scenario, &state, table, s, &c, &e))
+                    return false;
+                int flights = 0;
+                bool in_strike = false;
+                int packages = 0;
+                bool ok = true;
+                for (const auto& l : c.missions.lines) {
+                    if (l.keyword == "MISSION" && l.args.size() >= 7) {
+                        in_strike = l.args[0] != "GBASED" &&
+                                    (l.args[2] == "AF_KILL" ||
+                                     l.args[2] == "INTERD" ||
+                                     l.args[2] == "SEAD");
+                        if (in_strike) {
+                            ++packages;
+                            const int n = std::stoi(l.args[6]);
+                            if (n < 1 || n > 3) ok = false;
+                            flights = 0;
+                        }
+                    } else if (in_strike && l.keyword == "FLIGHT") {
+                        ++flights;
+                        if (l.args.size() >= 1) {
+                            const int ships = std::stoi(l.args[0]);
+                            if (ships < 1 || ships > 6) ok = false;
+                        }
+                    }
+                }
+                return ok && packages > 0;
+            }());
+            check("SEAD packages fly three flights", [&] {
+                ef::GenSettings s;
+                s.seed = 1795287667u;
+                s.difficulty = 6;
+                s.world_status = {0, 0, 0, 0};
+                s.between_draws = 9;
+                s.data_dir = data;
+                ef::GeneratedCampaign c;
+                std::string e;
+                if (!ef::generate_campaign(scenario, &state, table, s, &c, &e))
+                    return false;
+                bool in_sead = false;
+                bool ok = true;
+                int sead = 0;
+                for (const auto& l : c.missions.lines) {
+                    if (l.keyword == "MISSION" && l.args.size() >= 7) {
+                        in_sead = l.args[0] != "GBASED" && l.args[2] == "SEAD";
+                        if (in_sead) {
+                            ++sead;
+                            if (std::stoi(l.args[6]) != 3) ok = false;
+                        }
+                    }
+                }
+                return ok && sead > 0;
+            }());
             check("landings never outnumber flights", [&] {
                 int land = 0, flights = 0;
                 ef::GenSettings s;

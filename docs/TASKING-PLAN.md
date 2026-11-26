@@ -4577,6 +4577,42 @@ registers carry which arguments at each call), not another tool run.
 
 No parity change this turn.
 
+### A118. Signature recovery: the request builder is the capture path
+
+Manual call-site analysis of the request builder `0x100f96f0`:
+
+| caller | stack arg pushed | read as |
+|---|---|---|
+| `0x100bde35` | `$0x15` (21) | `CAPTURE_BASE` |
+| `0x100bdf99`, `0x100bdfb6` | `$0x15` | `CAPTURE_BASE` |
+| `0x100be528` | `$0x17` (23) | `SEA_KILL` |
+| `0x100bcc78` | (capture path, same block) | `CAPTURE_BASE` |
+
+So that builder serves the capture and sea-kill mission types, not the strikes —
+A113's three passes describe *its* output shape, but the strike compositions come
+from a different caller of the mission builder, and those callers pass flag bytes
+(0/1) rather than a type.
+
+The target's size hints do not explain the package sizes either: element/label
+counts are 31 (Vaernes), 32 (Orland), 30 (Bodo), 32 (Rygge), 30 (Kristiansand),
+while the captured strike sizes are 4, 2, 4, 6 and 6/2. Same counts, different
+sizes.
+
+#### New regression tests
+
+Four invariants derived from the capture are now pinned in `--campaign-selftest`
+on the replay path, all passing:
+
+| check | status |
+|---|---|
+| every declared flight gets one takeoff row | ok |
+| landings never outnumber flights | ok |
+| strike packages fly one to three flights (1–6 ships each) | ok |
+| SEAD packages fly exactly three flights | ok |
+
+These protect the exact ground/mission/base matches from silent regressions while
+the sizing rule stays open.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
