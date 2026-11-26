@@ -2698,6 +2698,41 @@ runtime. That is a bounded, documented limitation rather than a modelling
 error, and it does not affect ground types or values, the two largest
 remaining deltas.
 
+### A56. The MCP server was the reason no scripted run could reach the menu
+
+Every automated attempt to generate a campaign by injecting keys failed, and
+the cause was the MCP server, not the game or the addresses.
+
+| defect | effect |
+|---|---|
+| `RunOnEmulationThread` left a timed-out command **queued** | keys and screenshots fired seconds later, at arbitrary moments |
+| `MAPPER_InjectKey` failure was reported as "no such key binding" | really "the emulation thread did not answer in 2 s", so callers could not tell |
+| key press and release were two separate 2 s requests | a press whose release timed out left the key logically **down** |
+| screenshot arm used a 2 s budget | the first screenshot poisoned the queue for the rest of the run |
+
+Fixed in the fork: a timed-out command is **withdrawn** from the queue
+(`ok`/`cancelled`/`timeout`), budgets are 10 s, key injection holds 80 ms,
+retries the release and then idles 120 ms, and unknown names are reported
+separately from timeouts. Verified: five consecutive screenshots and five keys
+in one run, each with `released: true`.
+
+With that, the menu is reproducible: **`c`** (Campaign submenu) -> **`n`**
+(Start New Campaign) -> **`enter`** (accept level settings) shows
+`Generating Campaign...` and writes `CAMPAIGN.CG` (measured: a 1 009 721-byte
+turn-2 campaign). Clicks and arrow keys do nothing in these menus; the game
+takes hotkeys.
+
+Two negative results from the same runs, worth keeping:
+
+* the `ss` name registry is **empty at the main menu and during campaign
+  generation** (`0x47fa14` reads zero), so `TARGET_AREA_DATA` — and therefore
+  the per-area element count — is only loaded when a **mission** loads;
+* the SSNAME writer at `0xc0bf4` never executed during a full generation, the
+  same dead-code result as the `MOB GB` writer (A43).
+
+So the element counts need a mission load before they can be read, which is a
+larger automation step than campaign generation.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
