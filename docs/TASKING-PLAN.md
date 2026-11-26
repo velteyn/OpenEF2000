@@ -3789,6 +3789,35 @@ Two conclusions:
 So the target is the slot count per area (the defence-group rule), applied to
 ~66 areas, not the class table.
 
+### A96. Per-area totals are exact; only the AA/base split differs, usually by one
+
+Comparing AA and base counts per area between the capture and our output:
+
+```
+(AAdiff, basediff) -> count
+(-1, +1) 12     (+1, -1) 19
+(-2, +2)  9     (+2, -2)  9
+(-3, +3)  3     (+3, -3)  1
+(+3, +1)  1
+```
+
+54 areas differ, and in every case except two the differences are **equal and
+opposite** — the area's total unit count is exactly right, only the number of
+air-defence slots is off, by one in 31 of the 54 areas.
+
+Examples:
+
+| area | type | capture AA/base | ours AA/base |
+|---|---:|---|---|
+| `103,159` | 41 | 12 / 12 | 11 / 13 |
+| `111,56` | 204 | 5 / 5 | 4 / 6 |
+| `118,67` | 42 | 15 / 9 | 16 / 8 |
+| `158,234` | 45 | 10 / 14 | 11 / 13 |
+
+So the roster **size** rule is right, and the error is the per-area AA slot
+count — a rounding or remainder question inside our own slot computation, not a
+class table and not the type draw.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
