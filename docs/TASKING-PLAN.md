@@ -2962,6 +2962,28 @@ DOSBox-X's `BPM` (memory breakpoint on write) does exactly this, and the value
 watch patch (A37/A42) can log the writer's registers. That turns "which code
 writes the value" into a single observed instruction instead of a search.
 
+### A64. Area names are not where the record hunt assumed
+
+Attempting to locate an area record at runtime by its name failed, and the
+negative result is informative:
+
+| searched | `Vaxjo` | `Kristiansand` | `Rygge` |
+|---|---|---|---|
+| reference image (0x10000000 + 8 MB) | absent | absent | present at `0x10186194` |
+| physical 0–64 MB dump | absent | absent | — |
+
+So the target table's names are **not** static image data and **not** in the
+first 64 MB: the table is loaded at run time into the extender's address space
+above the region we have dumped. (`Rygge` appearing in the image is a model or
+text fragment, not the area name.)
+
+**Consequence.** The record cannot be found by name without scanning an
+unbounded address space. The cheaper handle is the writer itself: its format
+string is at `0x1018c11c`, and the value watch (A37/A42) can be armed on that
+address. If it fires during generation we get `EBX` = the record (and the
+traceback), which yields `record+0x32` directly; if it does not fire, the
+writer is dead on the reference build too, which would finally settle A43.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
