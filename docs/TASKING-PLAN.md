@@ -3865,6 +3865,22 @@ That leaves two possible sources for the capture's damage, both outside this
 tree: the input state file, or a separate statistics file (`campstat.cg`, whose
 loader is at `0x583xx`). The next probe is that loader, not the generator.
 
+### A99. campstat region decompiled, but the wrong entry was selected
+
+retdec on `0x10057000-0x1005c000` with `--raw-entry-point 0x100583ba` succeeded
+(`rc=0`, 5 913 lines), but the parser call at `0x583ba` is **not** in the output:
+retdec treated the entry as the function start, so it decoded
+`0x100583ba-0x1005843e` only — a small mode dispatcher (`g1 == 6` → one of three
+functions, `g3/g6` bit twiddling, `0x1a49dc` write).
+
+That is why no `0x1f83c` call appears. The campstat call sits in the function that
+*contains* `0x5838e-0x583ba` (pushes plus `call 0x1f83c`), which starts below the
+entry point chosen.
+
+Next invocation: `--raw-entry-point 0x100582f0` with
+`--select-ranges 0x100582f0-0x10058440`, so the whole caller is decoded and the
+call's arguments — including which file name is loaded — become visible.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
