@@ -94,6 +94,21 @@ from that description. If you worked from a disassembly, say so in the
 provenance section of the specification, and keep the description at the level
 of facts.
 
+**Someone else's decompilation** (for example a public "recovered source"
+project) is a third party's expression of the original, not a neutral
+reference. It may be read for facts and used to form hypotheses, but:
+
+- facts taken from it must be **confirmed against this project's own evidence**
+  (our disassembly of our reference build, or a capture of the running game)
+  before they enter a specification or the engine;
+- no code, comment, name list or table may be copied or closely transliterated
+  from it;
+- it is never vendored into this repository; keep such material outside the
+  tree, and record the source and the date it was consulted.
+
+Its value is corroboration and vocabulary, not authorship: what the code does is
+a fact about the original, the way it is written belongs to whoever wrote it.
+
 ## Code contributions
 
 ### Style
