@@ -3334,6 +3334,30 @@ these ship totals, with the capture's 3/3/1 split for NATO. Since the ships are
 byte-identical, this is a pure allocation rule and should be derivable from the
 capture alone.
 
+### A79. Convoys are identified by field 14, but the ids are generated
+
+The capture's `MOB SH` records carry a convoy id in **field 14**: exactly seven
+values per side (492–498), eight ships each, with 112 ships at `-1` (unassigned).
+That is where the count comes from — not the position.
+
+Implemented the grouping by that field and measured:
+
+| grouping | NATO convoys | RUSSIAN | timeslot rows |
+|---|---:|---:|---:|
+| position, `max(1,(ships+15)/30)` (baseline) | 6 | 7 | **453** |
+| record field 14 | 4 | 7 | **447** (worse) |
+
+So the ids in the *capture* are not the ids in our input: `CONFLICT.CG` yields
+only four distinct NATO values. The convoy ids are therefore **assigned during
+generation** — the capture's 3/3/1 split is an output of the generator, not
+carried data.
+
+Reverted: baseline is back to 453 rows, no regression left in the tree.
+
+Next: recover the id-assignment rule. With identical ships, the generator must
+walk the ships in some order and hand out seven ids per side, producing the
+capture's 3/3/1 split over positions holding 54, 54 and 60 ships.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
