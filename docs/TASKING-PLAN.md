@@ -5047,6 +5047,39 @@ This reproduces the captured NATO packages exactly under variant 0 with divisor
   different source (campaign state or `campstat.cg`), not from geometry code.
 
 
+### A132. The variant/divisor flag is threaded, not constant
+
+Tracing the selector's `EBP` input downward from the call site:
+
+| hop | what happens |
+|---|---|
+| `0xf96f0` | `movzbl 0x24(%esp),%ebp` → `mov %ebp,%ebx`; so variant = divisor = the builder's second argument |
+| `0xbcbcc` | receives it as `param_2` (DX) and passes it to the builder |
+| `0xbcd6c` | `movswl %dx,%edx` after calling `0xba5e0`, whose high return word is just its own EDX |
+| `0xba620` | the value arrives as EDX; the call site at `0xba7a2` sets it from `movswl %ax,%edx`, i.e. the low word of **`0xbe388`'s return** |
+| `0xbe388` | returns `[loop record + 0x10]`, a per-iteration value, not a constant |
+
+So the variant is a value computed inside the tasking loop, not a side constant or a
+mission-type byte. It reaches the selector through five functions unchanged.
+
+What this rules out: "variant = side", "variant = mission type", "variant = target
+class". What it leaves: a loop-derived counter that likely comes from the same
+structure that supplies the package count.
+
+#### Two ways forward
+
+1. **Finish the trace**: `0xbe388` returns `record+0x10`; identifying which record
+   and what populates `+0x10` is another two or three reads, all inside the tasking
+   loop that `0xaf120` drives.
+2. **Invert from the capture**: the selector is now fully known, so each captured
+   package's `(role, ships)` pair constrains `(variant, divisor, valid)`. WW 4
+   implies variant 1; WW 2 implies variants 2–5. That narrows the flag per package
+   without more disassembly, and whichever candidate keeps `valid` consistent
+   across all 28 packages is the answer.
+
+The second is cheaper and falsifiable; the first is definitive. Both are now
+tractable because the selector table itself is no longer in doubt.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
