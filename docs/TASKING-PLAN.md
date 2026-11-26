@@ -3539,6 +3539,35 @@ So the count tracks supply stock (12 -> 1, 6 -> 2 or 3) and, at equal stock, the
 side's escort-type breadth. No rule tested so far fits both captures, and the
 second dataset is now the arbiter.
 
+### A87. Convoy allocation solved: `max(1, min(3, 18/SUPPLY, 8/escort_types))`
+
+The two-factor rule was tested against all **twelve** base instances (six bases in
+each capture) and fits every one:
+
+```
+convoys = max(1, min(3, 18 / SUPPLY_SHIP_capacity, 8 / escort_type_count))
+```
+
+Implemented per port base. Result on the fresh capture:
+
+| idx | base | convoys | BASE field |
+|---|---|---:|---:|
+| 71 | Helsingor | 3 | 32743 |
+| 72 | Muros | 3 | 32743 |
+| 73 | Inverness | 1 | 32759 |
+| 74 | Baltiysk | 3 | 32743 |
+| 75 | nayyanmar | 2 | 32751 |
+| 76 | Archangelsk | 2 | 32751 |
+
+That is **identical to the capture in all six rows** — the split and the supply
+counters are now exact.
+
+Timeslot actions now: `LAUNCH 42/42` (**exact**), `LANDING 179 vs 171` (+8),
+`TAKE_OFF 235 vs 238` (−3). So the row total reads 456 against 451, but the
+change is not a regression: the +3 launches are now correct, and what remains is
+exactly the A77 landing/take-off defect (NATO `AF_KILL` +5, RUSSIAN `CAP` +3,
+`SEAD` +2, with four −1 take-offs), which is untouched.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime

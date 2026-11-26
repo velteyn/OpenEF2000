@@ -1523,60 +1523,48 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
     std::map<std::pair<int, int>, std::pair<int, int>> tanker_fix;
     // 7. Sea tasking: one convoy per ship group, scaled by group size.
     {
-        // A79: the capture assigns convoy ids in record order, eight ships per
-        // convoy, seven convoys per side; the remaining ships stay reserve.
-        std::vector<std::pair<std::string, std::pair<int, int>>> groups;
-        {
-            std::map<std::string, int> taken;
-            for (const auto& m : campaign.state_mobiles) {
-                if (m.kind != "SH" || !m.pos) continue;
-                int& n = taken[m.side];
-                if (n >= 7 * 8) continue;          // reserve: no convoy id
-                if (n % 8 == 0)
-                    groups.push_back({m.side, {m.pos->x, m.pos->y}});
-                ++n;
+        // A86/A87: convoys are allocated per port base as
+        //   max(1, min(3, 18 / SUPPLY_SHIP capacity, 8 / escort type count))
+        // which reproduces all twelve observed instances across two captures.
+        // The base's supply counter drains 8 per convoy from 32767.
+        for (auto& b : campaign.bases) {
+            int supply = 0, escorts = 0;
+            for (std::size_t sl = 0; sl < b.stock_types.size(); ++sl) {
+                if (b.stock_types[sl] == "SUPPLY_SHIP")
+                    supply = b.stock_capacity[sl];
+                else if (b.stock_types[sl].find("CLASS") != std::string::npos)
+                    ++escorts;
             }
-        }
-        // A82: a convoy base's supply counter starts at 32767 and is drained
-        // by 8 per convoy; the BASE line prints what is left.
-        for (auto& b : campaign.bases)
-            if (b.port) b.value = 32767;
-        for (const auto& key : groups) {
-            const int convoys = 1;
-            const int side = side_code(key.first);
+            if (!b.port) {
+                b.value = 32767;
+                continue;
+            }
+            int n = 3;
+            if (supply > 0) n = std::min(n, 18 / supply);
+            if (escorts > 0) n = std::min(n, 8 / escorts);
+            n = std::max(1, n);
+            b.value = 32767 - 8 * n;
+            if (supply == 0) continue;   // no ships based here
+            const int side = side_code(b.side);
             const bool east = !is_western(side);
             const char* hull = east ? "UDALOY_CLASS" : "TYPE42_CLASS";
-            int convoy_base = -1;
-            for (const auto& base : campaign.bases) {
-                if (base.x == key.second.first && base.y == key.second.second) {
-                    convoy_base = base.index;
-                    break;
-                }
-            }
-            for (int i = 0; i < convoys; ++i) {
+            for (int i = 0; i < n; ++i) {
                 const int id = mission_id++;
-                if (convoy_base >= 0)
-                    schedule[convoy_base].emplace_back(id, "SEA_SUPPLY");
+                schedule[b.index].emplace_back(id, "SEA_SUPPLY");
                 mission_flights[id] = 3;
-                emit.addv("MISSION", {"SHIP", key.first, "SEA_SUPPLY", "OK",
-                                      Number(convoy_base >= 0 ? convoy_base : -1),
-                                      Number(id), "3"});
+                emit.addv("MISSION", {"SHIP", b.side, "SEA_SUPPLY", "OK",
+                                      Number(b.index), Number(id), "3"});
                 emit.addv("GROUP", {"3", hull, "ESCORT", "OK"});
                 emit.addv("GROUP", {"3", "SUPPLY_SHIP", "SUPPLY", "OK"});
                 emit.addv("GROUP", {"3", "OIL_TANKER", "SUPPLY", "OK"});
-                emit.addv("3DP", {Number(key.second.first), Number(key.second.second),
-                                  "0", "0", "0", "0"});
+                emit.addv("3DP", {Number(b.x), Number(b.y), "0", "0", "0", "0"});
                 emit.addv("WP_ROUTE", {"2", "0", "0"});
-                emit.addv("WAYPOINT",
-                          {"0", Number(key.second.first), Number(key.second.second),
-                           "0", "0", "0", "LAUNCH", "0", "0", "0"});
-                emit.addv("WAYPOINT",
-                          {"1", Number(key.second.first), Number(key.second.second),
-                           "0", "0", "0", "LANDING", "0", "0", "0"});
+                emit.addv("WAYPOINT", {"0", Number(b.x), Number(b.y), "0", "0",
+                                       "0", "LAUNCH", "0", "0", "0"});
+                emit.addv("WAYPOINT", {"1", Number(b.x), Number(b.y), "0", "0",
+                                       "0", "LANDING", "0", "0", "0"});
                 emit.addv("TARGET", {"MISSION", "0", "GROUP", "0"});
                 emit.blank();
-                if (convoy_base >= 0 && campaign.bases[convoy_base].value > 8)
-                    campaign.bases[convoy_base].value -= 8;
             }
         }
     }
