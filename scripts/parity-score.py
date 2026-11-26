@@ -161,6 +161,41 @@ def cmp_strikes(cap, gen):
             base_ok, dict(missing), dict(extra))
 
 
+def composition(path):
+    """Flight lists of strike packages, keyed by (side, role, target, id)."""
+    out = {}
+    cur = None
+    for line in read_lines(path):
+        m = MISSION.match(line)
+        if m:
+            cur = {"key": (m.group(2), m.group(3), None, int(m.group(6))),
+                   "flights": []}
+            continue
+        if cur is None:
+            continue
+        t = line.split()
+        if not t:
+            continue
+        if t[0] == "FLIGHT":
+            cur["flights"].append((int(t[1]), t[2], t[3]))
+        elif t[0] == "TARGET_AREA":
+            mt = TARGET_AREA.match(line)
+            name = mt.group(2) if mt else t[-1].strip('"')
+            cur["key"] = (cur["key"][0], cur["key"][1], name, cur["key"][3])
+            if cur["key"][1] in STRIKE_ROLES:
+                out[cur["key"]] = cur["flights"]
+            cur = None
+    return out
+
+
+def cmp_composition(cap, gen):
+    a, b = composition(cap), composition(gen)
+    keys = set(a) & set(b)
+    ok = sum(1 for k in keys if a[k] == b[k])
+    diffs = [(k, a[k], b[k]) for k in sorted(keys) if a[k] != b[k]]
+    return ok, len(keys), diffs
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("-")]
     if len(args) != 2:
@@ -214,6 +249,13 @@ def main():
         print("  missing:", sorted(missing.items()))
     if extrak:
         print("  extra:", sorted(extrak.items()))
+
+    cok, ctot2, cdiffs = cmp_composition(capmf, genmf)
+    print(f"strike composition {cok}/{ctot2} packages exact"
+          f"  {'MATCH' if cok == ctot2 else 'DIFF'}")
+    for key, want, got in cdiffs:
+        print(f"  {key[0]} {key[1]} {key[2]} id{key[3]}: capture {want} gen {got}")
+    ok &= cok == ctot2
 
     print("== result:", "PASS" if ok else "FAIL")
     return 0 if ok else 1

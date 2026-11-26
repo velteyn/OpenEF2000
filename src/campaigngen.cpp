@@ -1429,6 +1429,27 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                                      gm.x, gm.y));
         gm.area = it == area_at.end() ? -1 : it->second;
     }
+    if (std::getenv("OPENEF2000_DUMP_AREAS") != nullptr) {
+        // Diagnostic: how many ground elements each area owns, and how many of
+        // them are real defence units rather than the Bedford filler the
+        // generator interleaves. A strikepackage's attack list is drawn from
+        // these, so the split has to be visible when a target is scored.
+        std::vector<int> owned(campaign.areas.size(), 0);
+        std::vector<int> real(campaign.areas.size(), 0);
+        for (const auto& gm : campaign.mobiles) {
+            if (gm.class_id < 0 || gm.area < 0) continue;
+            if (gm.source >= state_mobiles.size()) continue;
+            ++owned[gm.area];
+            if (state_mobiles[gm.source].type != "BEDFORD_1") ++real[gm.area];
+        }
+        for (std::size_t a = 0; a < campaign.areas.size(); ++a) {
+            const auto& area = campaign.areas[a];
+            std::fprintf(stderr, "AREA\t%s\t%s\t%d\t%d\t%d\t%d\t%d\n",
+                         area.name.c_str(), area.side.c_str(),
+                         static_cast<int>(area.type), area.x, area.y,
+                         owned[a], real[a]);
+        }
+    }
 
     const NavCatalog nav = load_nav_catalog(settings.data_dir);
 

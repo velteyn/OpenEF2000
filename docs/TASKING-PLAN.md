@@ -5117,6 +5117,73 @@ So the composition is `ships = clamp(V / f, 2, 6)` with both inputs dynamic, plu
 escorts and SEAD flights sized elsewhere. That is the completed specification of
 A131 taken as far as the capture alone can drive it.
 
+### A134. The selector runs, and `V` is not the ground roster
+
+A133 reasoned from the capture. The bench now *executes* the selector on the
+reference image and confirms the shape of the rule:
+
+| role argument | ships for `V` = 0…20, `f` = 2 |
+|---|---|
+| STRIKE (2) | 2,2,2,2,2,3,4,5,6,6,6 at V = 0,2,3,4,5,6,8,10,12,16,20 |
+| ESCORT (0), WW (1), ANTI_SHIP (11) | flat tables, no `V` dependence |
+
+The call convention is also settled: the **area pointer arrives in ECX**, not on
+the stack. That single mistake is why earlier probes faulted at `0xf89b5` (the
+divide) with the numerator read from an unmapped address.
+
+Sweeping `f` gives exactly `ships = clamp(V // f, 2, 6)` with the division
+truncating:
+
+```
+f=1  V=1..6 -> V, then 6          (the 6 cap)
+f=2  V=6 -> 3, V=8 -> 4, V=10 -> 5, V=12 -> 6
+f=3  V=10 -> 3, V=12 -> 4, V=16 -> 5, V=20 -> 6
+f=5  V=20 -> 4                    (the 2 floor below V=10)
+```
+
+The counter it divides is the routine that walks the area's element array and
+keeps entries whose type is neither `0xff` nor `0xfe`, whose `+5` exceeds 50,
+whose `+6` is non-zero, and whose `+0x14` is below 4. The bench reproduces that
+count exactly for synthetic areas of 0–20 entries.
+
+**The obvious `V` is wrong.** Taking `V` to be the target area's ground groups
+(the defence units the roster attaches to a site) fails on four captured
+packages:
+
+| target | ground units | captured ships |
+|---|---|---|
+| Vaernes | 24 (12 real) | 4 |
+| Orland | 24 (12 real) | 2 |
+| Trondheim | 6 (5 real) | 4 |
+| Oppdal | 6 (4 real) | 6 |
+
+Two areas with identical rosters give 4 and 2; an area with four real units
+gives 6. So `V` is not a static property of the installation, which is what
+A133's third conclusion already implied. The bench can now measure `V` and `f`
+directly if it is fed live area records; reading them out of a running campaign
+is the next step, and it needs the DOSBox-X session rather than more
+disassembly.
+
+**What the capture does show** is that ship counts follow a per-base *type
+depletion* sequence, not a per-area count:
+
+| base | captured strike sequence |
+|---|---|
+| Rygge | EFA 4,4,4 → TORNADO 2,2,2 |
+| Molde | EFA 4,4 → HARRIER_GR6 4,4,2 |
+| Gardemoen | EFA 4,4,2,2 → F117A 2,2,2,2,2 |
+| Vaernes (ru) | SU35 6,6,6 |
+| Orland (ru) | SU35 6 → SU35 2 |
+
+The type turns over only when the previous type cannot field a package, and the
+size steps down to two before the turnover. Our generator already models that
+turnover but starts each type from the full ledger (Rygge EFA 38), so it flies a
+fourth EFA package where the capture has already switched to TORNADO.
+
+Composition is now a parity metric (`scripts/parity-score.py`): **18 of 28
+packages match on (ships, type, role)**. Ten remain, all of them the type/size
+turnover above or a stock slot the reference reads from state we cannot yet see.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
