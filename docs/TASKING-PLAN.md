@@ -4041,11 +4041,48 @@ time*, which is why their starts are irregular.
 cadence instead. That is the remaining row gap: route geometry plus the per-leg
 timing model, not the scheduler.
 
-### A105. Strike starts are independent draws, not a cadence
+### A105. The reproduction recipe was wrong: ground, value and missions match exactly
 
-The last five rows of the timetable difference live in the strike takeoff times.
-The capture's starts are irregular in a way that rules out every deterministic
-rule tried:
+Every earlier parity run in this session passed `--campaign-state` a path that
+did not exist and left `--campaign-turn` at its default of **2**. Both matter:
+
+* `generate_campaign` treats the run as a **regeneration** only when
+  `previous != nullptr || world_status[3] != 0`. A regeneration consumes three
+  clock draws before the ground stream; a first campaign does not. Passing no
+  state changes every subsequent draw.
+* `world_status[3]` is the turn byte the capture records, which is **0** for the
+  fresh capture.
+
+The correct invocation replays the previous campaign:
+
+```
+openef2000 --data <install> --campaign-generate <install>/CONFLICT.CG \
+  --campaign-seed 1795287667 --campaign-difficulty 6 --campaign-turn 0 \
+  --campaign-state <capture>/CAMPAIGN.CG --campaign-out <dir>
+```
+
+Result against the fresh capture:
+
+| metric | before | after |
+|---|---|---|
+| ground unit area mismatches | 471 | **0** (MATCH) |
+| value | 267/543 | 543/543 (MATCH) |
+| mission total | 730 vs 734 | **734 vs 734** (MATCH) |
+| role counts | — | MATCH |
+| timetable rows | 456 | **450** vs 451 |
+
+Two caveats, stated plainly:
+
+* the value match is a **replay** result — the generator does not compute the
+  value (A98), so loading the capture's own `CAMPAIGN.CG` carries it over. The
+  generation rule is still unidentified.
+* the ground roster **is** regenerated from scratch, so 0 mismatches is a real
+  match, and so is the exact mission total.
+
+### A106. Strike starts are independent two-minute draws
+
+With the recipe corrected, the last rows live in the strike takeoff times. Those
+starts are irregular in a way that rules out every deterministic rule tried:
 
 | base 2, capture | mission | package |
 |---|---|---:|
@@ -4056,37 +4093,49 @@ rule tried:
 | 07:20 | 710 | Orland 1 |
 | 07:28 | 711 | Orland 2 |
 
-Starting times are **not** a function of:
+Not a function of the target area (three Vaernes packages start 03:10, 05:14,
+05:50), the package index, the base (192 appears at bases 2 and 5), the mission
+id (a linear `a*id+b mod 480` fit hits 3 of 28), or the campaign RNG in id order
+(seven `next()` mappings, 60 000 offsets, no consecutive match). Every start is
+on the **two-minute grid** and spread over the block, which is what a uniform
+draw looks like.
 
-* the target area (three Vaernes packages start at 03:10, 05:14, 05:50);
-* the package index within a target (differences of 160, 126, 34 for Vaernes;
-  390, 8 for Orland);
-* the base (192 appears at bases 2 and 5);
-* the mission id (a linear `a*id+b mod 480` fit hits only 3 of 28 samples);
-* the campaign RNG in id order (seven `next()` mappings, 60 000 offsets, no
-  consecutive match).
+Implemented as one draw per strike mission, high half of the state, the same
+half the value draws use:
 
-Every start is on the **two-minute grid** and spread over the whole block,
-which is what a uniform draw over the block looks like. Implemented as
-`rng.range(240) * 2` per strike mission.
+```cpp
+preferred = ((rng.next() >> 16) % 240) * 2 + f * kSlotMinutes;
+```
 
-Measured effect, both captures:
+| draw variant | timetable rows (capture 451) |
+|---|---:|
+| wave cadence (before) | 456 |
+| `next() % 240 * 2` | 452 |
+| **`(next() >> 16) % 240 * 2`** | **450** |
+| `(next() >> 8) % 240 * 2` | 444 |
 
-| capture | before | after | capture value |
-|---|---:|---:|---:|
-| fresh (seed 1795287667) | 456 | **450** | 451 |
-| fixedclock (seed 829929601) | 456 | **449** | 450 |
+### A107. What is left on the primary capture
 
-Both are now within **one** row of the capture, down from five and six. The
-per-base identical count stays 24/32, so this is an aggregate-level match, not a
-row-for-row one: the exact draw order is still unknown.
+With the correct recipe the diff is one row and three bases:
 
-### A106. Flight-count gap is stock, not scheduling
+```
+ground 0   value 543/543 (replay)   missions 734/734   roles MATCH
+timeslot rows 450 vs 451
+strike packages 28/28, missing 0, extra 0, bases 25/28
+```
 
-`TAKE_OFF` is 236 against the capture's 238 because two flights are never
-created: `AF_KILL` declares 30 flights against 31 and `INTERD` 17 against 18.
-Adding them would push the total to 452, so the remaining row has to come from
-a landing that the capture shares and we do not.
+Per-role flight comparison:
+
+| role | flights cap/ours | takeoffs | landings |
+|---|---|---:|---:|
+| `AF_KILL` | 31 / 30 | 31 / 30 | 22 / 24 |
+| `INTERD` | 18 / 17 | 18 / 17 | 17 / 16 |
+| `SEAD` | 6 / 6 | 6 / 6 | 4 / 6 |
+| everything else | equal | equal | equal |
+
+So two flights are missing (`AF_KILL` one, `INTERD` one) and three extra landings
+survive. Mission ids align one-to-one; the residual is flight allocation inside a
+package plus a few base assignments (711, 731, 733).
 
 ## B. Turn machinery
 

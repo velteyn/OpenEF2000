@@ -2858,8 +2858,10 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     // A106: strike starts are independent per mission in the
                     // capture -- not a function of area, package index, base,
                     // route length or mission id -- so treat them as draws on
-                    // the two-minute grid.
-                    preferred = rng.range(240) * 2 + f * kSlotMinutes;
+                    // the two-minute grid. The upper half of the state is what
+                    // the original reads elsewhere (the value draws).
+                    preferred = static_cast<int>((rng.next() >> 16) % 240) * 2 +
+                                f * kSlotMinutes;
                 }
                 // CAP sorties keep a 252-minute sortie time; the landing row
                 // is the first free slot after takeoff + 252, so a wave-two
