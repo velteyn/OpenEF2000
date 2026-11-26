@@ -4988,6 +4988,59 @@ Caveat unchanged: this is the **German TACTCOM** image. The reference (old DOS)
 build must be re-checked before any of it is implemented; the structure is the
 hypothesis, the capture is the oracle.
 
+### A131. The reference build's ship-count tables, from its own Ghidra export
+
+A batch Ghidra run over the reference image (3,870 functions, 3,868 with
+pseudo-C) recovered the whole selector family, and it is **not** the German
+build's table.
+
+Dispatcher `0x100f8db8` switches on `BL` (variant 0..5) to six selectors. The
+general shape is `ships = f(sel, class, divisor)`, with `sel` = the flight role,
+`class` = request byte 1, and the call sites load **EBX = EBP** so that
+`variant = EBP & 0xFF` and `divisor = EBP & 0xFFFF`.
+
+Reference tables (shipping behaviour differs from the port's copy):
+
+**variant 0** — the cap-4 selector
+
+| condition | ships |
+|---|---:|
+| class 2, `0x15`, `0x19` | 4 |
+| sel 0, 11 | 4 |
+| sel 1, 3, 4, 5 | 2 |
+| sel 2 | `clamp(valid_entries / divisor, 2, 4)` |
+| sel 6, 7, 8 | 1 |
+
+**variant 1** — cap 6
+
+| condition | ships |
+|---|---:|
+| class 2, `0x15` → 4; class `0x19` → 6 | |
+| sel 0, 1 | 4 |
+| sel 3, 4, 5 | 2 |
+| sel 2 | `clamp(valid/divisor, 2, 6)` |
+| sel 6, 7, 8 | 1 |
+| sel 11 | 6 |
+
+**variants 2–5** — cap 6, class 2 → 6, class `0x15` → 4, class `0x19` → 6,
+sel 0..5 → 2, sel 2 → clamp, sel 6,7,8 → 1, sel 11 → 4 (variant 2) or 2.
+
+`valid_entries` is `0x100bcb70`, the counter our probe called directly.
+
+This reproduces the captured NATO packages exactly under variant 0 with divisor
+1: strike `clamp(valid, 2, 4)`, WW 2, escort 4. The Russian 6-ship strikes and
+4-ship WWs match variant 1.
+
+#### Open items
+
+* `EBP` is an input the caller supplies (Watcom frame sharing); its low byte and
+  word are the variant and divisor. Finding that caller gives the per-package
+  variant.
+* The selector's switch covers `sel` 0,1,2,3,4,5,6,7,8,11 but **not 10**, yet the
+  capture flies `SEAD_STRIKE` (table index 10) flights with ships. Either the
+  role index for `SEAD_STRIKE` differs in this build's table, or those entries
+  are sized elsewhere — unresolved, and the next thing to check.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
