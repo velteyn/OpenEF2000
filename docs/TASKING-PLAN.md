@@ -4741,6 +4741,29 @@ Tools added this pass:
 
 No parity change; the per-mission sizes remain unmeasured.
 
+### A123. The reference image must be emulated at base 0
+
+Every emulation fault traced this session had one cause: the code uses
+**image-relative absolute addresses** (`mov 0x123be6,%al`,
+`push $0x18d094`, `call *0x1304cc`), so it only runs when the dump is mapped at
+**address 0**. Mapping it at `0x10000000` — the address the disassemblers display
+and that we had been using everywhere — makes each global access fault.
+
+With the base corrected:
+
+* `0x000f9c70` again returns the per-type count table (13/14/25 → 3, 15–17 → 2,
+  else 1), now from the right address;
+* `0x000f96f0` executes deep into the image before faulting (`eip 0x10f3a1` on a
+  global read) instead of dying at the first malloc.
+
+The builder's first argument is also corrected: it is the **target-area record**
+(`+0x0b` side, `+0x2a` element count, `+0x2c` element array), and
+`0x100f870c` counts that area's live elements — not a mission record, as A122
+read it. A synthetic area lets the builder run; it still needs the game's
+globals (e.g. the difficulty byte at `0x123be6`) seeded before it completes.
+
+`re/tools/rawelf.py` now documents and defaults to base 0.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
