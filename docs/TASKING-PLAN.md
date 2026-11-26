@@ -2876,6 +2876,39 @@ What this settles:
 * the harness itself is proven end-to-end: screenshots, reliable key
   injection, real-time generation, and a byte-comparable output.
 
+### A61. A reference-build image exists, and its code uses offsets, not absolute addresses
+
+Built the analysis artifact the reference build needs (`re/out/ref-old/`):
+
+1. boot the reference install, `MEMDUMPBIN 0000:0 4000000 REFDUMP.BIN`
+   (bare filename — an absolute path is silently ignored; the file lands in
+   the emulator's working directory);
+2. the physical dump covers only the first 64 MB and the game is at
+   `0x10000000`, so read that window through the MCP reader in 4 KB pages;
+3. locate the loaded image by its own strings (`campaign.cg` at
+   `0x1017e35c`, `SSNAME` at `0x1017ee98`), trim trailing zero pages, and wrap
+   the result as a one-segment ELF at base `0x10000000`.
+
+**The important discovery:** in this build the code addresses strings through
+**image-relative offsets**, not flat addresses. Searching the dump for
+`0x1018c11c` (the `SSNAME` format) finds nothing; searching for `0x18c11c`
+finds the writer at `0x100b1160`. Any reference-hunting must therefore search
+the offset form, or it will wrongly conclude that nothing references a string.
+
+Disassembly of the reference writer confirms the A58 layout exactly:
+
+| field | printed as |
+|---|---|
+| `+0x0c` dword | name |
+| `+0x09` byte | side |
+| `+0x32` word | value |
+| `+0x2a` word | the `30`/`23` pair, and the CV-list length |
+
+Only two instructions in the image store to `+0x32`: the campaign-text parser
+at `0x10010086` and a second site at `0x10036c96`. The value's low part is
+therefore not computed in the generation phases at `0x1000b9xx`; following
+the phase calls from `0x1000b973` is the next step.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
