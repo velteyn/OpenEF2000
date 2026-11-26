@@ -4653,6 +4653,35 @@ determinism check, and the composition invariants added in A118 guard the rest:
 | landings never outnumber flights | ok |
 | campaign generation is deterministic | ok |
 
+### A120. Flight count is a per-type table; the strike path is reached via type 0
+
+Tracing the other request builders settled what the count is for the simple
+missions. `0x100f9d0c` (and its sibling `0x100f9e08`) allocate the 10-byte entry
+array and fill the count from `0x100f9c70`, which is a **pure function of the
+mission type**:
+
+| mission type | flights |
+|---|---:|
+| 13, 14, 25 (`LAND_SUPPLY`, `SEA_SUPPLY`, `FERRY`) | 3 |
+| 15, 16, 17 (`AWACS_PATROL`, `REFUELLER_PATROL`, `JSTARS_PATROL`) | 2 |
+| everything else | 1 |
+
+and `0x100f9cac` maps the type to the flight role (`STRIKE` for most,
+`SUPPLY` for type 14 or 25, `AWACS`/`JSTAR` for 15–17 when a flag is zero,
+`ESCORT` otherwise). That reproduces exactly the simple missions we already
+match, and it shows the count is **not** stock-derived.
+
+For the strike packages, the type-21/23/9 callers are the capture/convoy path, but
+the caller at `0x100bcc78` passes **type 0**, which falls through to the general
+three-pass path in `0x100f96f0` and is therefore the strike builder. Its three
+span counts are read from frame words at `+0x02`, `+0x0a` and `+0x16`, summed and
+compared with 4 before choosing the WW-versus-SEAD role. Those slots are not
+attributed by retdec (Watcom spills), which is why the sizes remain open.
+
+Only `0x100f96f0` writes all three flight roles (verified by scanning every
+`movb $0/1/2, 9+10i` store in the image: the strike, WW and escort writes are all
+inside it, with a fourth escort write in `0x100f9e08`).
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
