@@ -4714,6 +4714,33 @@ globals are not initialised in the harness. Driving it needs the allocator state
 (the routine it calls for its 10-byte request and entry array), which is the next
 harness step rather than a disassembly one.
 
+### A122. Strike builder needs tasking state, not just the counters
+
+`re/tools/emu_strike_probe.py` stubs the Watcom allocator (intercepts
+`0x100ca930`, bump-allocates, returns) and seeds the three span counts in the
+callee's frame. That clears the malloc fault and exposes the real dependency:
+
+* the builder calls `0x100f966c` with `eax` taken from `0x100f870c`;
+* `0x100f966c` treats that `eax` as a **mission pointer** and dereferences it
+  (`mov (%ebx),%eax`);
+* in the harness `0x100f870c` returns 0, so the dereference faults at address 0
+  (`pc=0x100f968f`).
+
+So the builder is not callable with counters alone — it reads a live mission
+record from tasking state. Measuring the sizes therefore needs either the whole
+tasking prelude run in the harness, or a synthetic mission record supplied at the
+pointer `0x100f870c` would return (which means reversing that accessor first).
+
+Tools added this pass:
+
+| tool | purpose |
+|---|---|
+| `re/tools/rawelf.py` | wrap the memory dump as a one-segment ELF32 |
+| `re/tools/emu_ref_probe.py` | per-type count table on the correct image |
+| `re/tools/emu_strike_probe.py` | allocator stub + seeded frame for `0x100f96f0` |
+
+No parity change; the per-mission sizes remain unmeasured.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
