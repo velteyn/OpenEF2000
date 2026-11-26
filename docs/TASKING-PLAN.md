@@ -3591,6 +3591,28 @@ target-arrival formula is decoded", and this is the same formula.
 Next: fit `duration` per role from the capture's takeoff→landing gaps (strike
 3–5 slots, CAP 252 minutes per the existing note) and re-measure.
 
+### A89. The duration derivation is inconclusive: the timeslot rows do not pair cleanly
+
+Tried to build the per-role duration table from the capture by pairing each
+flight's takeoff with its landing via `(mission id, flight)`. Two problems:
+
+* the `TIMESLOT` line does not always carry the trailing flight field
+  (`IndexError` on a plain `f.split()[7]`), so the pairing key is not reliably
+  present;
+* where it pairs, the implied gaps are minutes (0–7) while our scheduler uses
+  252/465/460/132/294 **minutes** per role — a difference that cannot be a
+  rounding error, so at least one side of the pairing is wrong.
+
+Rather than fit a table to a broken pairing, the derivation needs the field
+layout of the capture's `TIMESLOT` rows established first (which columns are
+action/role/id/flight, and why some rows omit the last one).
+
+**Binding constraint, stated plainly.** The remaining parity gaps now all point
+at code we cannot read: the value low part, the ground-type draw, and this
+duration formula. retdec is not installed; reko resolves no calls on the
+reference image; the Unicorn bench has no verified routine to replay. Progress
+on these is blocked on tooling, not on analysis effort.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
