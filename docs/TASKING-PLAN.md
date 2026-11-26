@@ -4878,6 +4878,28 @@ that the records are built — neither of which is a store-site question.
 This is the boundary of what the current method yields. Every other campaign
 metric is exact; the strike composition is data-bound on one byte per element.
 
+### A128. The element filler is the parser's +5 loop; the rest stays ambiguous
+
+Chasing the block copy: the only store to `area+0x2c` in the parser region
+(`0x1001030d`) belongs to a *container* record filled with random draws
+(`+0x1c…+0x30`), not to the area element array. The element array is allocated
+before the parser's `+5` loop and that loop is the only writer — so `+6` and
+`+0x14` are whatever the allocator left, i.e. zero.
+
+Calling the attackable predicate directly in the harness disagrees with the
+builder's behaviour:
+
+```
+synthetic 6-element area, varying +5 / +6 / +0x14
+  0x000f870c -> 1 for every combination
+  builder    -> strike ships scale with the element count (2 / 4)
+```
+
+Either `0x100f870c` returns a truth flag rather than a count, or its Watcom
+calling convention differs from how the harness invokes it. Either way the
+element semantics are not pinned well enough to implement `clamp(attackable, 2,
+cap)` from data we hold.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
