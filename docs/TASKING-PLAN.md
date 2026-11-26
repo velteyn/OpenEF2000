@@ -4401,6 +4401,59 @@ airframes flies 4, so it is not the type either. The size must come from a
 per-mission request the tasking loop computes, which is exactly the value retdec
 fails to recover in `0x100cac00`.
 
+### A113. Mission/flight/request record layouts recovered
+
+The flight composition is not a formula applied to stock. It is a **list of
+10-byte flight requests**, and the mission's flight count is simply the number of
+non-zero entries in that list. Decoded from the mission module:
+
+| record | field | meaning |
+|---|---|---|
+| mission | `+0x0a` | role index |
+| mission | `+0x0b` | side index |
+| mission | `+0x0c` | status index |
+| mission | `+0x0e` | base (word) |
+| mission | `+0x10` | mission id (word) |
+| mission | `+0x12` | **flight count** (byte) |
+| mission | `+0x13` | pointer to flight records, 124 bytes each |
+| flight | `+0x00` | flight number |
+| flight | `+0x01` | airframe/type byte |
+| flight | `+0x02` | **flight role index** |
+| flight | `+0x08…` | package route and target fields |
+| request | `+0x00` | side byte |
+| request | `+0x01` | role byte |
+| request | `+0x05` | **entry count** (byte) |
+| request | `+0x06` | pointer to 10-byte entries |
+| entry | `+0x00` | non-zero marks a used slot |
+| entry | `+0x03`, `+0x08` | aircraft/type fields |
+| entry | `+0x09` | **flight role index** |
+
+Two role tables are indexed directly:
+
+| table | entries |
+|---|---|
+| `0x1308b8` | 30 mission roles, `INTC=1, CAP=2, AWACS_KILL=5, AF_KILL=6, SEAD=7, WILD_WEASEL=8, NCONV_KILL=9, INTERD=10, SEA_SUPPLY=14, …` |
+| `0x130d50` | flight roles, `ESCORT=0, WW=1, STRIKE=2, INTERCEPT=3, RESCUE=4, EECM=5, REFUEL=6, AWACS=7, JSTAR=8, SUPPLY=9, SEAD_STRIKE=10, ANTI_SHIP=11, CAPTURE=12` |
+
+The request builder (`0x100f96f0`) allocates `10 × count` bytes, fills each used
+slot with a role, and returns the count in a byte field. Its three phases are
+visible in the code shape:
+
+1. a **strike** pass marking entries with `STRIKE` (or `ANTI_SHIP`/`CAPTURE` for
+   the convoy and base-capture mission types);
+2. a **wild-weasel** pass whose role is `SEAD_STRIKE` when one flag is zero and
+   `WW` otherwise, run for a span whose length is the sum of three task-struct
+   counts;
+3. an **escort** pass adding `ESCORT` entries for a second span derived from
+   three more counts.
+
+So the sizes are per-task counts, not per-stock arithmetic — which is why every
+stock-based rule contradicted another. The remaining work is to decode the task
+struct fields those three spans read (`+0x02, +0x10, +0x18, +0x22, +0x24, +0x04,
++0x0c, +0x0e, +0x16`), which live one level further upstream.
+
+No parity change this turn: layouts are knowledge, not behaviour yet.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
