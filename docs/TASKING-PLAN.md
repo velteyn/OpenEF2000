@@ -3613,6 +3613,45 @@ duration formula. retdec is not installed; reko resolves no calls on the
 reference image; the Unicorn bench has no verified routine to replay. Progress
 on these is blocked on tooling, not on analysis effort.
 
+### A90. A89 corrected: the rows pair cleanly; the layout is 8 columns
+
+A89's pairing failure was self-inflicted: `startswith("TIMESLOT")` also matches
+the **`TIMESLOTS 13`** header (2 tokens). Every real row has 8:
+
+```
+TIMESLOT 0 0 0 TAKE_OFF CAP 534 0
+         hh mm ? action  role id flight
+```
+
+That matches the binary's format strings
+(`TIMESLOT %hd %hd %hd %s %s %hd %hd` and the `NO_MISSION` variant). Pairing by
+`(mission id, flight)` is sound.
+
+**Measured takeoff→landing gaps (minutes), capture vs ours:**
+
+| role | capture median | ours median |
+|---|---:|---:|
+| `AF_KILL` | 2 | 1 |
+| `INTERD` | 2 | 1 |
+| `SEAD` | 2 | 1 |
+| `CAP` | 4 | 4 |
+| `AWACS_PATROL` | 7 | 7 |
+| `REFUELLER_PATROL` | 7 | 7 |
+| `JSTARS_PATROL` | 7 | 7 |
+| `SEA_SUPPLY` | 6 | 6 |
+| `AWACS_KILL` | 3 | 5 |
+| `REFUELLER_KILL` | 4 | 2 |
+
+So the support roles already match exactly, `CAP` matches, and the **strike
+roles are consistently half** the capture's gap — which is precisely the
+`AF_KILL`/`INTERD`/`SEAD` landing surplus from A77.
+
+**Open discrepancy, stated honestly:** the scheduler's strike durations are
+252/465/460-minute constants and `a*route+b` formulas, yet the emitted gaps are
+1–4 minutes. The mapping between the duration constants and the emitted gap is
+not understood, so the strike gap cannot be corrected by scaling a constant until
+that mapping is read from the code.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
