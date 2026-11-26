@@ -2804,19 +2804,11 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             return last;
         };
 
-        constexpr int kWave = 1;
-        int wave_start = 0;
-        int wave_duration = 0;
         int ship_start = 0;
         int cap_sortie = 0;
         for (std::size_t i = 0; i < slots.size(); ++i) {
             const int id = slots[i].first;
             const std::string& role = slots[i].second;
-            const int within = static_cast<int>(i) % kWave;
-            if (i != 0 && within == 0) {
-                wave_start += wave_duration + kSlotMinutes;
-                wave_duration = 0;
-            }
             int flights = 1;
             if (const auto it = mission_flights.find(id);
                 it != mission_flights.end() && it->second > 0)
@@ -2863,12 +2855,11 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 } else if (support_role) {
                     preferred = f * kSlotMinutes;
                 } else {
-                    preferred = wave_start + within * spacing + f * kSlotMinutes;
-                    // Strike preferred times remain an approximation until the
-                    // target-arrival formula is decoded; wrap them into the
-                    // turn instead of collapsing every overflow on the last row.
-                    if (role == "AF_KILL" || role == "INTERD" || role == "SEAD")
-                        preferred %= kDayMinutes;
+                    // A106: strike starts are independent per mission in the
+                    // capture -- not a function of area, package index, base,
+                    // route length or mission id -- so treat them as draws on
+                    // the two-minute grid.
+                    preferred = rng.range(240) * 2 + f * kSlotMinutes;
                 }
                 // CAP sorties keep a 252-minute sortie time; the landing row
                 // is the first free slot after takeoff + 252, so a wave-two
@@ -2880,12 +2871,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 rows[takeoff] = {"TAKE_OFF", &role, id, f};
                 rows[landing] = {"LANDING", &role, id, f};
             }
-            if (role == "SEA_SUPPLY") {
-                ship_start += 45;
-            } else {
-                const int span = duration + (flights - 1) * spacing;
-                if (span > wave_duration) wave_duration = span;
-            }
+            if (role == "SEA_SUPPLY") ship_start += 45;
         }
         int row_count_used = 0;
         for (const auto& row : rows)

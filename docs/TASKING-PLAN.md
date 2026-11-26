@@ -4041,6 +4041,53 @@ time*, which is why their starts are irregular.
 cadence instead. That is the remaining row gap: route geometry plus the per-leg
 timing model, not the scheduler.
 
+### A105. Strike starts are independent draws, not a cadence
+
+The last five rows of the timetable difference live in the strike takeoff times.
+The capture's starts are irregular in a way that rules out every deterministic
+rule tried:
+
+| base 2, capture | mission | package |
+|---|---|---:|
+| 00:50 | 709 | Orland 0 |
+| 03:10 | 706 | Vaernes 0 |
+| 05:14 | 708 | Vaernes 2 |
+| 05:50 | 707 | Vaernes 1 |
+| 07:20 | 710 | Orland 1 |
+| 07:28 | 711 | Orland 2 |
+
+Starting times are **not** a function of:
+
+* the target area (three Vaernes packages start at 03:10, 05:14, 05:50);
+* the package index within a target (differences of 160, 126, 34 for Vaernes;
+  390, 8 for Orland);
+* the base (192 appears at bases 2 and 5);
+* the mission id (a linear `a*id+b mod 480` fit hits only 3 of 28 samples);
+* the campaign RNG in id order (seven `next()` mappings, 60 000 offsets, no
+  consecutive match).
+
+Every start is on the **two-minute grid** and spread over the whole block,
+which is what a uniform draw over the block looks like. Implemented as
+`rng.range(240) * 2` per strike mission.
+
+Measured effect, both captures:
+
+| capture | before | after | capture value |
+|---|---:|---:|---:|
+| fresh (seed 1795287667) | 456 | **450** | 451 |
+| fixedclock (seed 829929601) | 456 | **449** | 450 |
+
+Both are now within **one** row of the capture, down from five and six. The
+per-base identical count stays 24/32, so this is an aggregate-level match, not a
+row-for-row one: the exact draw order is still unknown.
+
+### A106. Flight-count gap is stock, not scheduling
+
+`TAKE_OFF` is 236 against the capture's 238 because two flights are never
+created: `AF_KILL` declares 30 flights against 31 and `INTERD` 17 against 18.
+Adding them would push the total to 452, so the remaining row has to come from
+a landing that the capture shares and we do not.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
