@@ -4944,6 +4944,50 @@ path — consistent with A128's block-copy conclusion. Their `mission_create.c` 
 `docs/mission-records.md` are the places to look next, and their Ghidra inventory
 names functions we could not resolve.
 
+### A130. The ship-count selector, recovered from the external port
+
+The port's `decomp/src/script_helpers2.c` contains the routine our probe could
+not reach. `create_slot_record_fc0ec` fills each 10-byte request entry as:
+
+```
+entry[0] = 1
+entry[9] = mode(role)
+entry[3] = select_slot_count(variant, class, sel = entry[9], divisor, list)
+entry[2] = entry[3]
+```
+
+and `select_slot_count_by_variant` dispatches on **variant** to six selectors
+(caps 4, 6, 6, 6, 6, 6). Their shared bodies reduce to a table on
+`(class, sel)`:
+
+| class | narrow selectors (cap 4) | wide selectors (cap 6) |
+|---|---|---|
+| `0x15` (21) | 4 | 4 |
+| `0x19` (25) | 4 | **6** |
+| `2` | 4 | **6** |
+
+| sel | narrow | wide |
+|---|---:|---:|
+| 0, 11 | cap (4) | 4 / cap (6) |
+| 1, 3, 4, 5 | 2 | 2 |
+| 6, 7, 8 | 1 | 1 |
+| 2 | `clamp(valid_entries / divisor, 2, cap)` | same, cap 6 |
+
+Three things follow, and they match what we measured:
+
+* the **caps 4 and 6 are selector variants**, not sides;
+* the **floor of 2** is explicit (`sel` 1/3/4/5, and the `sel == 2` clamp);
+* `sel == 2` divides the **valid-entry count** by a divisor and clamps, which is
+  exactly the `clamp(attackable, 2, cap)` shape A125 measured.
+
+So the sizing question is now a table lookup plus one per-mission divisor, not an
+open-ended rule. What remains is to read `variant`, `class` and `divisor` for each
+package in the reference build.
+
+Caveat unchanged: this is the **German TACTCOM** image. The reference (old DOS)
+build must be re-checked before any of it is implemented; the structure is the
+hypothesis, the capture is the oracle.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
