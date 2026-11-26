@@ -3881,6 +3881,26 @@ Next invocation: `--raw-entry-point 0x100582f0` with
 `--select-ranges 0x100582f0-0x10058440`, so the whole caller is decoded and the
 call's arguments — including which file name is loaded — become visible.
 
+### A100. The campstat address came from the aux listing — the real one is 0x10034a3f
+
+Corrected retdec run (`--raw-entry-point 0x100582f0 --select-ranges
+0x100582f0-0x10058440`) decoded the whole function and it is **not** a campstat
+loader: it is a mode dispatcher testing a byte at `v1 + 471` against `20`,
+computing `3 * value / 0x1000000`, writing `0x194ee8`/`0x194ef0`/`0x1a49dc`, and
+branching on a result compared with `6`, `5`, `18`. There is no `0x1f83c` call
+and no `campstat` string reference anywhere in it.
+
+The reason is a build mix-up on my part: `0x583xx` (and the `0x1f83c` call) come
+from `ef.asm`, which is the **3Dfx** build. In the **reference** image the
+`campstat.cg` string sits at `0x10180a70`, and the only offset-form reference to
+it is at **`0x10034a3f`** — that is the loader to decompile.
+
+So the next retdec invoked must use `--raw-entry-point` around `0x10034a3f` on a
+slice covering it (`0x10034000-0x10036000`), not `0x583xx`.
+
+This is the same aux-vs-reference trap the workspace rules warn about, caught
+this time before any conclusion was drawn from it.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
