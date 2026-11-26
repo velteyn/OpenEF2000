@@ -4682,6 +4682,38 @@ Only `0x100f96f0` writes all three flight roles (verified by scanning every
 `movb $0/1/2, 9+10i` store in the image: the strike, WW and escort writes are all
 inside it, with a fourth escort write in `0x100f9e08`).
 
+### A121. Testbench on the reference image: correct wrapper, count table confirmed
+
+The Unicorn bench had been silently running the **wrong bytes**. The shipped
+`_ef2000-ref.elf` does not carry the dumped image at the same offsets — at
+`0x100f9c70` it holds `89 44 3a 04 …` where the memory dump has `3c 0f 72 16 …`
+— so every probe against it executed unrelated code.
+
+Two tools fix that:
+
+| tool | purpose |
+|---|---|
+| `re/tools/rawelf.py` | wrap a raw memory dump as a one-segment ELF32 at its load address |
+| `re/tools/emu_ref_probe.py` | drive the reference image's count/builder routines |
+
+With the correct wrapper the bench independently confirms A120's table:
+
+```
+0x100f9c70 mission type -> flight count
+  type 13 -> 3    type 14 -> 3    type 15 -> 2
+  type 16 -> 2    type 17 -> 2    type 25 -> 3
+  every other type -> 1
+```
+
+so the count is a fixed per-type table, verified by execution rather than by
+reading.
+
+The strike builder still cannot be run: `0x100f96f0` faults at `0x100fa3e4`
+reading the image-relative address `0x00162144`, because the game's heap and
+globals are not initialised in the harness. Driving it needs the allocator state
+(the routine it calls for its 10-byte request and entry array), which is the next
+harness step rather than a disassembly one.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
