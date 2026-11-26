@@ -1537,6 +1537,10 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 ++n;
             }
         }
+        // A82: a convoy base's supply counter starts at 32767 and is drained
+        // by 8 per convoy; the BASE line prints what is left.
+        for (auto& b : campaign.bases)
+            if (b.port) b.value = 32767;
         for (const auto& key : groups) {
             const int convoys = 1;
             const int side = side_code(key.first);
@@ -1571,6 +1575,8 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                            "0", "0", "0", "LANDING", "0", "0", "0"});
                 emit.addv("TARGET", {"MISSION", "0", "GROUP", "0"});
                 emit.blank();
+                if (convoy_base >= 0 && campaign.bases[convoy_base].value > 8)
+                    campaign.bases[convoy_base].value -= 8;
             }
         }
     }

@@ -3435,6 +3435,29 @@ it. What remains is the driver of the per-base count (Inverness needs 1 with 60
 ships while Helsingor needs 3 with 54), and then the field follows mechanically
 as `32767 - 8*convoys`.
 
+### A83. The BASE supply counter is implemented
+
+Port bases now start at `32767` and each convoy drains **8**, so the `BASE` line
+prints the remaining supply rather than a flat `1000`. Measured:
+
+```
+BASE … 69 32767     (no convoys)
+BASE … 70 32767
+BASE … 71 32711     (7 convoys x 8 = 56 drained)
+BASE … 72 32767
+BASE … 73 32767
+```
+
+Against the capture (71: 32743, 72: 32743, 73: 32759, 74: 32743, 75: 32751,
+76: 32751) the encoding is right and the **split is now the only error**: all
+seven convoys currently sail from base 71, so it drains 56 while the other bases
+drain nothing.
+
+No metric regressed: areas 267/543, rows 452 vs 451, packages 28/28, bases 25/28.
+
+The `BASE` field is therefore a second, independent read-out of the convoy
+split — six numbers per campaign — which is what the next fix must reproduce.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
