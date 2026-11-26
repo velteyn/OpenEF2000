@@ -3144,6 +3144,27 @@ the line (or writes bytes directly).
 offset, or byte stores that follow a format call. That is the patcher's actual
 write, and the value it copies is the damage figure.
 
+### A71. The parser proves the value is reloaded, so the damage is applied after it
+
+`0x10010014` resolves to the campaign-text **parser**, not a patcher: it
+compares a token with `"SSNAME"` (`0x17ee98`), then stores the parsed fields
+into the record — side at `+0x9`, the value at `+0x32` (`0x10010086`), the CV
+length at `+0x2a`.
+
+Two consequences:
+
+* on **load**, the value comes straight from the file (round in `CONFLICT.CG`);
+* therefore the damage seen in the capture is applied **after the parse and
+  before the write**, i.e. inside the generation phases at `0x1000b9xx` — which
+  is exactly where no `+0x32` store exists.
+
+Since `CONFLICT.CG` is `DIFFICULTY 8` while the capture is `DIFFICULTY 6`, the
+first hypothesis to test is that initial damage is **difficulty-scaled**: the
+generator damages a fraction of installations at start-up, which would explain
+why the distribution is per-area, model-independent, and why nothing writes the
+field directly (the value may be recomputed from the damage count at write
+time, or through a pointer).
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
