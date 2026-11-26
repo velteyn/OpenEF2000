@@ -1523,13 +1523,22 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
     std::map<std::pair<int, int>, std::pair<int, int>> tanker_fix;
     // 7. Sea tasking: one convoy per ship group, scaled by group size.
     {
-        std::map<std::pair<std::string, std::pair<int, int>>, int> groups;
-        for (const auto& m : campaign.state_mobiles) {
-            if (m.kind != "SH" || !m.pos) continue;
-            ++groups[{m.side, {m.pos->x, m.pos->y}}];
+        // A79: the capture assigns convoy ids in record order, eight ships per
+        // convoy, seven convoys per side; the remaining ships stay reserve.
+        std::vector<std::pair<std::string, std::pair<int, int>>> groups;
+        {
+            std::map<std::string, int> taken;
+            for (const auto& m : campaign.state_mobiles) {
+                if (m.kind != "SH" || !m.pos) continue;
+                int& n = taken[m.side];
+                if (n >= 7 * 8) continue;          // reserve: no convoy id
+                if (n % 8 == 0)
+                    groups.push_back({m.side, {m.pos->x, m.pos->y}});
+                ++n;
+            }
         }
-        for (const auto& [key, ships] : groups) {
-            const int convoys = std::max(1, (ships + 15) / 30);
+        for (const auto& key : groups) {
+            const int convoys = 1;
             const int side = side_code(key.first);
             const bool east = !is_western(side);
             const char* hull = east ? "UDALOY_CLASS" : "TYPE42_CLASS";

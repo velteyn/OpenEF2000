@@ -3358,6 +3358,29 @@ Next: recover the id-assignment rule. With identical ships, the generator must
 walk the ships in some order and hand out seven ids per side, producing the
 capture's 3/3/1 split over positions holding 54, 54 and 60 ships.
 
+### A80. Convoy count fixed (7/7); the position split is still wrong
+
+The capture assigns **eight ships per convoy id, seven convoys per side** (56
+ships), the rest reserve. Implemented that chunking and measured:
+
+| metric | baseline | after |
+|---|---:|---:|
+| convoys (NATO/RUSSIAN) | 6 / 7 | **7 / 7** |
+| timeslot rows | 453 vs 451 | **452 vs 451** |
+| strike packages / bases | 28, 25/28 | 28, 25/28 |
+
+So the row delta moved by one — the first parity movement on this metric in
+several sessions.
+
+**Still wrong:** every convoy lands at the first position (`118,0` × 7), because
+chunks are taken in record order and the first 54 ships share that position.
+The capture instead splits NATO **3/3/1** over positions holding 54/54/60 ships,
+and RUSSIAN **3/2/2** over 90/66/66. Neither a per-position cap of three nor a
+proportional split reproduces both: 3/3/1 vs 3/2/2 rules out greedy fill, and
+proportional would give 2/2/3 and 3/2/2.
+
+Next: find the split rule that yields 3/3/1 for 54/54/60 and 3/2/2 for 90/66/66.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
