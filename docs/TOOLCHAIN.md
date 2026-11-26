@@ -108,6 +108,8 @@ cmake --build build -j8
 Regenerate a reference run:
 
 ```sh
+# Point EF2000_DATA at the install that produced the captures: it carries all
+# 40 target models, and its CAMPAIGN.CG is byte-identical to the fresh capture.
 ./build/openef2000 --data "$EF2000_DATA" \
   --campaign-generate "$EF2000_DATA/CONFLICT.CG" \
   --campaign-seed 829929601 --campaign-offset 0 --campaign-out /tmp/out
