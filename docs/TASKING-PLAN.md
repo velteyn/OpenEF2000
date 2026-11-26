@@ -4546,6 +4546,37 @@ Also: the capture's Orland packages are 2-ship strikes while ours are 4. That is
 the same per-mission request that A113 names, and it is the upstream cause of the
 708 cascade.
 
+### A117. Ghidra on the reference image: works, but Watcom defeats both decompilers
+
+Getting REA/Ghidra running on the reference build took three corrections, all
+environmental:
+
+* the installed Ghidra is **12.2** at `/opt/ghidra_12.2_PUBLIC` (the documented
+  12.1.4 path does not exist), and the JDK is **25** at
+  `/usr/lib/jvm/java-25-openjdk-amd64`;
+* `rea decompile` takes a **file offset**, not a virtual address, because the
+  image base is `0x10000000` (`0x100f96f0` is passed as `0xf96f0`);
+* the wrapper ELF's `e_entry` is the image base (data), so Ghidra starts on
+  nothing. Patching `e_entry` (file offset `0x18`) to a real function start makes
+  it analyse.
+
+After that Ghidra recovered roughly 200 functions, including the mission builder
+at `0x100bc464` and its neighbours. Two limits remain:
+
+* it never found the **request builder** at `0x100f96f0` (no procedure, so it
+  cannot be decompiled at all);
+* the pseudocode it does emit for these functions is register-ABI noise — e.g.
+  the mission builder decompiles to `*in_EAX = *in_EAX + cVar1` with an
+  `undefined4 param_1`, because the Watcom **register calling convention** is not
+  modelled.
+
+That is the same wall retdec hit, and it is now attributable: not a missing
+symbol or a bad base, but an ABI both decompilers fail to recover. Recovering the
+per-mission counts therefore needs manual signature work (declaring which
+registers carry which arguments at each call), not another tool run.
+
+No parity change this turn.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
