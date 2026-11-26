@@ -2846,6 +2846,36 @@ re-check the captured `CAMPAIGN.CG` against it, and only then retry the loader
 hook (A58). The captures are the anchor: whichever binary reproduces them
 byte-for-byte is the one to analyse.
 
+### A60. The alignment gate passes: the reference build reproduces the capture exactly
+
+The three-build confusion (A59) is closed. The emulator now runs the build that
+produced the captures, and the gate confirms it behaviourally:
+
+| check | result |
+|---|---|
+| seed in the regenerated header | `1795287667` — the capture's seed |
+| file size | 1 001 882 bytes — identical |
+| lines | 13 516 — identical |
+| differing lines after normalising the `;` timestamp comment | **0** |
+
+Reproduction recipe: pin the guest clock with DOS's own commands
+(`date 11/21/2026`, `time 14:00:15`), boot to the menu, press `c`, `n`,
+`enter`. The game reads the clock ~52 s after the `time` command, so setting
+the clock 52 s early lands the seed on the target second. The
+`fixedclock.com` TSR is **not** effective under this DOSBox-X build — the game
+does not observe its hook — so the offset method replaces it.
+
+What this settles:
+
+* any address, structure or decompilation can now be trusted **provided it is
+  derived from the reference build** (the image in `re/out/ef2000-v2/` is the
+  3Dfx build and remains aux, per A59);
+* the next step for the value and element-count questions is to build a
+  reference-build image and open that in REA, instead of reading aux
+  addresses;
+* the harness itself is proven end-to-end: screenshots, reliable key
+  injection, real-time generation, and a byte-comparable output.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
