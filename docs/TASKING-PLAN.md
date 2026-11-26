@@ -4900,6 +4900,50 @@ calling convention differs from how the harness invokes it. Either way the
 element semantics are not pinned well enough to implement `clamp(attackable, 2,
 cap)` from data we hold.
 
+### A129. External corroboration: the ef2000-port decompilation project
+
+A web search turned up `Grumbel/ef2000-port`, an active behaviour-preserving port
+with a **recovered-source tree** (342 of 345 C modules compiling), a Ghidra
+function inventory (4,293 functions), and published layout documentation. It is
+built from the German TACTOM/English TACTCOM executables, i.e. **auxiliary builds
+relative to our reference** (the old DOS install), so it can seed hypotheses but
+cannot settle reference behaviour on its own.
+
+What it independently confirms of our own decoding:
+
+| our finding | their evidence |
+|---|---|
+| mission record is 0x1b bytes, groups at `+0x12`/`+0x13` | `mission_create.c` documents exactly that |
+| group record is 0x7c bytes, ships at `+0x01`, mode/role at `+0x02` | same file, same offsets |
+| the request holds a 10-byte entry array with count at `+0x05`, pointer at `+0x06` | request template documented with the same offsets |
+| flight roles are group modes, one group per used entry | `create_request_mission` builds one group per non-zero entry |
+
+And it adds what we lacked:
+
+* a **target-member record is 0x15 bytes** with the type enum at `+0x00`, a name
+  pointer at `+0x01`, and six 16-bit numerics at `+0x07 … +0x11`;
+* the bytes at **`+0x05` and `+0x13` are not written by the mission-text
+  reader** — exactly the region our attackable predicate inspects. Their note is
+  explicit that these must not be assumed zero, which fits our finding that the
+  campaign path fills them from somewhere else;
+* conditional fields are gated by flight role: target-area data only for
+  `STRIKE`/`SEAD_STRIKE`/`RESCUE` on `AF_KILL`/`SEAD`/`INTERD` missions, attack
+  patterns only for `WW`/`STRIKE`/`SEAD_STRIKE`/`ANTI_SHIP` — independent support
+  for the A119 class rule.
+
+The modding landscape is also mapped there: **EFUTIL** (campaign aircraft-type
+swapper), **ReViVe / Super ReViVe** (campaign aircraft and base editing),
+**Strategic Commander** (campaign/scenario planner), and **EF2000 Reloaded**'s
+custom campaign creator. None is a generator-format reference, and EFUTIL is
+explicitly *not* a mission extractor, but they confirm the campaign files are the
+modding surface.
+
+New lead for the open byte: `docs/mission-layout.md` says the text reader leaves
+`+0x05`/`+0x13` unwritten, so the campaign element fill must be a *different*
+path — consistent with A128's block-copy conclusion. Their `mission_create.c` and
+`docs/mission-records.md` are the places to look next, and their Ghidra inventory
+names functions we could not resolve.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
