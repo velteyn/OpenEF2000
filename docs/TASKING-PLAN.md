@@ -4856,6 +4856,28 @@ reproduce the current behaviour at best and would be another guess.
 Our generator keeps `model_values` (the CV health, 100 when `ALL`) but not the
 second field the predicate needs, so the rule stays unimplemented.
 
+### A127. The element +0x06 field has no scalar writer
+
+Searching for a static source for the attackable predicate's `+0x06 > 0` term, in
+the three places an element record could be filled:
+
+| region | stores to element `+5`/`+6`/`+0x14` |
+|---|---|
+| text parser `0x10010014` | `+5` only (a draw, or 100) |
+| area builder `0xca990` | none |
+| campaign loader `0x100a60xx` | none (`0x100a6426` is a string buffer, not an element) |
+
+The element array at `area+0x2c` is therefore not filled field-by-field; it is
+copied as a block from a model/table, which is why scalar-store searches miss it.
+The parser only ever writes the health byte.
+
+So the `+0x06` source cannot be identified from store sites. Recovering it means
+finding the block copy and its source table, or running the tasking far enough
+that the records are built — neither of which is a store-site question.
+
+This is the boundary of what the current method yields. Every other campaign
+metric is exact; the strike composition is data-bound on one byte per element.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
