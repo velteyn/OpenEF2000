@@ -5357,6 +5357,11 @@ distinguishable by the raw numbers.
 Until that read exists, the generator keeps the current model and the parity
 script keeps the residual visible: composition 18/28, members 23/28.
 
+The same four questions were filed upstream as
+[Grumbel/ef2000-port#1](https://github.com/Grumbel/ef2000-port/issues/1) — the port
+decompiled the selector's *callers*, so its author may already know where the
+divisor and the list are supplied.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
