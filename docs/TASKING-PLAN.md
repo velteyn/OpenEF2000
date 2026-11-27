@@ -5714,6 +5714,38 @@ which of `WW` and `ESCORT` a package carries, at what size and which type:
 
 plus two size/type cases (709, 713) and 720's type.
 
+### A145. The extra-flight layer does not reduce to a fixed rule
+
+Four campaigns were tabulated the same way — package ordinal at the base,
+target class, strike size/type, and whether `WW`, `ESCORT` or `SEAD_STRIKE`
+follows (`CMP-A145` table in the notes below). The presence of an extra flight is
+**not stable** across campaigns:
+
+| campaign | Rygge (118,42) AF_KILL sequence |
+|---|---|
+| fresh-20261121 | WW, WW, WW+ESC, WW, WW, none |
+| fixedclock-1 | WW, WW+ESC, WW+ESC(1), WW, WW |
+| tactcom (first campaign) | none, ESC, none, WW, WW, WW |
+
+Molde behaves the same way: two escorts in the fresh capture, one plus a WW in
+TACTCOM, three WWs in the live capture. So A110's "escort every fourth western
+package" was never the rule, and no rule keyed on the package ordinal, the target
+class or the strike type reproduces the column above.
+
+What *is* stable is the vocabulary: `WW` always carries the strike type when
+that type still has airframes and falls through to the base's next type when it
+does not (Russian 730 flies `WW 2xSU35` behind a `6xSU34` strike; the live
+capture's 728 flies `WW 4xMIG29` behind `6xSU34`), and `ESCORT` takes a
+*different* airframe when one is spare (713 `2xF22` behind `4xEFA`; 729
+`4xSU34` behind `6xSU35`). Their *sizes* shrink the same way the strike flight
+does (1 and 2 appear where 4 would be).
+
+The mechanism that would explain the presence column is aircraft availability
+over time: sorties land and their airframes become free again, so whether two
+more airframes are free at the moment a package is planned depends on the
+schedule, not on the package's ordinal. Fitting that needs the availability
+model, which is the same two-pass planner the sizing seam is half of (A143).
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
