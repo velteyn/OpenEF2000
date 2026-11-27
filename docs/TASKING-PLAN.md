@@ -5555,6 +5555,30 @@ predicate), `live_page_map.py` (CR3 route, needs the register pane),
 `live_dump_campaign.py` (physical dump + mapping check), `live_scan_areas.py`
 (linear scan, only safe on known-mapped pages).
 
+### A141. The heap is demand-paged, so the area nodes cannot be read from outside
+
+With the area-list head known (A140) the next step was a direct read during the
+turn. It fails in a way that explains every earlier attempt:
+
+```
+head poll   0x10135438 -> 0.00000000 ... 0xffffff00 (partial write) ... 0x017f4f40
+node read   mem_read(0x017f4f40, 0x38) -> E_Exit: PF Core without PF
+```
+
+The pointer is stable and plausible across repeated polls, so the list is real.
+Reading it still aborts the emulator, even at the moment of generation: the page
+behind `0x017f4f40` is **not present**. Image pages (`0x10xxxxxx`) are always
+resident and read fine; heap pages are not.
+
+The mechanism is the extender's own virtual memory: a page fault raised from
+outside the CPU core is what "PF Core without PF" means — DOSBox-X cannot deliver
+a fault for a read that no guest instruction triggered. So heap pages are paged
+in on demand by the DOS extender, and a host-side read cannot ask for one.
+
+That closes the live route for good: the count has to be observed by code running
+*before* the page is released, i.e. inside the game. What is left is to make the
+engine reproduce the value from data, not to read it from memory.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
