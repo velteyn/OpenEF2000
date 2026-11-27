@@ -825,6 +825,20 @@ std::map<std::string, std::vector<SsLabel>> load_model_labels(
             if (!entry) continue;
             auto bytes = did->read(*entry);
             if (!bytes) continue;
+            if (const char* dir = std::getenv("OPENEF2000_DUMP_SSD_DIR")) {
+                std::error_code ec;
+                std::filesystem::create_directories(dir, ec);
+                std::ofstream out(std::filesystem::path(dir) / (model + ".ssd"),
+                                  std::ios::binary);
+                out.write(reinterpret_cast<const char*>(bytes->data()),
+                          static_cast<std::streamsize>(bytes->size()));
+            }
+            if (std::getenv("OPENEF2000_DUMP_SSD") != nullptr) {
+                std::fprintf(stderr, "SSD\t%s\t%zu\t", model.c_str(), bytes->size());
+                for (std::size_t i = 0; i < 48 && i < bytes->size(); ++i)
+                    std::fprintf(stderr, "%02x", (*bytes)[i]);
+                std::fprintf(stderr, "\n");
+            }
             out[model] = parse_ssd_labels(*bytes);
         }
     }

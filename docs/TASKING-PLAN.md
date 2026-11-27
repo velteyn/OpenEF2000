@@ -5432,6 +5432,46 @@ Vaernes and 2 at Orland"** — i.e. how the element filler sets `+5`/`+6`/`+0x14
 Vaernes 4, Orland 2, Bodo 4, Rygge 6, Kristiansand 6 then 2, Trondheim 4,
 Oppdal 6, rigs/bridges/tunnels 2.
 
+### A138. The `.ssd` tail index, and why the model count does not settle `V`
+
+Following A137's builder result (`ships = clamp(V, 2, cap)`), the obvious hope was
+that `V` is a per-installation constant. It is not — and the data format now says
+so precisely.
+
+Every `.ssd` ends with a small index: a count word, preceded by `(id, offset)`
+pairs. For `trond.sss` (Vaernes) it lists ids 3, 4, 5, 10–15; block 3 points four
+bytes before the `TARGPOS` run and holds
+
+```
+31 00 1f 00 "TARGPOS\0\0\0" <20-byte records>
+^class  ^count
+```
+
+so the block is `[class char][count word][records]`, and `0x3b9f8` copies exactly
+those two fields into `area+0x0b` and `area+0x2a`. The class char is `'1'` for the
+airfields — one of the characters `0xbad2c` tests for.
+
+The counts are the *record* counts: 31 (trond), 32 (orland, ryggeq), 30 (bodo,
+airfld_1), 18-of-24 (v_suptwn), 6-of-9 (bridge1). None of them is 4 or 2, so
+
+* `V` is **not** a per-model constant, and A137's "the count is the model field"
+  reading is dead;
+* the element array really holds 30+ entries, and the 2–6 ships are what survives
+  the validity predicate;
+* that predicate reads `+5`, `+6`, `+0x14`, and the campaign element builder
+  (`0x3ba20`) writes only type, coordinates and heading — the three fields are
+  filled elsewhere.
+
+`0xc8ef0` is the only writer of `+5` found so far, and it only *repairs* it toward
+100 (`+rng % 10`, `+rng % 35` for two special types). So the starting values must
+come from the state the campaign is regenerated from, not from the model — which
+is consistent with the capture being a turn-0 regeneration, and means the residual
+ship sizes are data-bound on the previous state's element health rather than on a
+formula we are still missing.
+
+Reproduce the dump with `OPENEF2000_DUMP_SSD_DIR=<dir>` (writes the `.ssd` blobs
+the generator resolves) and `OPENEF2000_DUMP_SSD=1` (prints their first bytes).
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
