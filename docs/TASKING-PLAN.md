@@ -5472,6 +5472,51 @@ formula we are still missing.
 Reproduce the dump with `OPENEF2000_DUMP_SSD_DIR=<dir>` (writes the `.ssd` blobs
 the generator resolves) and `OPENEF2000_DUMP_SSD=1` (prints their first bytes).
 
+### A139. The block layout runs; the array is empty after the build
+
+`re/tools/emu_ssd_probe.py` takes block 3 out of an extracted `.ssd`, stubs the
+model lookup (`0x3b9c0`) to return it, and runs the original code over it:
+
+```
+trond.sss.ssd: class 0x31 ('1'), count 31
+  0x3b9f8 -> class 0x31 count 31
+  0x3ba20 -> array ..., 31/31 elements match the file (kind and x)
+  0xbcb70 on the fresh array -> V=0
+```
+
+So the block layout is confirmed by execution, not only by reading: `[class][count]
+[TARGPOS records]`, twenty bytes per record, five shorts of fields. The filler
+allocates `count` records and copies exactly the file's kinds and coordinates.
+
+Two consequences:
+
+* **the predicate fields are not set by the build.** On the array as the original
+  just produced it, the live-element counter returns 0 — `+5`, `+6` and `+0x14`
+  are still whatever the allocator left. So `V > 0` requires a later write, and the
+  campaign path we have traced does not make one;
+* **the ship counts are not limited to 2/4/6.** Counting every strike flight in the
+  five campaign captures:
+
+| capture | AF_KILL sizes | INTERD sizes |
+|---|---|---|
+| fixedclock-1 | 2,3,4,6 | 2,3,4,6 |
+| fixed-1 | 2,3,4,5,6 | 2,4,6 |
+| fresh-20261121 | 2,4,6 | 2,4,6 |
+| tactcom (first campaign) | 2,4,6 | 2,4,6 |
+| live-20261126 | 2,3,4,6 | 2,3,4,6 |
+
+Three- and five-ship strikes exist, and they appear in a *pristine first*
+campaign as well. That kills the idea that an uninitialised array means "two ships
+everywhere", and it fits `ships = clamp(V, 2, cap)` with `V` taking every value
+2–6: `V` is a count of selected targets, not a count over the 31-entry array.
+
+So the open item is precise now: find what narrows 30+ installation elements to
+2–6 before the tasking loop counts them (or which other record `ECX` points at).
+Live memory would settle it in one read, but the campaign map screen does not
+service the MCP memory channel, and the debugger's `MEMDUMP` cannot reach linear
+`0x10000000` — the next attempt needs either the RPC agent or a paused-state
+extraction.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
