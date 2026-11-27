@@ -2033,8 +2033,11 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             if (side == "SWEDISH") return std::vector<std::string>{"JAS39"};
             if (side == "FINNISH") return std::vector<std::string>{"F18"};
             if (side == "BALTIC") return std::vector<std::string>{"SU27", "MIG29"};
-            return std::vector<std::string>{"EFA", "TORNADO", "F22", "F117A",
-                                            "HARRIER_GR6", "F111R"};
+            // Strike-capable types first, air-superiority types later: the
+            // capture flies EFA then HARRIER_GR6 at Molde, never the F22 that
+            // sits between them in the roster order.
+            return std::vector<std::string>{"EFA", "TORNADO", "HARRIER_GR6",
+                                            "F117A", "F22", "F111R"};
         };
         // First unused airframe at the base whose type is in the class. The
         // original walks the stored order of battle, not a preferred list.
@@ -2071,9 +2074,14 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 return preferred_type(base, {side == "RUSSIAN" ? "IL78M" : "R767"});
             if (role == "STRIKE" || role == "WW" || role == "SEAD_STRIKE" ||
                 role == "AF_KILL" || role == "INTERD" || role == "SEAD") {
-                const std::string first = mobile_first(base, strike_types(side));
-                if (!first.empty()) return first;
-                return preferred_type(base, strike_types(side));
+                // The capture follows a strike-type preference, not the roster
+                // order: Molde flies EFA and then HARRIER_GR6, never the F22
+                // that sits between them in the airframe list.
+                const std::string preferred =
+                    preferred_type(base, strike_types(side));
+                if (!preferred.empty() && unused_at(base, preferred) > 0)
+                    return preferred;
+                return mobile_first(base, strike_types(side));
             }
             if (role == "ESCORT" || role == "INTERCEPT" || role == "REFUELLER_KILL" ||
                 role == "AWACS_KILL")

@@ -5682,6 +5682,38 @@ a principled version would compare the pool against `nominal x planned packages`
 which needs the package list before the ledger is touched — the two-pass planner
 this seam is the first half of.
 
+### A144. Strike type follows a preference list, not the roster order
+
+`choose_flight_type` used to take the first unused airframe in roster order that
+belongs to the strike class, which is how Molde flew an **F22** for package 714
+when the capture flies **HARRIER_GR6**. The capture follows a preference list —
+strike-capable types before air-superiority ones — and only falls back to the
+roster when the preferred type is exhausted:
+
+```
+NATO: EFA, TORNADO, HARRIER_GR6, F117A, F22, F111R
+```
+
+With the list consulted first, Molde flies EFA then HARRIER (never F22), and the
+Gardemoen packages that had drifted to F117A come back to EFA. Composition goes
+**15/28 -> 17/28** with the timetable unchanged.
+
+What is left in composition is now almost entirely the **extra-flight layer** —
+which of `WW` and `ESCORT` a package carries, at what size and which type:
+
+| package | capture | generated |
+|---|---|---|
+| 708 | WW 2 + ESCORT 4 | WW 2 (escort missing) |
+| 712 | ESCORT 4 | WW 2 |
+| 714 | strike only | strike + WW 2 |
+| 715 | ESCORT 4 | SEAD_STRIKE 2 |
+| 719 | ESCORT 2 | ESCORT 4 |
+| 727 | WW 2 | ESCORT 4 |
+| 729 | ESCORT 4 SU34 | ESCORT 4 SU35 |
+| 730 | WW 2 SU35 + ESCORT 1 SU34 | WW 4 SU34 |
+
+plus two size/type cases (709, 713) and 720's type.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
