@@ -5810,6 +5810,38 @@ Consequence for the generator: our `WW` flights are modelled on the right role
 value but through the wrong mechanism, which is why their presence never lined up
 with any rule — the original decides it somewhere we have not read yet.
 
+### A149. The SEAD sub-phase is decided by the target's element kinds
+
+`0xbab0c` tests an element's type against a set; the model files split cleanly by
+it:
+
+| model | elements | in set |
+|---|---:|---:|
+| `early1` (EWR site) | 13 | 6 |
+| `armydok` (docks) | 21 | 1 |
+| `ctydoccl`/`ctydoccr` | 24/22 | 7/9 |
+| `f_c4twn`/`v_c4twn` | 17 | 4 |
+| `trond`, `orland`, `bodo`, `ryggeq`, `airfld_1` (airfields) | 30–32 | **0** |
+| `rig_1`, `bridge1`, `v_suptwn` | 1/6/18 | **0** |
+
+and the capture flies `SEAD_STRIKE` exactly on the non-empty ones (716/717 docks,
+732/733 EWR). Using the element-kind set in place of "the target is a port" takes
+composition **17/28 -> 19/28**. This is the sub-phase reading confirmed on data:
+the phase after STRIKE is conditional on what the target is made of, not on its
+class name.
+
+**The `WW` writer is still unread.** No literal store of 1 into a group's `+2`
+exists in the export, and the role-name table at `0x189e84` (ESCORT, WW,
+INTERCEPT, RESCUE, EECM, …) is referenced only by the serializer at `0x130d50`,
+so the value reaches the group through a register or through the other role
+vocabulary used in the text file (which says `STRIKE`, a name absent from that
+table). Two ways forward, both runtime:
+
+1. `BPLM` (linear memory breakpoint) on a group's role byte once the group list
+   exists, then read the writing EIP from the debugger;
+2. an instruction trace window around mission creation, searching for a byte
+   store of 1 to `[reg+2]`.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
