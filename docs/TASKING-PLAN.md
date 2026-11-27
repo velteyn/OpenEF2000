@@ -5579,6 +5579,42 @@ That closes the live route for good: the count has to be observed by code runnin
 *before* the page is released, i.e. inside the game. What is left is to make the
 engine reproduce the value from data, not to read it from memory.
 
+### A142. The timetable residual is a flight-list symptom, and the metric was too kind
+
+Chasing `452 vs 451` timeslot rows per base turned out to be the wrong end of the
+problem. Counting flights per mission in both files shows the sampler itself is
+fine — only three missions differ in *how many flights they emit*:
+
+| mission | capture | generated |
+|---|---|---|
+| 708 (NATO AF_KILL, Vaernes) | STRIKE 4 EFA, WW 2 EFA, ESCORT 4 EFA | STRIKE 4 EFA, WW 2 EFA |
+| 714 (NATO AF_KILL, Bodo) | STRIKE 4 HARRIER_GR6 | STRIKE 4 F22, WW 2 F22 |
+| 730 (RUSSIAN AF_KILL, Rygge) | STRIKE 6 SU34, WW 2 SU35, ESCORT 1 SU34 | STRIKE 6 SU34, WW 4 SU34 |
+
+264 flights against 263, and the per-base row counts move with them (Rygge −2,
+Molde +5, Gardemoen −4, Narvic +2) because a timetable row holds one record, so
+extra or missing flights also change which landings collide at the last row. The
+row total is a downstream count, not an independent rule.
+
+**The composition metric was hiding this.** It stopped collecting a package at
+`TARGET_AREA`, which is emitted after the *strike* flight and before the escort
+and wild-weasel flights, so every package was scored on its strike flight alone.
+Flushing at the next `MISSION` header instead gives the honest figure:
+
+```
+strike composition 13/28 packages exact
+```
+
+(the previous "18/28"). The five newly visible defects are exactly the escort and
+wild-weasel layer: a missing escort at 708, an extra WW at 714, WW size and type
+at 730, a `SEAD_STRIKE` flight replacing the escort at 715, escort type at 729, and
+`WW` vs `ESCORT` swaps at 712/713/727.
+
+So the remaining generator work is one area, not two: **the WW/ESCORT layer**
+(presence, size and type per package). A110's "escort every fourth western
+package" heuristic is clearly wrong, and the 28 captured packages now give a
+complete table to derive the real rule from.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime

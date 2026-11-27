@@ -165,9 +165,16 @@ def composition(path):
     """Flight lists of strike packages, keyed by (side, role, target, id)."""
     out = {}
     cur = None
+    def flush(rec):
+        if rec is None:
+            return
+        if rec["key"][2] is not None and rec["key"][1] in STRIKE_ROLES:
+            out[rec["key"]] = rec["flights"]
+
     for line in read_lines(path):
         m = MISSION.match(line)
         if m:
+            flush(cur)
             cur = {"key": (m.group(2), m.group(3), None, int(m.group(6))),
                    "flights": []}
             continue
@@ -182,9 +189,7 @@ def composition(path):
             mt = TARGET_AREA.match(line)
             name = mt.group(2) if mt else t[-1].strip('"')
             cur["key"] = (cur["key"][0], cur["key"][1], name, cur["key"][3])
-            if cur["key"][1] in STRIKE_ROLES:
-                out[cur["key"]] = cur["flights"]
-            cur = None
+    flush(cur)
     return out
 
 
