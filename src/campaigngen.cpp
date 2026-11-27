@@ -1996,6 +1996,17 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             if (slot < 0) return 0;
             return base->stock_capacity[slot] - base->stock_committed[slot];
         };
+        // A type whose pool cannot sustain three four-ship strikes flies
+        // two-ship strikes instead: Rygge TORNADO (10 airframes) 2,2,2 and
+        // Gardemoen F117A (10) 2 x 5, while EFA (38), HARRIER (12), F22 (12),
+        // SU34 (12) and the SU35 pools (24-37) keep their full formation.
+        // Empirical from the capture; see A143.
+        auto half_for_pool = [&](const GenBase* base, const std::string& type,
+                                 int ships) {
+            const int slot = stock_slot(base, type);
+            const int capacity = slot < 0 ? 0 : base->stock_capacity[slot];
+            return capacity < 12 ? 2 : ships;
+        };
         auto fighter_types = [](const std::string& side) {
             if (side == "RUSSIAN")
                 return std::vector<std::string>{"SU35", "SU27", "SU33", "MIG29",
@@ -2104,16 +2115,21 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             return taken;
         };
 
+        //! `ships` is what the flight flies; `planned_ships` is what the base
+        //! ledger was planned against. They differ only when a sizing rule
+        //! halves a flight, and keeping them apart stops the size from feeding
+        //! back into base/target selection (A143).
         auto emit_flight = [&](const GenBase* base, const char* type,
                                const char* flight_role, int ships,
                                const GenArea* target,
                                const std::vector<std::array<int, 4>>* route,
                                int wave, bool target_area = true,
-                               int mission_id = -1) {
+                               int mission_id = -1, int planned_ships = -1) {
             if (std::getenv("OPENEF2000_DUMP_TAKE") != nullptr)
                 std::fprintf(stderr, "TAKE\t%s\t%s\t%s\t%d\n",
                              base->name.c_str(), type, flight_role, ships);
-            take_airframes(base, type, ships, mission_id, wave);
+            take_airframes(base, type, planned_ships < 0 ? ships : planned_ships,
+                           mission_id, wave);
             if (mission_id >= 0) ++mission_flights[mission_id];
             if (route != nullptr && mission_id >= 0) {
                 double len = 0.0;
@@ -2750,8 +2766,10 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                 nullptr, nullptr, wave + 2, true, id);
                     out->aircraft += 1 + escort_ships;
                 } else if (role == "AF_KILL") {
-                    emit_flight(base, type.c_str(), "STRIKE", strike_ships, target, pkg_route, wave, true, id);
-                    out->aircraft += strike_ships;
+                    const int strike = half_for_pool(base, type, strike_ships);
+                    emit_flight(base, type.c_str(), "STRIKE", strike, target,
+                                pkg_route, wave, true, id, strike_ships);
+                    out->aircraft += strike;
                     if (af_ww) {
                         emit_flight(base, type.c_str(), "WW", ww_ships, target,
                                     pkg_route, wave + 2, true, id);
@@ -2763,8 +2781,10 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         out->aircraft += escort_ships;
                     }
                 } else if (role == "INTERD") {
-                    emit_flight(base, type.c_str(), "STRIKE", strike_ships, target, pkg_route, wave, true, id);
-                    out->aircraft += strike_ships;
+                    const int strike = half_for_pool(base, type, strike_ships);
+                    emit_flight(base, type.c_str(), "STRIKE", strike, target,
+                                pkg_route, wave, true, id, strike_ships);
+                    out->aircraft += strike;
                     if (interd_sead) {
                         emit_flight(base, type.c_str(), "SEAD_STRIKE", 2, target, pkg_route, wave + 2, true, id);
                         out->aircraft += 2;
@@ -2774,7 +2794,9 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         out->aircraft += escort_ships;
                     }
                 } else if (role == "SEAD") {
-                    emit_flight(base, type.c_str(), "STRIKE", strike_ships, target, pkg_route, wave, true, id);
+                    const int strike = half_for_pool(base, type, strike_ships);
+                    emit_flight(base, type.c_str(), "STRIKE", strike, target,
+                                pkg_route, wave, true, id, strike_ships);
                     emit_flight(base, type.c_str(), "SEAD_STRIKE", 4, target, pkg_route, wave + 2,
                                 true, id);
                     emit_flight(base, escort.c_str(), "ESCORT", escort_ships,

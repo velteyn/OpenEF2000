@@ -5657,9 +5657,30 @@ selection cascade, and the cascade is what decides which package exists at all.
 Making progress here needs the planner split into two passes — decide the
 package list and its sizes first, then emit — rather than more local rules.
 
-Both experiments were reverted; the generator is back at 13/28 and 452 rows.
-`OPENEF2000_DUMP_TAKE=1` prints each flight's airframe commitment (`commit` or
-`reuse`), which is how the CAP drain was found.
+Both local experiments regressed; `OPENEF2000_DUMP_TAKE=1` prints each flight's
+airframe commitment, which is how the CAP drain was found.
+
+**The working form of the rule.** The feedback loop is broken by separating the
+size that is *flown* from the size the ledger is *planned against*
+(`emit_flight(..., planned_ships)`): selection and consumption keep using the
+planned figure, so nothing downstream moves, while the emitted `FLIGHT` line and
+its `TARGET_AREA` members use the halved one. With that seam the rule applies
+cleanly —
+
+```
+half_for_pool: capacity < 12 -> 2 ships, else the planned size
+```
+
+— and composition goes **13/28 -> 15/28** with 25/28 target-member counts, rows
+unchanged at 452. Orland's second and third packages now match exactly (2,2,2 from
+a ten-airframe TORNADO pool), and the remaining differences are no longer sizes:
+they are type choice (709, 714, 718/719, 724/725, 729) and the extra-flight layer
+(708, 712, 715, 727, 730).
+
+The threshold is empirical, taken from the eleven base/type groups in the capture;
+a principled version would compare the pool against `nominal x planned packages`,
+which needs the package list before the ledger is touched — the two-pass planner
+this seam is the first half of.
 
 ## B. Turn machinery
 
