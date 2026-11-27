@@ -2001,6 +2001,18 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         // Gardemoen F117A (10) 2 x 5, while EFA (38), HARRIER (12), F22 (12),
         // SU34 (12) and the SU35 pools (24-37) keep their full formation.
         // Empirical from the capture; see A143.
+        // The builder adds a SEAD_STRIKE entry when the target's element list
+        // contains a kind in 0xbab0c's set (measured: `early1` has six, the
+        // docks one, airfields, rigs, bridges and supply towns none). A146/A147.
+        auto has_sead_target = [&](const GenArea* area) {
+            if (area == nullptr) return false;
+            static const int kSeadKinds[] = {1,  2,  3,  58, 59, 60, 61, 62,
+                                             63, 64, 65, 95, 96, 97, 98, 99};
+            for (int kind : area->model_kinds)
+                for (int want : kSeadKinds)
+                    if (kind == want) return true;
+            return false;
+        };
         auto half_for_pool = [&](const GenBase* base, const std::string& type,
                                  int ships) {
             const int slot = stock_slot(base, type);
@@ -2713,7 +2725,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     const char* cls =
                         target != nullptr ? area_class_name(target->type) : "";
                     const bool choke = std::string(cls) == "CHOKE_POINT";
-                    interd_sead = port &&
+                    interd_sead = has_sead_target(target) &&
                                   unused_at(base, type) >= strike_ships + 2;
                     int available = unused_at(base, escort);
                     if (escort == type) available -= strike_ships;
