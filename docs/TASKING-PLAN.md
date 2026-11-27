@@ -5362,6 +5362,76 @@ The same four questions were filed upstream as
 decompiled the selector's *callers*, so its author may already know where the
 divisor and the list are supplied.
 
+### A137. Four bench experiments: the predicate is bytes, and the builder divides by one
+
+`re/tools/emu_sizing_probe.py` runs four experiments against the reference image
+(fresh wrapper, base 0). Results, and what they do to A136:
+
+**1. The validity predicate reads four unsigned bytes.** `0xbcb44` is
+`cmpb` throughout, and execution settles the widths against the 16-bit reading we
+had been using:
+
+| element | count | what it proves |
+|---|---:|---|
+| `+5 = 0x32` | 0 | boundary is `> 50` |
+| `+5 = 0x33` | 1 | |
+| `+5 = 0, +6 = 200` | 0 | a word at `+5` (51200) would have passed — so `+5` is a byte |
+| `+5 = 51, +6 = 0, +7 = 1` | 0 | a word at `+6` (256) would have passed — so `+6` is a byte |
+| `+0x14 = 3` | 1 | |
+| `+0x14 = 4` | 0 | boundary is `< 4` |
+| `+0x14 = 0` with a `0x33` byte following | 1 | a word at `+0x14` would have read 0x3300 — so `+0x14` is a byte |
+
+So the predicate is `type ∉ {0xff,0xfe}`, `+5 > 0x32`, `+6 > 0`, `+0x14 < 4`, all
+unsigned bytes — exactly the two bytes the port says the text reader never writes
+(`+5`, `+6`) plus one of the two at `+0x13..0x14`. Our live readers were using
+16-bit reads and are corrected.
+
+**2. The reference table, measured.** Class 6, `f = 3`, `V = 12`:
+
+| variant | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 4 | 2 | 4 | 2 | 2 | 2 | 1 | 1 | 1 | 0 | 0 | 4 |
+| 1 | 4 | 4 | 4 | 2 | 2 | 2 | 1 | 1 | 1 | 0 | 0 | 6 |
+| 2–5 | 2 | 2 | 4 | 2 | 2 | 2 | 1 | 1 | 1 | 0 | 0 | 4 |
+
+The class shortcut is real and *overrides* the division: at `V = 6, f = 3` (plain
+division → 2) class `2` still yields 4 on variants 0–1 and 6 on 2–5, class `0x19`
+yields 4 on variant 0 and 6 elsewhere — but **variant 2 has no `0x15` case**: it
+falls through and divides (`V = 6 → 2`, `V = 18 → 6`), which matches the port's
+`fae30`. Roles 9 and 10 return **0 on every variant**, so a `SEAD_STRIKE` flight
+cannot be sized by this selector at all (A133's fourth conclusion, confirmed).
+
+**3. The divisor domain.** `f = 0` faults in the divide; every `f ≥ 1` works, and
+`f > 5` is fine when the selector is called directly — the 0–5 limit is only the
+dispatcher's variant check (variant ≥ 6 returns 0). `V ≤ 2` clamps to 2, `V = 3…6`
+pass through, and the cap applies from above.
+
+**4. The builder divides by one.** Running the slot-record builder `0xf96f0` with a
+synthetic area, a class and a variant emits entries whose `+2`/`+3` bytes are the
+ship count and whose `+9` is the role:
+
+| variant | STRIKE (role 2) | ESCORT (role 0) |
+|---|---:|---:|
+| 0 | `clamp(V, 2, 4)` | 4 |
+| 1 | `clamp(V, 2, 6)` | 4 |
+| 2 | `clamp(V, 2, 6)` | 2 |
+
+So on this path `f = 1`, the count is `clamp(V, 2, cap)`, and the variant only
+selects the cap/role table. The builder never consults airframe stock, which
+contradicts H2; it does not divide by the package count, which contradicts H1; and
+the variant is not the divisor here, which weakens H4. The disassembly agrees: at
+`0xf97f1` the entry count is literally 1 when the variant byte is 0, and the
+`+2/+3` copies come from the same selector call.
+
+**Where that leaves the hypotheses.** H1–H4 collapse to H3 in substance:
+`ships = clamp(V, 2, cap)` with `f = 1`, and the variant is a *cap/role selector*
+rather than a divisor. The residual question is no longer "what is `f`" but
+**"which elements does the campaign put in the array, and why do 4 of them pass at
+Vaernes and 2 at Orland"** — i.e. how the element filler sets `+5`/`+6`/`+0x14`
+(A128's open byte). With `f = 1` the captured sizes pin `V` directly:
+Vaernes 4, Orland 2, Bodo 4, Rygge 6, Kristiansand 6 then 2, Trondheim 4,
+Oppdal 6, rigs/bridges/tunnels 2.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
