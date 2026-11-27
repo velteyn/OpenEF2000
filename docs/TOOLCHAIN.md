@@ -179,6 +179,8 @@ Dump switches:
 - `OPENEF2000_DUMP_GROUND_DETAIL=1` — per-area units/pick/parity draws.
 - `OPENEF2000_DUMP_AREAS=1` — ground elements per area, total and real
   (non-filler) counts, as `AREA name side type x y total real`.
+- `OPENEF2000_DUMP_TAKE=1` — every flight's airframe commitment (`commit` or
+  `reuse`), which shows which roles drain a base's stock ledger.
 - `OPENEF2000_DUMP_DRAWS=1` — value-pass draws.
 - `OPENEF2000_DUMP_QUOTA=1` — allegiance quota rows and per-base strike quota.
 

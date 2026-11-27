@@ -5615,6 +5615,52 @@ So the remaining generator work is one area, not two: **the WW/ESCORT layer**
 package" heuristic is clearly wrong, and the 28 captured packages now give a
 complete table to derive the real rule from.
 
+### A143. The halving rule is real, but the sizing cannot be changed in isolation
+
+A143 tests the "planned formation size, halved when the pool is short" idea
+against the capture, then against the generator.
+
+**The capture.** With the nominal western strike flight at four ships, a type
+whose pool cannot sustain `3 * nominal` flies two-ship strikes, and this explains
+eight packages with nothing else:
+
+| base | type | pool | 4-ship flights needed | capture |
+|---|---|---:|---:|---|
+| Rygge | EFA | 38 | 12 | 4,4,4 |
+| Rygge | TORNADO | 10 | 12 | 2,2,2 (halved) |
+| Gardemoen | EFA | 38 | 16 | 4,4,2,2 |
+| Gardemoen | F117A | 10 | 20 | 2,2,2,2,2 (halved) |
+| Molde | EFA | 12 | 8 | 4,4 |
+| Molde | HARRIER_GR6 | 12 | 12 | 4,4,2 |
+| Orland | SU35 | 36 | 12 | 6,2 |
+| Vaernes | SU35 | 36 | 12 | 6,6 |
+| Narvic | SU35 | 24 | 6 | 6 |
+| Bodo | SU35 | 37 | 12 | 6,6 |
+
+The four remaining two-ship flights sit on targets where the rule has no reason
+to fire (oil rigs 718/719, a bridge 720, Kristiansand's second package 727), so
+stock and target both matter.
+
+**The generator.** Two implementations were tried and both regressed, which is
+the actual result:
+
+* *stop intercept and CAP sorties from consuming airframes* (they drain a base by
+  ~16 before the first strike) gave 11/26: the type turnover then never happens,
+  because EFA is not exhausted and Orland keeps flying EFA instead of TORNADO;
+* *halve the emitted flight when the pool is small* (applied at emission, with
+  selection untouched) gave 14/27 and moved mission 712's target from Bodo to
+  Orland, because the smaller flight consumes fewer airframes and every later
+  base/target choice reads that ledger.
+
+So the rule cannot be validated on its own: airframe consumption feeds the
+selection cascade, and the cascade is what decides which package exists at all.
+Making progress here needs the planner split into two passes — decide the
+package list and its sizes first, then emit — rather than more local rules.
+
+Both experiments were reverted; the generator is back at 13/28 and 452 rows.
+`OPENEF2000_DUMP_TAKE=1` prints each flight's airframe commitment (`commit` or
+`reuse`), which is how the CAP drain was found.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime

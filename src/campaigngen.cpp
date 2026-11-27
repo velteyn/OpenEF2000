@@ -2110,6 +2110,9 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                const std::vector<std::array<int, 4>>* route,
                                int wave, bool target_area = true,
                                int mission_id = -1) {
+            if (std::getenv("OPENEF2000_DUMP_TAKE") != nullptr)
+                std::fprintf(stderr, "TAKE\t%s\t%s\t%s\t%d\n",
+                             base->name.c_str(), type, flight_role, ships);
             take_airframes(base, type, ships, mission_id, wave);
             if (mission_id >= 0) ++mission_flights[mission_id];
             if (route != nullptr && mission_id >= 0) {
@@ -2612,9 +2615,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 const std::string type = choose_flight_type(base, role);
                 if (strike_role) {
                     // The capture flies as many ships as the base still holds
-                    // of the chosen type, up to the western/eastern cap. A
-                    // two-airframe remainder is why Orland's first package is
-                    // a 2-ship.
+                    // of the chosen type, up to the western/eastern cap.
                     const int avail = unused_at(base, type);
                     strike_ships = std::clamp(std::min(ship_cap, avail), 2,
                                               ship_cap);
