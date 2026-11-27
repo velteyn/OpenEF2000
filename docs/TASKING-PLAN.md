@@ -5780,6 +5780,36 @@ of the builder. It also explains why target-class heuristics kept half-working:
 the SEAD/WW presence really is a property of the target, but of its element
 *types*, not of the target's class name.
 
+### A148. The builder never emits a WW flight
+
+A full class sweep (0–31, variant 1, one element type) collapses to three shapes:
+
+| classes | entries |
+|---|---|
+| 9, 23 | role 11 (ANTI_SHIP) ×2 (6,6), ESCORT 4 |
+| 21 (0x15) | role 12 ×1 (4), ESCORT 4 |
+| every other class | STRIKE 6, ESCORT 4 |
+
+No class produces role 1 (`WW`), and a mission-shaped `EBX` (group count and
+status varied over 0–6 groups, three status values) does not change that either.
+
+So the captured `WW` flights are **not** built by `0xf96f0`. The builder's second
+entry is always an escort for an ordinary airfield class, which means one of:
+
+* the tasking loop rewrites that entry's role byte after the builder returns
+  (entry `+9` in the request record, group `+2` once created), or
+* a second mission is created for the wild-weasel flight and the capture's
+  "one MISSION, two FLIGHTs" is the merged result.
+
+Either way the search target is now precise: **the writer of role 1 into a group
+or request-entry role byte**. A first pass over the export found no literal
+`= 1` store to a 0x7c-stride group's `+2`, so it is done through a register,
+which is the next disassembly job rather than another capture fit.
+
+Consequence for the generator: our `WW` flights are modelled on the right role
+value but through the wrong mechanism, which is why their presence never lined up
+with any rule — the original decides it somewhere we have not read yet.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
