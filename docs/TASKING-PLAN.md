@@ -5272,6 +5272,91 @@ element list; `scripts/parity-score.py` now reports both the per-package match
 (23/28, the residual being the same five ship-size packages) and the invariant
 (28/28).
 
+### A136. Four hypotheses for the two unknowns
+
+Everything still unknown sits in `ships = clamp(V // f, 2, cap)`: what `V`
+counts and where `f` comes from. The ground-roster reading of `V` is dead (A134);
+the installation-model label count (the `LEAD`/`TWO` pool) is the remaining
+target-side candidate, and one measurement narrows it:
+
+| target | model | labels | ships |
+|---|---:|---:|---|
+| Vaernes | 44 | 15 | 4,4,4 |
+| Orland | 41 | 12 | 2,2,2 |
+| Bodo | 45 | 14 | 4,4,4 |
+| Kristiansand | 40 | 14 | 6,2 |
+| Rygge | 47 | 14 | 6,6,6 |
+| Trondheim | 91 | 18 | 4 |
+| Oppdal | 96 | 15 | 6 |
+| Bodo / Molde Dock | 95 | 18 | 4,4 |
+| Albuskjell, Bukkavik | 79 | 1 | 2,2 |
+| Rokland, Ruyrvik, Malm | 127 | 2 | 2 |
+| Trofors/Malm Tn, Steinkjer Tn | 142 | 1 | 2 |
+| Blaho, Salekinna | 63 | 12 | 6,6 |
+
+Two things follow. Installations with one or two labels always fly two ships,
+i.e. the floor of 2 does the work there; and `V = labels` exactly is already
+**ruled out** for Vaernes, because 15 divided by no integer 1–5 gives 4. One label
+must be excluded by the runtime predicate, so `V` is a *valid* subset of the label
+list, not the list.
+
+With `V` treated as "labels minus zero to three", every package has at least one
+feasible `f`, so the data cannot separate the hypotheses below — only a live read
+can. Four candidates, each with its prediction:
+
+**H1 — target-side even split.** `V` = the installation's valid target elements,
+`f` = the number of packages the area receives, so the elements are divided
+across the attacking flights. *For:* every INTERD area receives exactly one
+package, and there `ships = clamp(V, 2, cap)` is the element count itself — the
+observed spread (2 for rigs, bridges and tunnels, 4 for the docks and Trondheim,
+6 for Oppdal) is then just how many valid elements those installations carry, with
+the floor of 2 masking the one-label cases. Vaernes' 14 valid elements over three
+packages gives 4 each. *Against:* Orland also receives three packages but flies
+two ships each, which would need Orland to hold only 6–8 valid elements while its
+model offers 12 labels — possible, but it makes Orland much thinner than Vaernes
+for no stated reason. The member types also repeat across a target's packages
+(package 3 reuses `HANGAR8` and `CONTROL_TOWER` from package 1), so the split is
+a rotation, not disjoint shares.
+
+**H2 — base-side split.** `f` is derived from the attacker, not the target: the
+ship count is the airframe stock of the chosen type split across its planned
+sorties. *For:* the captured sequences look like stock accounting (Molde EFA 4,4
+then HARRIER 4,4,2; Gardemoen EFA 4,4,2,2 then F117A 2×5; Rygge EFA 4,4,4 then
+TORNADO 2,2,2) and the type only turns over when a stock is spent. *Against:* the
+same sizes fall out of the target's label count for the one-package INTERD areas,
+where stock cannot explain 2 versus 4 versus 6 across areas flown from the same
+three bases; and A131's inversion needs `V` to be the divisor's numerator, which
+points at the target.
+
+**H3 — request-slot recount.** `V` = the number of valid entries in the request
+record (at most 6), `f` = 1, so `ships` is simply the number of target members
+and the class/role table only sets the cap. *For:* the member rows equal the ship
+count in 28/28 packages, and the request entry itself carries the count at `+2`
+and `+3`, so a recount would be tautological but cheap. *Against:* it makes the
+division dead code in the campaign path, and the reference's `sel == 2` branch is
+demonstrably reached with a non-zero divisor (a zero divisor would fault). This
+is the hypothesis to kill first, because it is the one that would make the whole
+`V // f` line vestigial.
+
+**H4 — package ordinal.** `f` = the 1-based ordinal of the package within the
+area's tasking list — the value A132 traces back to `[record + 0x10]` — and `V` =
+valid elements. *For:* it is the only candidate that needs no new quantity, and
+with the NATO cap it reproduces Vaernes exactly (14, 7, 4 all clamp to 4 when the
+cap is 4). *Against:* Orland then also gives 4, 4, 4, but the capture has 2, 2,
+2; the ordinal model only survives if `V` is small enough that `V // 1 ≤ 4`
+fails at once, i.e. if Orland sits at 6–8 valid elements.
+
+**The discriminating experiment is the same for all four.** One live generation,
+three breakpoint hits at `0xbcb70` for Vaernes, three for Orland and two for
+Kristiansand, records `(V, f, deadline)` per package. `V` ruling out H3 needs one
+number; `f` constant per area supports H1/H2, `f` incrementing supports H4. The
+Kristiansand pair is the tie-breaker for H1: six then two ships at one target
+means either the element count fell fast or `f` moved, and the two are
+distinguishable by the raw numbers.
+
+Until that read exists, the generator keeps the current model and the parity
+script keeps the residual visible: composition 18/28, members 23/28.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime

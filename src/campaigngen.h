@@ -96,6 +96,9 @@ struct GenArea {
     int map_cell = 0;
     std::vector<DefenceSite> sites;
     std::vector<AreaElement> elements;
+    //! Targetable labels the installation model offers before the six-element
+    //! cap; the strike selector divides a count of these.
+    int element_candidates = 0;
     //! Every label kind of the model, in label order, and the element health
     //! carried from `campstat.cg` (100 when the area is `ALL` or the state is
     //! absent). Used only by the `0xca2e0` target veto.

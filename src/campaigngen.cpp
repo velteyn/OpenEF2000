@@ -1125,6 +1125,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             if (label.kind < 106 && label.kind != 56) candidates.push_back(&label);
         }
         if (candidates.empty()) continue;
+        area.element_candidates = static_cast<int>(candidates.size());
         // Keep up to six target elements per installation; the package size
         // decides how many are written (2..6). This must not consume random
         // numbers: the campaign RNG stream is shared with every later phase.
@@ -1444,10 +1445,10 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         }
         for (std::size_t a = 0; a < campaign.areas.size(); ++a) {
             const auto& area = campaign.areas[a];
-            std::fprintf(stderr, "AREA\t%s\t%s\t%d\t%d\t%d\t%d\t%d\n",
+            std::fprintf(stderr, "AREA\t%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\n",
                          area.name.c_str(), area.side.c_str(),
                          static_cast<int>(area.type), area.x, area.y,
-                         owned[a], real[a]);
+                         owned[a], real[a], area.element_candidates);
         }
     }
 
