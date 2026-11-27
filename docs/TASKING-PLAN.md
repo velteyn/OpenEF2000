@@ -5746,6 +5746,40 @@ more airframes are free at the moment a package is planned depends on the
 schedule, not on the package's ordinal. Fitting that needs the availability
 model, which is the same two-pass planner the sizing seam is half of (A143).
 
+### A147. The builder's role table, measured: element types pick the SEAD flight
+
+`0xf96f0` was run with controlled class, variant and element mixes
+(`emu_sizing_probe.py`). The entry list it produces is a table:
+
+| class | variant | element type | entries |
+|---|---|---|---|
+| 6, 7, 10, 2 | 1 | `'6'` (0x36) | STRIKE 6, ESCORT 4 |
+| 6 | 0 | `'6'` | STRIKE 4, ESCORT 4 |
+| 6 | 2,3 | `'6'` | STRIKE 6, ESCORT 2 |
+| 6 | 1 | `':'` (0x3A) | STRIKE 6, **SEAD_STRIKE 4**, ESCORT 4 |
+| 0x15 | 1 | `'6'` | role 12 (4), ESCORT 4 |
+| 0x17, 0x09 | 1 | `'6'` | role 11, role 11 (6,6), ESCORT 4 |
+
+Three facts, all by execution:
+
+* **the target's element types decide whether a package carries a SEAD_STRIKE
+  flight.** `0xbab0c` is a membership test on the type set
+  `':',';','<','=','>','?','@',0x01,0x02,'_','`','a','b','c',0x03,'A'` — i.e. our
+  element kinds 58–65, 1–3 and 95–99 — and one entry switches to role 10 when the
+  count of matching elements is non-zero;
+* **the variant sets the caps** (4-ship strike and 4-ship escort on variant 0,
+  6-ship strike and 2-ship escort from variant 2), which is the same cap table the
+  selector family uses;
+* **`WW` never appears from a synthetic area.** The pseudo-C chooses role 10 or
+  role 1 from one local that reads the *mission* record, and our probe passes an
+  area record in `EBX`. Producing `WW` therefore needs a mission-shaped argument,
+  which is the next bench step.
+
+That last local is the only thing standing between us and a literal transcription
+of the builder. It also explains why target-class heuristics kept half-working:
+the SEAD/WW presence really is a property of the target, but of its element
+*types*, not of the target's class name.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
