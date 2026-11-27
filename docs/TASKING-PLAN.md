@@ -5517,6 +5517,44 @@ service the MCP memory channel, and the debugger's `MEMDUMP` cannot reach linear
 `0x10000000` — the next attempt needs either the RPC agent or a paused-state
 extraction.
 
+### A140. Where the live area list is, and why reading it is a race
+
+The turn driver `0xaf120` hands `&0x135438` to the per-turn passes, and
+`0xc8ef0` walks from `*that`. So the area list head is the dword at image-relative
+`0x135438` — **linear `0x10135438`**, because the image is mapped at `0x10000000`
+while the campaign heap is not (the first node sits at `0x017f4f40`, a *lower*
+linear address: the extender maps two regions).
+
+Polling that dword through MCP while a campaign is generated gives the timeline:
+
+```
+t=0s  head=0x00000000        (before Return)
+t=1s  head=0xffffffff        (list being created, sentinel)
+t=2s  head=0x017f4f40        (first node)
+t=12s campaign written, head unchanged
+```
+
+Three limits follow, all measured:
+
+* **the list only exists during the turn.** By the time the campaign map is on
+  screen the nodes are freed: reading `0x017f4f40` then aborts the emulator with
+  `E_Exit: PF Core without PF`, i.e. the page is no longer present;
+* **the generator does not answer MCP.** Reading the same node two seconds after
+  the head appears times out — the emulation thread stays inside the generator
+  and never returns to the poll;
+* **a blind scan cannot be used** to find the memory instead, since one unmapped
+  page kills the process.
+
+So the element counts have to be caught *between* those two states: the CPU has to
+be stopped inside the turn (a breakpoint or the RPC agent), and the data read
+while it is stopped. Everything else — scanning, post-hoc reads, save states
+written during the run — is blocked for a different reason each time.
+
+Working material for that attempt: `live_area_probe.py` (head global + walk +
+predicate), `live_page_map.py` (CR3 route, needs the register pane),
+`live_dump_campaign.py` (physical dump + mapping check), `live_scan_areas.py`
+(linear scan, only safe on known-mapped pages).
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
