@@ -7398,6 +7398,36 @@ So the search narrows from "which builder" to "what fills the per-flight source
 record at `ecx`". That record is a different structure from the 27-byte mission
 record, and reading its producer is the next step.
 
+### A194. The appender's source record carries coordinates, not role or ships
+
+Breaking at the flight appender's allocation (`0xB3146`) with the generation
+verified, EBX is the mission and ECX the per-flight source record. Twenty-six
+appends were captured before the round-trip budget ran out, all INTC missions,
+each with its source record's fields:
+
+```
+mission id 521 kind 1 base 1  :: +11 80  +15 25   +1d 0 +1f 0
+mission id 522 kind 1 base 2  :: +11 118 +15 42   +1d 0 +1f 0
+mission id 523 kind 1 base 3  :: +11 118 +15 67   +1d 0 +1f 0
+mission id 524 kind 1 base 4  :: +11 45  +15 85   +1d 0 +1f 0
+mission id 525 kind 1 base 5  :: +11 66  +15 134  +1d 0 +1f 0
+mission id 526 kind 1 base 6  :: +11 121 +15 154  +1d 0 +1f 0
+```
+
+`+0x11`/`+0x15` are exactly the base coordinates of each airfield
+(Kristiansand 80,25; Rygge 118,42; Gardemoen 118,67; Bergen 45,85; Molde 66,134;
+Vaernes 121,154), so the values the appender copies into the 25-byte flight
+sub-record are **positions, not roles or ships**. A193's reading that "the role
+and ships come from that record" is therefore wrong: the sub-record is the
+flight's route/position block.
+
+So the appender is not where the composition is decided either. The role byte
+(`+2`) and ship byte (`+1`) of the `0x7C` flight record are written by the
+caller of the appender, which is the frame one level above `0xB30xx` - and that
+frame is still unread.
+
+Composition stays 19/28 packages and 25/28 members.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
