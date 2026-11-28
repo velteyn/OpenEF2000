@@ -6105,6 +6105,39 @@ This is the fast oracle the work has been missing: a call costs milliseconds
 and every instruction and memory access can be hooked, instead of a four-minute
 GUI generation per question.
 
+### A160. Role names confirmed by execution; the flight array read live
+
+Calling the formatter in the snapshot harness (A159) answers A158's last gap.
+Feeding a crafted record with the role byte at +2 and stepping to the table
+lookup returns a name for every value:
+
+| +2 | name |
+|---:|---|
+| 0 | Escort |
+| 1 | Wild Weasel |
+| 2 | Strike |
+| 3 | Intercept |
+| 4 | Rescue |
+| 5 | Escort ECM |
+| 6 | Refuel |
+| 7 | AWACS |
+
+That is observed behaviour, not inference: the routine reads the byte, indexes
+the pointer table and returns the name.
+
+Breaking in the counting loop at `0x9457` during a generation hands over the
+owning structure, and the flight array it walks:
+
+- structure base `0x1A6D5D0`, array at `[struct+0x13]` (inline, `struct+0x20`),
+- count byte at `struct+0x12`,
+- record stride `0x7C`, with `+0` a skip/inactive flag, `+1` the ship count and
+  `+2` the role,
+- first record observed: flag 5, count 2, role 3 (Intercept).
+
+The structure also holds two pointers at `+0` and `+4` (`0x1A6D3F0`,
+`0x1A6D7B0`) - the likely base and target records, which is where the airframe
+ledger of A156 should be read next.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
