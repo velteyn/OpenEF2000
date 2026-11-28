@@ -7278,6 +7278,49 @@ any site that fires more than a handful of times, and it is the reason the
 allocator filter (A189 follow-up) could not be sampled: 233 stops in 75 seconds
 was the channel, not the game.
 
+### A191. Tracing from inside the generation names every builder that allocates
+
+Starting the 200k-event trace *after* breaking at `0xBC4D2` (A190's gap) makes
+the window cover the generation. Deleting that breakpoint first is required, or
+the target stops on the next mission and the trace never advances. The addresses
+that immediately precede a sample at the allocator `0xCA930` are then the call
+sites, i.e. the builders:
+
+```
+0xBC48C  x6     0xBCF9? no: 0xBC6F9 x7      0xBC721 x7
+0xBC4F1  x7     0xF9154 x1                  0xF94C5 x5
+0xF9D20  x6     0xF9D5C x6                  0xB3146 x7
+0xBB877  x6     0xBB892 x6
+```
+
+`0xBC48C` and `0xBC4F1` are the patrol builder's mission record and flight array
+(A183), which validates the method; the rest are builders that have not been
+identified before, and three of them sit in the `0xF9xxx` region that A179 found
+carrying flight roles.
+
+`0xF9D0C` is the function behind the two `0xF9Dxx` sites. It allocates a
+**10-byte** record (tag `0x1912CC`), stores the role at `+1`, and fills `+2`,
+`+3` and `+5` with the result of `0xF9C70(role)`:
+
+```
+100f9d2c  mov [eax+1], bl          ; role
+100f9d33  mov [edx], al            ; kind
+100f9d39  call 0x100f9c70          ; role -> 1, 2 or 3
+100f9d3e  mov [edx+5], al
+100f9d43  mov [edx+2], al
+100f9d46  mov bl, al
+100f9d48  mov [edx+3], al
+```
+
+and `0xF9C70` is a small role table returning **1, 2 or 3** - not the 2/4/6 ship
+counts, so this record is a flight-count/kind record rather than the ship entry
+A125 described.
+
+So the builder list is now concrete and short, and the next step is one break at
+each of `0xBC6F9`, `0xBC721`, `0xF94C5`, `0xF9D20`, `0xF9D5C` to read the mission
+record each fills (`kind +0x0a`, `base +0x0e`, `id +0x10`, `count +0x12`,
+`flights +0x13`) - the same header the arena scan reads from the finished heap.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
