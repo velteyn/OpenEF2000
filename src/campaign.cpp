@@ -3,6 +3,9 @@
 
 #include "campaign.h"
 
+#include <cstdio>
+#include <cstdlib>
+
 namespace ef {
 
 void CampaignRng::seed_state(std::uint32_t seed) {
@@ -26,6 +29,11 @@ std::uint32_t CampaignRng::next() {
     if (high_ == 0 && low_ == 0) {
         low_ = 0x5926;
         high_ = 0x3141;
+    }
+    if (std::getenv("OPENEF2000_TRACE_RNG") != nullptr) {
+        static unsigned long long draw = 0;
+        std::fprintf(stderr, "RNG\t%llu\t%04x%04x\n", draw++,
+                     static_cast<unsigned>(high_), static_cast<unsigned>(low_));
     }
     return state();
 }
