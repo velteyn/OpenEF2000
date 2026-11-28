@@ -5861,6 +5861,32 @@ with its `Escort`/`SEAD_STRIKE`/`WW` vocabulary. The remaining step is to place
 the watchpoint on a **group's role byte** (A148 puts it at `+2`) once a group
 list exists, rather than on a global that points at it.
 
+### A151. The mission globals are published by a two-store initialiser
+
+The runtime watch now stops the original at the store that changes a watched
+byte (A150 described the tooling; the address it first named was wrong because
+the watch aliased physical memory while paging was off).
+
+Watched linear `0x10135430` across a campaign generation. The stop is in
+protected mode, four bytes past the instruction that wrote the byte, and the
+registers identify it exactly: the new value is in `EAX`, the two destinations
+are in `EDX` (`0x135430`) and `EBX` (`0x135434`), both data-segment offsets that
+land on `0x10135430`/`0x10135434`. The two instructions store the same object
+pointer into both words; the following pair zeroes the object's first eight
+bytes and the routine returns.
+
+So the two globals are not a list head and a tail: they are written together,
+once, when the mission structure is published, and the structure starts
+zeroed. Anything that later fills the structure has to go through this pointer.
+
+Consequences for the generator:
+
+- The mission structure of a turn is a single heap object whose address is only
+  known at run time, which is why no static global holds the group list.
+- The role byte (A148's `+2`) lives inside that object or inside blocks the
+  same code allocates from it, so the writer has to be found by watching the
+  byte in a live run, not by tracking a named global.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime

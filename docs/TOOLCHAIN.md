@@ -84,9 +84,30 @@ it usable in practice; both were measured, not assumed.
   curses pane and without stopping the emulator.
 
 A watchpoint on a *linear* address is the tool for "who writes this field":
-pause, create the watchpoint, continue, and the session stops at the writing
-instruction with the registers intact. Addresses are four-byte aligned hex with
-an explicit `0x` prefix, and memory reads return base64.
+pause, create the watchpoint, continue, and the session stops with the new
+value in one register and the destination address in another. Remember that the
+check runs at instruction boundaries, so the store that changed the byte is the
+instruction *before* the reported `EIP`.
+
+Four details cost real time and are worth keeping:
+
+- The debugger refuses to engage at all when the process has no terminal
+  (`isatty` on all three streams). Launching with output redirected to a file
+  therefore produced a frozen screen and no stop. The fork now enters a
+  headless stop instead: no ncurses setup, and the agent is notified.
+- A linear watchpoint only makes sense while paging is on. In real mode the same
+  number aliases physical memory, and ordinary BIOS/DOS service calls write
+  there, so the watch fires on unrelated data. The check now skips while paging
+  is off.
+- A watchpoint created without a readable value (page not mapped yet, or created
+  by a plain debugger command) adopts the first value it reads as its baseline
+  instead of assuming zero.
+- Breakpoints come back *inactive* from the debugger's own constructor, and
+  `RUN` does not activate them. The agent's creator now activates the list.
+
+Live addresses are read through the code selector (`space: segmented`,
+`segment: 0x002b`), not as linear addresses: the game's code does not sit where
+a linear read of `EIP` expects it.
 
 This closes the loop that the curses debugger could not: no terminal pane, no
 screen scraping, and no ambiguity about which instruction fired.
