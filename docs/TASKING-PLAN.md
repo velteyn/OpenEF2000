@@ -6915,6 +6915,54 @@ A177's table reading suggested for these targets. It is the computed branch, wit
 4 and 2 as its observed outputs, and 6 from elsewhere. What it does not settle:
 which value `bx` takes per target, and where the 6 comes from.
 
+### A181. The strike ship rule is 0xF8890: clamp(attackable/bx, 2, 4), which cannot return 6
+
+Paired persistent breakpoints on the strike ship call (`0xF9A68`) and its store
+(`0xF9A70`), 183 stops:
+
+```
+call   0xF9A68:  eax 2   edx 6   ecx 1   ebp 0     (92 times)
+store  0xF9A70:  ships 4 (65)      ships 2 (26)
+```
+
+`0xF8DB8` reads the role from `bl` and leaves `al` as the class, and it moves
+`ebx = ecx` before dispatching. With `ebp = 0`, `bl = 0` - so this call goes to
+the **role-0 handler `0xF8890`**, which is the strike ship selector, and it
+receives `bx` = the caller's `ecx` = **1**.
+
+`0xF8890` is short and unambiguous:
+
+```
+100f8891  cmp dl,0x15 ; je -> return 4
+100f8898  cmp dl,0x19 ; je -> return 4
+100f889f  cmp dl,0x02 ; je -> return 4
+100f88ad  cmp al,0x0b ; ja -> return 0
+100f88b8  jmp cs:[eax*4+0xf8860]        ; class table
+100f88c9  call 0x100bcb70               ; attackable count
+100f88d9  idiv esi                      ; / bx
+100f88db  if < 2 -> 2
+100f88fd  if > 4 -> 4                   ; CAP IS 4, not 6
+```
+
+So **ships = clamp(attackable / bx, 2, 4)**, with `dl` in {2, 0x15, 0x19} giving 4
+outright. Two consequences, both confirmed by the measured outputs:
+
+* The cap is **4**. Six is *impossible* from this handler, which is why the
+  0xF9A70 store only ever wrote 4 or 2. The 6-ship strikes (Rygge,
+  Kristiansand) must come from another handler and another role.
+* With `bx = 1`, the two observed outputs reduce to the attackable count itself:
+  4 for the airfield sites (attackable 14, capped at 4) and 2 for sites whose
+  attackable count is at most 2.
+
+This is A125's original reading, now located and confirmed: `STRIKE =
+clamp(attackable, 2, 4)`. Our generator's `clamp(elements.size(), 2, 6)` is wrong
+on both the input and the cap.
+
+**The blocking input is the attackable count**, which is a runtime tally over
+element strength bytes (`[+5] > 50 && [+6] > 0 && kind not FF/FE`) that the
+`.ssd` label record does not carry (A174). Implementing `clamp(attackable,2,4)`
+therefore needs the element strength/counter model, not just the label list.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
