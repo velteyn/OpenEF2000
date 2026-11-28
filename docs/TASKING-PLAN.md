@@ -7117,6 +7117,56 @@ Two things are immediately visible and match the capture's shape:
 Deriving the exact rule from the pairing (base stock before each package vs the
 flights it received) is now analysis over data in hand rather than another probe.
 
+### A187. The stock pairing, and the three support rules it does support
+
+Walking the reference capture's allocation trace in mission-id order, with the
+remaining stock immediately before each package, gives the pairing the support
+rule needs:
+
+```
+base 2 (EFA 38, TORNADO 10)
+  id706  before EFA 22          -> 4 EFA STRIKE 2 EFA WW
+  id707  before EFA 16          -> 4 EFA STRIKE 2 EFA WW
+  id708  before EFA 10          -> 4 EFA STRIKE 2 EFA WW 4 EFA ESCORT
+  id709  before TORNADO 10      -> 2 TORNADO STRIKE 2 TORNADO WW
+  id710  before TORNADO 6       -> 2 TORNADO STRIKE 2 TORNADO WW
+  id711  before TORNADO 2       -> 2 TORNADO STRIKE
+
+base 5 (EFA 12, F22 12, HARRIER 12)
+  id712  before EFA 12          -> 4 EFA STRIKE 4 EFA ESCORT
+  id713  before EFA 4           -> 4 EFA STRIKE 2 F22 ESCORT
+  id714  before HARRIER 12      -> 4 HARRIER STRIKE
+  (then the base's fixed missions take 10 of the 12 F22: INTC 2, CAP 2+2,
+   refueller escort 4)
+```
+
+Three rules follow, and they hold on this pairing:
+
+1. **The support type is independent of the strike's type.** `id713` strikes on
+   EFA and escorts on F22; in the captured generator dump (A186) a HARRIER
+   strike flew an EFA weasel and an F22 escort. Confirms A167.
+2. **The escort's size is capped by what the base's later fixed missions need.**
+   `id713`'s escort is 2, not 4, because the base's remaining F22s are already
+   spoken for: 2 INTC + 2 + 2 CAP + 4 refueller escort = 10 of 12, leaving 2. Our
+   generator computes the escort from current stock only, which is why it flies
+   4 there where the capture flies 2.
+3. **The primary support is a weasel at some targets and an escort at others.**
+   Vaernes and Orland fly weasels (`id706`-`id710`); Bodo flies escorts instead
+   (`id712`, `id713`) with no weasel at all. That is the campaign-state-dependent
+   choice A173 showed is not the attack pattern and A164 showed is not target
+   geometry; it is still unpredicted.
+
+What is **not** derived: the exact condition for the *extra* escort on a
+weasel-target package. `id708` carries one and `id706`/`id707` do not, but the
+obvious thresholds do not generalise: "the package exhausts its type" holds for
+`id708` (10 of 10) and fails for `id712` (8 of 12); "remaining after strike+WW is
+under N" fits `id708` at N = 6 but not `id712`; and availability alone never
+distinguishes them.
+
+So one of the three rules (2) is implementable now, rule (1) already matches in
+part, and rule (3) plus the extra-escort condition remain open, which is why no
+patch was written this turn.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
