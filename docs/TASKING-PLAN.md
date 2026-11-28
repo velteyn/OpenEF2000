@@ -6171,6 +6171,34 @@ So support is not a fixed template per position, and it is not decided by the
 target class alone. What decides it is the next question, and the vehicle for it
 is the allocation trace plus the builder.
 
+### A163. The live WW site is 0xAF02C, inside an area-list walk
+
+Breaking on the two static WW creation sites settles which one runs: `0xBCE7C`
+is **never entered during a generation**, while `0xAF02C` is. That site stores
+role 1 into a freshly built mission while walking a list whose head is the
+global `0x135438` (the area list of A140):
+
+```
+eax = new mission record (heap, e.g. 0x017F6088)
+ebp = current list node (first hit: the address of the global itself)
+call 0x100BA5F8  builds the record
+mov byte [eax+9], 1
+```
+
+The walk continues at `[ebp]` until null, and the branch above the store skips
+codes `13 - eax in {7, 8, 10}`. So wild-weasel missions are produced **per area
+in the list**, not per strike package, and the support choice is a property of
+the area being walked.
+
+The stack page is not readable from outside (`page_not_present` at `SS:ESP`), so
+the caller's return address cannot be recovered; the record pair (EAX/EBP) is
+the available evidence. One hit was captured in a full generation
+(`re/out/evidence/ww-hits-20261128.json`), so the site is real but rare - the
+loop filter, not the package builder, decides how often.
+
+Next: read the area node fields the loop tests (the code at `13 - eax` and the
+skip set) and check them against the four per-target sequences of A162.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
