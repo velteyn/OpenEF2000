@@ -5842,6 +5842,25 @@ table). Two ways forward, both runtime:
 2. an instruction trace window around mission creation, searching for a byte
    store of 1 to `[reg+2]`.
 
+### A150. The runtime watch now works, and the first candidate global is wrong
+
+The agent channel can now pause the original mid-game and read its
+protected-mode registers, so watchpoints on live addresses are available
+(A149's two runtime options are no longer blocked by tooling).
+
+First measurement, and it is a negative one: a change watchpoint on the linear
+address that A140 treated as the mission/structure global (`0x10135430`,
+zero before generation) was armed before a campaign was started and **never
+fired**, through a complete generation that finished on the mission list. The
+global is therefore not what the turn writes while it builds missions; whatever
+fills the mission list goes through different words.
+
+What the run did confirm: a full generation can be driven end to end from
+outside (launch, keys, pause, watchpoint, resume) and the mission list appears
+with its `Escort`/`SEAD_STRIKE`/`WW` vocabulary. The remaining step is to place
+the watchpoint on a **group's role byte** (A148 puts it at `+2`) once a group
+list exists, rather than on a global that points at it.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime

@@ -66,6 +66,31 @@ workspace and is never committed.
   `WORLD_STATUS 0 0 0 2 16 336`.
 - GUI comparisons: `scripts/gui-compare.sh` against DOSBox-X screenshots.
 
+## Driving the original under the agent
+
+The fork in the private workspace carries a JSON-RPC agent over a unix socket,
+and that is the only instrument that can read the guest's **protected-mode
+registers** and set watchpoints on the original's own code path. Two facts make
+it usable in practice; both were measured, not assumed.
+
+- A DOS program launched by the shell does not return control until it exits, so
+  `session.start` cannot wait for the launch call to come back. Start the target
+  with no entry breakpoint: the session is declared `running` first and the
+  blocking shell call is made afterwards. The entry breakpoint mode only works
+  for a conventional executable; a DOS-extender stub never reports one.
+- While the target runs, the agent's command queue, the MCP channel and the
+  debugger control channel all keep working. Pause, register reads, memory
+  reads and watchpoints therefore work *while the game is on screen*, without a
+  curses pane and without stopping the emulator.
+
+A watchpoint on a *linear* address is the tool for "who writes this field":
+pause, create the watchpoint, continue, and the session stops at the writing
+instruction with the registers intact. Addresses are four-byte aligned hex with
+an explicit `0x` prefix, and memory reads return base64.
+
+This closes the loop that the curses debugger could not: no terminal pane, no
+screen scraping, and no ambiguity about which instruction fired.
+
 ## Emulator testbench
 
 The private workspace carries a Unicorn harness that runs single functions
