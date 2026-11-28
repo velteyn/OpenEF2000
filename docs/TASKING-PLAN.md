@@ -5988,6 +5988,26 @@ Consequences:
   reproducible from the seed alone; each step is its own observation, not a
   replay of a known run.
 
+### A156. The wild-weasel flight is equipped separately from the strike
+
+A campaign captured after two or three 8-hour steps (13 airfield missions,
+10 carrying a `WW` flight) shows three things beyond A153:
+
+- **Size**: `WW` is 2 ships eight times and 4 twice; both 4-ship weasels fly
+  behind a 6-ship Russian strike. Same shape as the earlier captures.
+- **Type**: the weasel is often a *different* aircraft from the strike.
+  `SU35` strikes are escorted by `SU34` weasels, an `EFA` strike by `F15`, and
+  `HARRIER_GR6` strikes by `EFA` and by `F22`. So the support flight draws from
+  the base's available types rather than inheriting the strike's type.
+- **Presence**: the three airfield missions without a weasel are all 2-ship
+  strikes, but two other 2-ship strikes do carry one. That rules out "small
+  strike, no weasel" and points at airframe availability, as the earlier
+  outliers suggested.
+
+Our generator equips the `WW` flight with the strike type, which is wrong for
+every mixed case above; the support type has to come from the same ledger that
+decides whether the flight exists at all.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
