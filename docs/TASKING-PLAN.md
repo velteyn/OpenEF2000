@@ -6579,6 +6579,52 @@ Orland `id709` / Bodo `id713` / Kristiansand `id727` composition rows, stays
 blocked on that field. The element route is closed for now; the composition
 rule itself (A162/A167) is the only live thread.
 
+### A175. The strike path is 0xF98xx, and 0xF8640 is a kind->constant table, not the ship count
+
+`0xF870C` has exactly **one** caller, `0xF9886`, so the strike request builder is
+that function. Around the call:
+
+```
+100f9866  mov ecx,[esp]            ; the request/site record
+100f986b  mov al,[ecx+0xb]         ; target kind byte
+100f986e  call 0x100f8640
+100f9873  mov [edx+1],al           ; the value lands in the record
+100f9876  cmp byte [esp+0x24],0
+100f987d  mov eax,1                ; no-site path
+100f9886  call 0x100f870c          ; attackable test (A174)
+```
+
+`0x100F8640` is a plain table from the kind byte to a constant - it contains no
+element data and no stock:
+
+| kind byte | value |
+|---|---:|
+| `0x00` | 7 |
+| `0x05 0x0B 0x13 0x1D 0x26 0x2B 0x49 0x4F 0x56 0x59` | 10 |
+| `0x31` | 6 |
+| `0x39 0x47 0x57 0x58` | 7 |
+| `0x44..0x46` | 11 |
+| `0x65` | 5 |
+| `0x66` | 18 |
+| `0x67` | 19 |
+| `0x68 0x69` | 9 |
+| anything else | 0 |
+
+**Measured, and it is not the ship count.** Breaking on the write at `0xF9873`
+during a generation fires 60 times, always on the **same** record
+`0x01A30540`, with `al` only ever 6 or 10 - a scratch record rebuilt per target
+kind, not a mission flight. A flight's ship byte is `+1` of the `0x7C`-stride
+flight record (A166); this record is 16 bytes and never varies in address, so it
+is a template/request scratch, and the value written is the kind constant above,
+not ships. The captured strike sizes (2/4/6) therefore do not come from this
+table either.
+
+What this buys is the boundary: the strike request builder is `0xF98xx`, its only
+call into the element counter is `0xF870C` (a test), and the ship count must be
+written elsewhere on that path - the two divisions by 3 with clamps to `1` at
+`0xF98A0..0xF98D7` and the `0x100F966C` call are the next candidates, and none of
+them reads the ledger.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
