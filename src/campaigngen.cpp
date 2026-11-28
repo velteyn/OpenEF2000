@@ -1444,6 +1444,17 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                                      gm.x, gm.y));
         gm.area = it == area_at.end() ? -1 : it->second;
     }
+    if (std::getenv("OPENEF2000_DUMP_ELEMENT_KINDS") != nullptr) {
+        // Diagnostic: the element kinds of every installation, in the order the
+        // package uses them. SEAD selection already reads this list; the
+        // support-flight question reads the same kinds.
+        for (const auto& area : campaign.areas) {
+            std::fprintf(stderr, "EK\t%s\t", area.name.c_str());
+            for (const auto& element : area.elements)
+                std::fprintf(stderr, "%d,", static_cast<int>(element.kind));
+            std::fprintf(stderr, "\n");
+        }
+    }
     if (std::getenv("OPENEF2000_DUMP_AREAS") != nullptr) {
         // Diagnostic: how many ground elements each area owns, and how many of
         // them are real defence units rather than the Bedford filler the
