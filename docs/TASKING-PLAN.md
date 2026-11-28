@@ -7473,6 +7473,38 @@ Still to map: what the `0x1A31D0/0x1A31E0/0x1A31FB/0x1A3204` arrays are
 inputs, and which mission kind this function serves. No emulator needed for
 that - one more static session.
 
+### A196. The composition pipeline, end to end - and the one mapping left
+
+Following the hackme technique through (A195) now yields the complete pipeline.
+Per-slot arrays (indexed by aircraft/type slot, count at `0x1A31F1`):
+
+| array | content | initialized |
+|---|---|---|
+| `0x1A31FB` | aircraft type per slot (roster order: 1,2,3,4,5,18,7,6,16,17 = F14,F15,F16,F18,F22,TORNADO,HARRIER,JAS39,F117A,F111R) | `0x4F7D4`+ immediates |
+| `0x1A31D0` | class per slot (0..4) | `0x4E080` (class 3, capped at 4), `0x4B86B`, `0x4E178`, `0x4E245` |
+| `0x1A31E0` | selected flag (0/1) | `0x4EE2D` clears; `0x4F2F4`+ set |
+
+Stages, in order:
+
+1. **Classify** (`0x4E080` region): each slot gets class 0..4. Class 3 is
+   assigned with a cap of 4 total and takes digit-parsed inputs; other classes
+   at the sites above.
+2. **Select** (`0x4F2E8`): the *first* slot of each class 1..4 gets
+   `flagE0 = 1` (latches `[esp]`, `[esp+4]`, `bh`, `cl` enforce first-only);
+   `0x1A31F4` counts the selected.
+3. **Compose** (`0x4EE6C`): for selected slots matching the mission selector,
+   store `role = pass value` into `0x1A3471`, the slot's type into `0x1A3485`,
+   increment the position's ship count; outer passes `[esp] = 1..4`.
+4. **Normalize** (`0x4EF8E`, `bl=1, dh=2, cx=4`): role 1 stays 1 (WW), role 2
+   becomes 0, roles 3/4 become 2 or `0x0B` by flag `[0x1A31B6]`.
+5. **Copy** (`0xBF30C`): tables into the mission's `0x7C` flight records.
+
+So the WW-vs-ESCORT predicate is the class assignment in stage 1 plus the
+rewrite in stage 4. What remains is the *criterion* per class: which slots get
+1 vs 2 vs 3 vs 4, i.e. the reads around the `0x4E178`/`0x4E245`/`0x4B86B`
+stores. That is one more static slice - the inputs are digit text and ledger
+fields, both readable in the same dumps.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
