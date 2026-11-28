@@ -5887,6 +5887,28 @@ Consequences for the generator:
   same code allocates from it, so the writer has to be found by watching the
   byte in a live run, not by tracking a named global.
 
+### A152. The mission structure is a linked list of 0xA0-byte records
+
+Following A151's published pointer into the live heap shows what the turn
+actually builds. One measurement, on the reference build:
+
+- The pointer is a *data-segment offset*. The data selector is based at
+  `0x10000000`, so reading the offset as a linear address faults; add the base.
+- The structure is a doubly linked list. Each record is `0xA0` bytes:
+  previous and next pointers, a constant word with the record index in the
+  following byte, four pointers to 16-byte sub-records, a counter (2 on the
+  first record, 1 on the rest), and the sub-records themselves.
+- The two published globals are the **head and the tail** of that list, not two
+  copies of the head: after the turn they hold the first and last record.
+- At publication the list has exactly one record, freshly allocated and zeroed.
+
+So a turn's air activity is a list of flight records, each carrying four
+sub-records. The role byte has not been located in this layout yet: the values
+at the obvious small offsets are 1, 2, 0x11 and the sub-record payload, none of
+which matches the role vocabulary. A candidate search over the live code for
+"store a small immediate at `+2`" found only 13-byte pattern tables, so that
+shape is not the role writer either.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime

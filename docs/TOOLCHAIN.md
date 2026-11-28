@@ -109,6 +109,12 @@ Live addresses are read through the code selector (`space: segmented`,
 `segment: 0x002b`), not as linear addresses: the game's code does not sit where
 a linear read of `EIP` expects it.
 
+Data pointers seen in registers are **segment offsets**, not linear addresses.
+The data selector is based at `0x10000000`, so a heap pointer such as
+`0x01A36190` is linear `0x11A36190`; reading the offset directly reports
+`page_not_present`. The base can be confirmed from any watched global whose
+offset and linear address are both known.
+
 This closes the loop that the curses debugger could not: no terminal pane, no
 screen scraping, and no ambiguity about which instruction fired.
 
