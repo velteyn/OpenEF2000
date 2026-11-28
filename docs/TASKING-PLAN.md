@@ -7321,6 +7321,34 @@ each of `0xBC6F9`, `0xBC721`, `0xF94C5`, `0xF9D20`, `0xF9D5C` to read the missio
 record each fills (`kind +0x0a`, `base +0x0e`, `id +0x10`, `count +0x12`,
 `flights +0x13`) - the same header the arena scan reads from the finished heap.
 
+### A192. Reading the previous allocation at each site identifies 0xBC6F9 as a mission builder - but not the strike one
+
+At `call+5` the block is calloc'd and empty (A191's follow-up failed for that
+reason). Reading instead the block allocated at the *same site's previous hit*
+needs no knowledge of any return address: the record is finished by then. With
+that trick the site `0xBC6F9` yields finished records with the mission header
+
+```
+[0x0a] kind    11, 1, 5, 16, 14, 12, 19, 3, 9, 8, 17, 13, 15, 7, 2 ...
+[0x0e] base    12, 8, 3, 18, 3, 17, 12, 11, 7, 8, 17, 11, 2, 12
+[0x10] id      0..4
+[0x12] count   1..4
+```
+
+So `0xBC6F9` is a mission builder, and its output is well-formed. But the kinds
+it emits are 1, 2, 3, 5, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 19 - **never 6
+(AF_KILL) and never 10 (INTERD)**, and the ids are 0..4 rather than the 500-700
+range of the real missions. It is therefore a different structure - most likely
+the per-base queue of mission *types* to be filled later - not the strike
+package builder.
+
+The same trick on the other sites found nothing mission-shaped: `0xBC726` reads
+a name string ("ADDER0"), `0xF94CA` a 166-byte block, `0xF9D25` and `0xF9D61`
+the 10-byte request records of A191.
+
+So the strike builder is still not identified, and the composition rule with it.
+Composition stays 19/28 packages and 25/28 members.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
