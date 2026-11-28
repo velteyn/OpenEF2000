@@ -6072,6 +6072,39 @@ This supersedes the search for the role field: it is a byte at +2 of a
 0x7C-byte flight record, not a field of the 0xA0-byte mission object of A152.
 The two structures are different records.
 
+### A159. The image is non-zero-based, and a snapshot makes its routines callable
+
+The reference program is a **non-zero-based** DOS/4GW image (`dos4gnz`): the
+whole program - code and data - is loaded at linear `0x10000000`, not at zero.
+A segment offset is therefore a real linear address once the base is added, and
+a linear read below the base returns unrelated memory. That single fact explains
+the earlier confusion: why reading `EIP` as a linear address returned `0xFF`,
+why the code could only be read through `CS`, and why the same offsets appeared
+both in the file and in the image.
+
+Consequences and one decoded routine:
+
+- The snapshot is simply `0x10000000 + size`; a 4 MB dump covers code and data
+  and every chunk was mapped.
+- With that image mapped in Unicorn at its real base, original routines run
+  directly, with no DOS, DPMI or extender. The helper at `0xBA580` returned in
+  ten instructions and its two branches were observed:
+  - list empty: both globals receive the node, and the node's two dwords are
+    zeroed;
+  - list non-empty: the node's previous pointer becomes the old head, its next
+    pointer becomes zero, the old head's next points at it, and the head global
+    becomes the node.
+  So it is a **push-at-head list insert with initialisation**, matching the
+  doubly linked structure of A152.
+- The second global is only written when the list is empty, so this routine
+  does not maintain a tail. After a generation the two globals held the first
+  and the last record, so something else updates the second one; that remains
+  open.
+
+This is the fast oracle the work has been missing: a call costs milliseconds
+and every instruction and memory access can be hooked, instead of a four-minute
+GUI generation per question.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime

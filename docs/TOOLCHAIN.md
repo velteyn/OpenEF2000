@@ -121,6 +121,17 @@ breakpoint, because a breakpoint is tied to the segment it was created on. A
 loop of pause/continue until the protected-mode selector appears is the
 practical way to place one.
 
+The program is **non-zero-based**: the image lives at linear `0x10000000`
+(`dos4gnz`), so a segment offset plus that base is a linear address.
+
+To call a routine without the emulator, snapshot the image and run it in
+Unicorn at its real base: pause the game, dump `0x10000000` for a few megabytes,
+map that plus a scratch and a stack page, push a sentinel return address, set
+the registers the routine expects, and run until the sentinel. Absolute
+references inside the routine resolve correctly because the image sits where it
+was loaded; pointers passed in must be linear. Routines that open files,
+allocate or wait need stubs - keep them minimal and log every call.
+
 Data pointers seen in registers are **segment offsets**, not linear addresses.
 The data selector is based at `0x10000000`, so a heap pointer such as
 `0x01A36190` is linear `0x11A36190`; reading the offset directly reports
