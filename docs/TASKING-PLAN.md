@@ -5967,6 +5967,27 @@ unimplemented, and parity cannot see it. Emitting route timing is a separate
 piece of work - takeoff plus a cumulative minute per waypoint - and it is the
 next fidelity gap after the extra-flight layer.
 
+### A155. A campaign turn can be stepped without flying
+
+`Options -> Time advance` offers `View 8hr.` and a `Caution - no undo!` notice.
+Accepting it animates the flights across the map, runs the mission generator
+again with a progress bar, and returns a different mission list. So an 8-hour
+turn can be stepped with no mission flown, which is what the manual's Time
+Adjust describes ("skip through by days... the WARGEN will fight all the
+battles in-between").
+
+Consequences:
+
+- Attrition and replacement (B1) become measurable: capture `CAMPAIGN.CG` and
+  `MISSION.CFG` before and after a step, then diff the rosters, values and
+  mission set. The step rewrites both files, so the transition is observable
+  without any memory work.
+- The advance is destructive and offers no undo, so both files must be
+  snapshotted *before* each step rather than after.
+- Because the generator draws from the clock on every step, the sequence is not
+  reproducible from the seed alone; each step is its own observation, not a
+  replay of a known run.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
