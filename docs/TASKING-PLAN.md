@@ -7073,6 +7073,50 @@ The strike package builder therefore remains unsampled after three attempts, and
 with it the support-presence predicate. Composition stays at 19/28 packages and
 25/28 members.
 
+### A186. The mission record carries its base and id, so the captured composition can be paired with stock
+
+The arena dump (A185's method, fixed) gives 31 strike records with readable
+flight arrays. Decoding the record header from the same dump fills in two fields
+that were not previously identified:
+
+```
++0x0a  kind        (6 AF_KILL, 10 INTERD, 7 SEAD)
++0x0b  side        (0 NATO, 1 RUSSIAN)
++0x0e  base        word - 2 for the Rygge group, 5 for the Molde group
++0x10  mission id  word - 714..722 consecutive, matching MISSION.CFG's ids
++0x12  flight count
++0x13  flight array
+```
+
+So the generator's own composition can be paired with the per-base ledger for the
+same run, which is what the support rule needs. In this run:
+
+| id | base | flights |
+|---|---:|---|
+| 714 | 2 | `4 EFA STRIKE  2 EFA WW` |
+| 715 | 2 | `4 EFA STRIKE  2 EFA WW  4 EFA ESCORT` |
+| 716 | 2 | `4 EFA STRIKE  2 EFA WW` |
+| 717 | 2 | `2 TORNADO STRIKE  2 TORNADO WW` |
+| 718 | 2 | `2 TORNADO STRIKE  2 TORNADO WW` |
+| 719 | 2 | `2 TORNADO STRIKE` |
+| 720 | 5 | `4 EFA STRIKE  2 EFA WW  4 EFA ESCORT` |
+| 721 | 5 | `4 HARRIER STRIKE  2 EFA WW  2 F22 ESCORT` |
+| 722 | 5 | `4 HARRIER STRIKE  2 HARRIER WW` |
+
+Two things are immediately visible and match the capture's shape:
+
+* The weasel and escort fly on types the strike did not use (`4 HARRIER STRIKE`
+  with `2 EFA WW` and `2 F22 ESCORT`), so their type is chosen independently -
+  A167's reading, now confirmed from the generator's own record.
+* The escort appears on a *subset* within a base group: on base 2 only one of six
+  packages carries one, on base 5 two of three. In the reference capture the same
+  two bases give one of six and two of three. So the presence rule is per-base and
+  positional, and the `serial % 4 == 3` in our generator is at best an
+  approximation of it.
+
+Deriving the exact rule from the pairing (base stock before each package vs the
+flights it received) is now analysis over data in hand rather than another probe.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
