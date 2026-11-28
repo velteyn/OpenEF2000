@@ -7577,6 +7577,37 @@ handler table. Results:
   builder family is still missing its strike member (A183/A184 found patrol
   and sea-supply only).
 
+### A201. The strike builder is the 0xBC4D2 path itself - A183's label was too narrow
+
+Extending A183's capture window (60 s -> 260 s, stop at 500 missions) at the
+flight-count store `0xBC4D2` catches kind 6/7/10 records live, with full flight
+lists as the generator built them:
+
+```
+AF_KILL side 0 n 2  4x t0/STRIKE 2x t0/WW
+AF_KILL side 0 n 3  4x t0/STRIKE 2x t0/WW 4x t0/ESCORT
+AF_KILL side 0 n 2  2x t18/STRIKE 2x t18/WW
+AF_KILL side 1 n 3  6x t11/STRIKE 4x t11/WW 4x t11/ESCORT
+AF_KILL side 1 n 3  6x t21/STRIKE 2x t11/WW 1x t21/ESCORT
+INTERD  side 0 n 2  4x t0/STRIKE 2x t0/SEAD_STRIKE
+SEAD    side 1 n 3  6x t11/STRIKE 4x t11/SEAD_STRIKE 4x t11/ESCORT
+```
+
+So the "patrol builder" of A183 builds strike packages too - it is the general
+mission builder (or its family), and the earlier 154-mission cutoff was just the
+short window. The 0xBF2DB exclusion stands separately (verified no-fire with
+confirmed generation).
+
+The run was harvested (`campaign-captures/20261128-214514`, 740 missions):
+same 14 AF_KILL packages on the same targets as the reference; 12 of 14 strike
+flights identical across the two runs, the 2 differences both Orland strike
+sizes. That qualifies A189: the composition is largely deterministic given
+state, with small per-run variation - not a coin flip per package.
+
+Next: read one frame up from `0xBC4D2` (stack-window code-offset scan, proven
+in the serializer probe) at a strike hit, to name the caller that chooses
+WW vs ESCORT; the mission record (EDX) and its inputs are all present there.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
