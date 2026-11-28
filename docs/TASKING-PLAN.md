@@ -6661,47 +6661,56 @@ AF_KILL, 7 SEAD, 9 NCONV_KILL, 10 INTERD, 11 ANTI_ARMOUR, 5 AWACS_KILL,
 18 JSTARS_KILL, 19 REFUELLER_KILL. A175 read that table as opaque constants; it
 is the mission-type table, keyed by the target's element kind.
 
-**`0xF8DB8(role)` dispatches to six handlers**; role 2 (STRIKE) is `0xF8A48`:
+**`0xF8DB8(role)` dispatches to six handlers** (table at `0xF8DA0`, 32-bit
+offsets), and role 2 (STRIKE) reaches `0xF8A48`:
 
 ```
-100f8a49  cmp dl,0x2 ; je  -> return 6
-100f8a50  cmp dl,0x19; je  -> return 6
-100f8a5c  cmp al,0x0b; ja  -> return 0
-100f8a69  jmp cs:[eax*4+0xf8a18]        ; per-class handler
-...
+role 0 -> 0xF8DD5   1 -> 0xF8DEC   2 -> 0xF8E03  (calls 0xF8A48)
+role 3 -> 0xF8E1A   4 -> 0xF8E31   5 -> 0xF8E48
+```
+
+`0xF8A48` is a **class table with one computed case** (table at `0xF8A18`):
+
+```
+100f8a49  cmp dl,0x2  ; je -> return 6
+100f8a50  cmp dl,0x19 ; je -> return 6
+100f8a5c  cmp al,0x0b ; ja -> return 0
+100f8a69  jmp cs:[eax*4+0xf8a18]        ; class al selects the block
+```
+
+| class `al` | ships |
+|---|---:|
+| `0x02` | `clamp(0x100BCB70(site) / bx, 2, 6)` |
+| `0x00 0x01 0x03 0x04 0x05` | 2 |
+| `0x06 0x07 0x08` | 1 |
+| `0x09 0x0a` | 0 |
+| `0x0b` | 4 |
+
+and `dl` of 2 or 0x19 overrides everything to 6. The computed case divides by
+`bx`:
+
+```
 100f8a78  eax = ecx ; call 0x100bcb70   ; attackable count of the site
-100f8a82  esi = (int16)bx               ; DIVISOR
+100f8a82  esi = (int16)bx               ; divisor
 100f8a8a  idiv esi
 100f8a8c  if quotient < 2 -> 2
 100f8aae  if quotient > 6 -> 6
-100f8ae7  else -> quotient
 ```
 
-So **ships = clamp(attackable / bx, 2, 6)**, with a blanket 6 for target class
-2 or 0x19. `0x100BCB70` is the count of elements passing `0x100BCB44` - the
-*loose* predicate (`[+0x14] < 4 && [+5] > 50 && [+6] > 0 && kind not FF/FE`),
-not the strict three-test count `0xF870C` computes. A175's attackable numbers
-came from the strict predicate and are therefore not the input here.
+`0x100BCB70` counts elements passing `0x100BCB44` - the *loose* predicate
+(`[+0x14] < 4 && [+5] > 50 && [+6] > 0 && kind not FF/FE`), not the strict
+three-test count `0xF870C` computes, so A175's numbers are not the input here.
 
-**The divisor is the open input.** It is `bx` at the call, set from `ebp`, a
-stack argument of `0xF96F0`. With divisor = the number of packages against the
-target, the captured sizes fall out of one uniform attackable count per area:
+**Unresolved: the class code and the divisor.** A first probe of `0xF8A48` did
+not sample the registers correctly (`ecx` read as 0, `bx` as 0), so the caller
+convention is not yet established and no claim is made about which physical
+quantity `bx` is - in particular, "number of packages against the target" is a
+hypothesis that has not been measured. Because `bx` divides without a zero
+guard, it is non-zero in practice, which rules out a 0-based index.
 
-| target | attackable | packages | ships | captured |
-|---|---:|---:|---:|---:|
-| Orland | 6 | 3 | 2 | 2 |
-| Vaernes | 12 | 3 | 4 | 4 |
-| Bodo | 12 | 3 | 4 | 4 |
-| Rygge | 18 | 3 | 6 | 6 |
-| Kristiansand | 12 | 2 | 6 | 6 |
-
-The exception is Kristiansand's second package (captured 2, this form gives 6
-unless the counter drops as the first package consumes elements), so the divisor
-or the counter is decremented per package and that detail is still unread.
-
-What this changes: the strike size is `attackable / packages`, not
-`clamp(elements.size(), 2, 6)`. Our generator has neither the loose attackable
-count nor a per-package divisor, which is why Orland flies 4-ship strikes where
+What this changes: the strike size is a *lookup on a target class byte* with one
+computed branch, not `clamp(elements.size(), 2, 6)`. Our generator has neither
+the class byte nor the divisor, which is why Orland flies 4-ship strikes where
 the capture flies 2 and Bodo 2 where the capture flies 4 (A174).
 
 ## B. Turn machinery
