@@ -6730,6 +6730,24 @@ sub esp,0x24`, i.e. `0x30` of frame), so `[esp+0x40]` is its **fourth stack
 argument**. The divisor is therefore that argument - what the AI strike builder
 is handed, not a value computed inside the ship rule.
 
+**The divisor is per target, and the packages loop over it.** The single caller
+of `0xBCBCC` is `0xBCDB5`, inside a loop whose bound comes from another call:
+
+```
+100bcd7c  call 0x100ba5e0            ; number of packages for this target
+100bcd89  if (count <= 0) done
+100bcd8e  loop:
+100bcdae  push ebp                    ; arg4 = the divisor, unchanged each pass
+100bcdb5  call 0x100bcbcc             ; build one package
+100bcdc9  if (++i < count) loop
+```
+
+So the divisor does not depend on the package index; it is a per-target
+constant. That is consistent with Vaernes 4/4/4 and Rygge 6/6/6, and it means
+Kristiansand's 6-then-2 must come from the *count* side of the rule - the
+attackable tally shrinking as the first package consumes elements - not from the
+divisor.
+
 **The class-2 branch was still never reached.** Breaking at `0xF8E03`, the
 dispatcher's role-2 block, during a generation produced six hits, every one with
 `class = 3`, `dl` in {1,2} and `bx = 0`. Class 3 jumps straight to `mov eax,2`
