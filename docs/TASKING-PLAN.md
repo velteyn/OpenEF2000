@@ -6963,6 +6963,39 @@ element strength bytes (`[+5] > 50 && [+6] > 0 && kind not FF/FE`) that the
 `.ssd` label record does not carry (A174). Implementing `clamp(attackable,2,4)`
 therefore needs the element strength/counter model, not just the label list.
 
+### A182. The element strength bytes are not statically present: the site array is built by the .ssd bytecode
+
+A181's rule needs the runtime `attackable` tally. Whether it can be computed from
+shipped data was tested directly and the answer is no.
+
+The live element array for an airfield reads (probe, A177):
+
+```
+kind 56 56 30 56 30 56 44 56 52 56 ...   stride 0x15, count at site+0x2A,
+                                          array at site+0x2C
+```
+
+Searches for that sequence as a literal record run:
+
+| where | stride | result |
+|---|---:|---|
+| every extracted `.ssd` (40 models) | 0x15 | 0 hits |
+| every extracted `.ssd` (40 models) | 0x14 | 0 hits |
+| `DID.DAT`, `EF2000.DAT`, `DID1ST.DAT` | 0x15, 0x14, 10, 6 | 0 hits |
+| `TARGPOS` label runs, as word kinds | 0x14 | no run matches |
+
+So the site struct the generator reads (`+0x2A` count, `+0x2C` array) does not
+exist as a literal range in any shipped file. It is produced at load time by the
+`.ssd` bytecode interpreter, and the strength byte `[+5]`/`[+6]` and flag `[+0x14]`
+are outputs of that interpreter, not fields of the `TARGPOS` record our parser
+extracts (20 bytes: name, kind word at `+10`, x at `+12`, y at `+16`, z at `+18`).
+
+Consequence: computing `attackable` requires modelling the `.ssd` element
+construction - i.e. reverse-engineering part of the model bytecode - before the
+ship rule of A181 can be applied. That is a substantially larger piece of work
+than any single step taken so far, and it is independent of the still-unknown
+support-presence predicate.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
