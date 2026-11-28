@@ -6008,6 +6008,38 @@ Our generator equips the `WW` flight with the strike type, which is wrong for
 every mixed case above; the support type has to come from the same ledger that
 decides whether the flight exists at all.
 
+### A157. What one 8-hour step changes
+
+Two consecutive states of the same campaign, one 8-hour advance apart. The
+header confirms the step: `WORLD_STATUS 0 16 0 2 41 103` becomes
+`1 0 0 1 41 104` - the hour rolls 16 -> 0 and the leading field increments, so
+the first two fields are day and hour. `PERFORMANCE 1 30` becomes `1 20`.
+
+Areas (543 both sides):
+
+- 304 values increased, 111 decreased, 128 unchanged.
+- The common move is +/-5: 86 areas fall by exactly 5, 45 rise by exactly 5.
+- 62 areas moved by 100 or more, and 12 of those also changed side - all
+  NATO to RUSSIAN, and all in one contiguous group (Alesund, Andalsnes,
+  Bjorli, Bjorli Dam, Blaho, Kristiansund, Kristiansund Tn, Molde, Oppdal,
+  Sandane, Tingvoll, Volda). A captured cluster, not scattered losses.
+- 23 further large drops left the side unchanged (Andoya 4963 -> 974,
+  Fouske 4995 -> 2000, Helsinki 1974 -> 976). Those read as damage to a
+  defended target rather than a change of owner.
+- The element count and strength columns did not change at all, so this step
+  moved value and ownership only.
+
+Missions (680 -> 718, flights 237 -> 241):
+
+- `AF_KILL` 13 -> 18, and `WW` flights 10 -> 15: the weasel count tracks the
+  airfield count, as A153 predicts.
+- `ANTI_SHIP` 5 -> 1 and `SEAD_STRIKE` 2 -> 1 fell while airfield work rose,
+  so the mix is re-drawn rather than extended.
+
+One step is one observation: whether the +/-5 drift is a per-step constant,
+whether captures ever run the other way, and what decides which areas are taken
+needs a second step to tell.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
