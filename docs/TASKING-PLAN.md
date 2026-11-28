@@ -6138,6 +6138,39 @@ The structure also holds two pointers at `+0` and `+4` (`0x1A6D3F0`,
 `0x1A6D7B0`) - the likely base and target records, which is where the airframe
 ledger of A156 should be read next.
 
+### A162. The airframe ledger is a per-base budget consumed in mission order
+
+`CAMPAIGN.CG` records one `MOB PL` line per aircraft, and two of its fields are
+the assignment the generator made: the base (`fields[16]`) and the mission
+(`fields[8]`). The scenario file `CONFLICT.CG` carries the same 3566 aircraft
+with those fields unset, so the capture is a complete **allocation trace**.
+
+The per-base pools in the trace match the generator's stock exactly (Rygge EFA
+38 / TORNADO 10 / R767 1; Gardemoen EFA 38 / F117A 10; Bergen EFA 36 / F15 12;
+Kristiansand EFA 46 / TORNADO 2 / E767 1). So the capacity model is right, and
+the remaining error is the allocation policy.
+
+At Rygge the 38 EFA are consumed exactly: INTC 2, four CAPs 8, refueller
+escort 4, refueller-kill 2, then the three Vaernes strikes 6 + 6 + 10. The
+TORNADO pool then supplies Orland: 4 + 4 + 2 = 10. Consumption is in mission-id
+order and is exact; a single missing escort therefore moves the next mission
+onto the next type, which is why one wrong support decision changes the
+composition of every later package at that base.
+
+Per target, three strikes are generated and the support varies by target, not
+by position:
+
+| target | missions (id order) |
+|---|---|
+| Bodo | 4 EFA + 4 EFA escort; 4 EFA + 2 F22 escort; 4 Harrier alone |
+| Vaernes | 4 EFA + 2 WW; 4 EFA + 2 WW; 4 EFA + 2 WW + 4 escort |
+| Orland | 2 TORNADO + 2 WW; 2 TORNADO + 2 WW; 2 TORNADO alone |
+| Rygge | 6 SU35 + 4 WW + 4 escort; 6 + 4 + 4 (escort SU34); 6 SU34 + 2 SU35 WW + 1 SU34 |
+
+So support is not a fixed template per position, and it is not decided by the
+target class alone. What decides it is the next question, and the vehicle for it
+is the allocation trace plus the builder.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
