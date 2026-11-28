@@ -7217,6 +7217,36 @@ So the fixed missions take the front of the block and the escort takes whatever
 is left - which is a reserve after all, just expressed in roster order. At
 `id713` that is 12 - 10 = 2, exactly the captured escort size.
 
+### A189. The weasel-vs-escort choice is per-run, not per-target: same scenario and state, different outcome
+
+Comparing the captured generator dump (A186, 31 packages, base at `+0x0e`) with
+the reference capture on the same base:
+
+| run | base 5 (Bodo) packages |
+|---|---|
+| reference capture | `4 EFA STRIKE 4 EFA ESCORT` / `4 EFA STRIKE 2 F22 ESCORT` / `4 HARRIER STRIKE` - **no weasel at all** |
+| captured generator run | `4 EFA STRIKE 2 EFA WW 4 EFA ESCORT` / `4 HARRIER STRIKE 2 EFA WW 2 F22 ESCORT` / `4 HARRIER STRIKE 2 HARRIER WW` - **weasel on all three** |
+
+Both runs use the same `CONFLICT.CG` and the same restored `CAMPAIGN.CG` as
+prior state; they differ only in the clock-derived seed. Yet Bodo flies no
+weasels in one and weasels on every package in the other.
+
+Two consequences:
+
+* **No static predicate can be the input.** Target geometry (A164), attack
+  pattern (A173, which is an output), air-defence density (A164) and the config
+  template (A172) were each tested against a single run; with two runs on the
+  same state giving opposite answers, the varying term has to be the per-run
+  random stream, not the world.
+* **It is still bounded**: the total EFA consumed at base 5 is 12 in both runs
+  (8+4 vs 10+2), so the choice redistributes the same ledger - which is why the
+  composition differs while the stock closure holds.
+
+So the missing input is a draw, not a field. Reproducing it means finding where
+that draw is taken relative to the ones our generator already matches (it lands
+19 of 28 packages exactly, so the stream is aligned for most decisions), which
+is a bounded question with a measurable answer rather than an open search.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
