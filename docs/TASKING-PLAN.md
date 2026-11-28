@@ -6227,6 +6227,115 @@ loaded from in `CAMPAIGN.CG`, and what the loader computes it from. The support
 rule is a function of that state plus the per-attempt random draw, and
 reproducing it requires the loader, not the targeting geometry.
 
+### A165. A163 and A164 describe a mission-type creation loop, not a weasel store
+
+Two corrections, both read off the code and the type tables.
+
+`0xAF02C` is `mov byte [eax+9], 1`, and the value 1 goes into byte `+9` of the
+new record, not into the role byte. The role of a flight is `+2` of the flight
+record and the mission's own kind is `+0xa` (see A166). So A163's reading -
+"stores role 1, therefore wild-weasel missions are produced per area" - is
+wrong, and the conclusion drawn from it (support is a property of the area
+list) does not follow.
+
+What the site actually does is create a mission of a *computed type* per area
+node:
+
+```
+100af000  edx = 0xd - eax                  ; mission kind code
+100af009  retry while edx is 7, 8 or 10    ; SEAD, WILD_WEASEL, INTERD
+100af025  call 0x100ba5f8                  ; build record(kind=edx)
+100af02c  [record+9] = 1                   ; a flag on the new record
+100af043  insert into the list at 0x135430/0x135438
+100af052  next node; keep only nodes whose kind byte is 0x31 or 0x49
+```
+
+and the kind codes come from the mission-type string table at `0x1308B8`:
+
+```
+ 6 AF_KILL      7 SEAD      8 WILD_WEASEL   10 INTERD
+27 ANTI_PLAYER_AA   28 ANTI_PLAYER_SA   29 ANTI_PLAYER_SAS
+```
+
+The excluded set is exactly the three specialised strike kinds, and with the
+observed state byte the expression lands on `6` = `AF_KILL`. So this is the
+**mission-kind chooser** for a target, and the `rand % 3` of A164 is the small
+variation in that choice - not a weasel/escort predicate.
+
+`0xBCE7C` is likewise not the strike-package builder. It allocates `0x1b`
+records of `0x7c` bytes and sets `[record+0xa]` to `0x1b`/`0x1c`/`0x1d`
+(27/28/29), i.e. it builds `ANTI_PLAYER_AA` / `ANTI_PLAYER_SA` /
+`ANTI_PLAYER_SAS` records. That is why it never runs during a campaign
+generation: those are not the AI strike packages.
+
+A163/A164's negative results stand (target-defence density is refuted as the
+predicate), but their positive claim does not. The support predicate is still
+unidentified.
+
+### A166. The mission and flight record layout, from the writer and builder
+
+Confirmed by the two code paths that touch the records - the builder at
+`0xBCE7C` and the writer at `0xB0D80`:
+
+| mission record | |
+|---|---|
+| `+0xa` | mission kind (index into `0x1308B8`) |
+| `+0xb` | side (index into `0x1309A8`: NATO, RUSSIAN, SWEDISH, FINNISH, BALTIC, ...) |
+| `+0xc` | status (index into `0x130DB8`: OK, DEAD, CRIPPLED, ...) |
+| `+0x12` | flight count (byte) |
+| `+0x13` | flight array pointer (stride `0x7c`) |
+
+| flight record | |
+|---|---|
+| `+0` | aircraft type (index into `0x130780`: EFA, F14, F15, F16, F18, F22, JAS39, HARRIER_GR6, ...) |
+| `+1` | ship count |
+| `+2` | role (index into `0x130D50`: ESCORT, WW, STRIKE, INTERCEPT, RESCUE, EECM, REFUEL, AWACS, JSTAR, SUPPLY, SEAD_STRIKE, ANTI_SHIP, CAPTURE) |
+| `+3` | status |
+
+This replaces the earlier partial reading and is what the trace work below
+uses.
+
+### A167. The allocation trace, and the support type is chosen per flight
+
+`CAMPAIGN.CG` is a complete allocation trace, and it carries enough fields to
+reconstruct each package: `fields[8]` is the mission id, `fields[12]` the
+flight ordinal inside that mission, `fields[16]` the base. Grouping by base and
+mission id confirms A162 exactly and sharpens it: **every base's airframe pool
+is consumed to the last aircraft by its missions, in mission-id order**. For the
+reference capture: Rygge-Est 38 EFAs = INTC 2 + CAP 8 + refueller 4 +
+refueller-kill 2 + 6 + 6 + 10; its 10 TORNADOs = 4 + 4 + 2. The same closure
+holds at Molde (12/12/12), Vaernes (36 SU-35, 11 SU-34) and Kristiansand (18).
+
+Two consequences matter for the parity gap:
+
+* A support decision is not local. Granting a flight at one package takes
+  airframes from every later package at that base, so a single wrong presence
+  decision moves the *next* package onto another type - which is what the
+  reference shows at Orland (id709 flies TORNADO only because Vaernes' id708
+  used the last ten EFAs).
+* The aircraft type of a support flight is chosen **per flight, independently
+  of the strike's type**. The holdouts make this unambiguous:
+
+```
+reference  id730  6xSu-34 STRIKE   2xSu-35 WW   1xSu-34 ESCORT
+reference  id729  6xSu-35 STRIKE   4xSu-35 WW   4xSu-34 ESCORT
+dropped    id670  4xEFA   STRIKE   2xF15   WW   4xEFA   ESCORT
+dropped2   id712  6xSu-33 STRIKE   4xMiG-27 WW 4xSu-33 ESCORT
+```
+
+  In every case a support flight flies a type the strike did not use, and the
+  size is the nominal demand - escort 4, weasel 2 for NATO and 4 for Russian -
+  clamped by what the base still holds.
+
+An implementation of exactly that (support types chosen from the strike
+preference list with the strike and weasel reserved first, weasels on the first
+type with two airframes, escort on the first type with four) was measured and
+**reverted**: composition fell and target members went from 25/28 to 22/28.
+The reason is consistent with the pool closure above: changing the support
+*types* without the correct support *presence* moves the reservations, and the
+later packages at the base follow the error. So presence is the gate, and type
+selection is not worth landing on its own.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
