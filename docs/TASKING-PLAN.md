@@ -7428,6 +7428,51 @@ frame is still unread.
 
 Composition stays 19/28 packages and 25/28 members.
 
+### A195. Data-following finds the role/ship writer: 0xBF30C copies from global tables filled in 0x4A3xx-0x4F2xx
+
+Prompted by the hackme analogy (plant a known string, find it in memory,
+breakpoint who touches it), the premise was checked first: target names *are*
+findable in emulator memory, both statically (`Vaernes` at image offset
+`0x17DAA4`, `Rygge` at `0x186194`) and as heap copies in the generation arena
+dump (6 hits each for Vaernes/Rygge/Orland/Molde). One honest limitation: the
+agent only offers *write* watchpoints (`memory_change`), so the literal
+read-breakpoint move is unavailable; the adaptation is to watch the
+decision's *write* instead.
+
+Applied to the flight record (`+1` ships, `+2` role, stride `0x7C`): scanning all
+106 `imul reg,0x7C` sites for a following store to `+1`/`+2` gives **exactly one
+hit in the whole image**, at `0xBF30C`:
+
+```
++0 type   = byte [edx + 0x1A3485]
++1 ships  = byte [edx + 0x1A31F6]
++2 role   = byte [edx + 0x1A3471]
+count     = byte [0x1A31F5]        kind = byte [0x1A31B4]
+```
+
+The flight record is *copied* from precomputed global tables indexed by flight
+position - so the support decision is whatever fills `0x1A3471` (roles),
+`0x1A31F6` (ships), `0x1A3485` (types). Scanning for stores to those addresses
+names the fillers, all in `0x4A3xx-0x4F2xx`:
+
+```
+ships: 0x4A316, 0x4EE52, 0x4EF50-5A, 0x4F2DA ...
+role:  0x4EE9F, 0x4EFAE, 0x4EFB8, 0x4EFC9, 0x4EFD1 ...
+type:  0x4EEBB ...
+```
+
+The filler at `0x4EE6C` loops per-aircraft records (flag arrays at `0x1A31D0` /
+`0x1A31E0`), stores `role = pass value` into `0x1A3471`, the type byte into
+`0x1A3485`, and increments the position's ship count, with outer passes
+`[esp] = 1..4`. A rewrite pass at `0x4EF8E` (`bl=1, dh=2, cx=4`) then normalizes
+four entries: role 1 stays 1 (WW), role 2 becomes 0, roles 3/4 become 2 or 0x0B
+by flag `[0x1A31B6]`.
+
+Still to map: what the `0x1A31D0/0x1A31E0/0x1A31FB/0x1A3204` arrays are
+(per-aircraft ledger vs per-target elements), the `[esp-2]` base and `[esp+8]`
+inputs, and which mission kind this function serves. No emulator needed for
+that - one more static session.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
