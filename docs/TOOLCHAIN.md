@@ -109,6 +109,18 @@ Live addresses are read through the code selector (`space: segmented`,
 `segment: 0x002b`), not as linear addresses: the game's code does not sit where
 a linear read of `EIP` expects it.
 
+Execution breakpoints created through the agent used to be silently inactive:
+the debugger's own constructor hands them back unactivated and its `RUN` does
+not activate the list, so a breakpoint could be created, listed and never
+compared against the instruction pointer. They are now activated on creation,
+and verified by breaking on a busy interrupt handler (hit in half a second).
+The same fault was fixed for memory watchpoints earlier.
+
+A pause can land in real mode: check the code selector before creating a
+breakpoint, because a breakpoint is tied to the segment it was created on. A
+loop of pause/continue until the protected-mode selector appears is the
+practical way to place one.
+
 Data pointers seen in registers are **segment offsets**, not linear addresses.
 The data selector is based at `0x10000000`, so a heap pointer such as
 `0x01A36190` is linear `0x11A36190`; reading the offset directly reports

@@ -6040,6 +6040,38 @@ One step is one observation: whether the +/-5 drift is a per-step constant,
 whether captures ever run the other way, and what decides which areas are taken
 needs a second step to tell.
 
+### A158. The role byte is at +2 of a 0x7C-stride record, read from code
+
+Two independent routines format a role name, and both do the same thing: take a
+byte at +2 of a record, zero-extend it, and use it as an index into a table of
+name pointers. One of them builds the record address as an index times 0x7C,
+the other takes a base pointer from a field of the enclosing structure.
+
+The table they index holds the mixed-case display names, in this order:
+
+| index | name |
+|---:|---|
+| 0 | Escort |
+| 1 | Wild Weasel |
+| 2 | Strike |
+| 3 | Intercept |
+| 4 | Rescue |
+| 5 | Escort ECM |
+| 6 | Refuel |
+| 7 | AWACS |
+| 8+ | further names, not yet read |
+
+So **role 1 is Wild Weasel in the display vocabulary**, which is what A148
+assumed and what the GUI shows. A second table, adjacent in the same segment,
+holds the uppercase tokens the mission file uses (`RESCUE`, `EECM`, `AWACS`,
+`JSTAR`, `SUPPLY`, `SEAD_STRIKE`, `ANTI_SHIP`, `CAPTURE`): the file vocabulary
+and the display vocabulary are separate and differently ordered, so a role byte
+must not be compared against the file's token order.
+
+This supersedes the search for the role field: it is a byte at +2 of a
+0x7C-byte flight record, not a field of the 0xA0-byte mission object of A152.
+The two structures are different records.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
