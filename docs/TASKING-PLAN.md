@@ -7247,6 +7247,37 @@ that draw is taken relative to the ones our generator already matches (it lands
 19 of 28 packages exactly, so the stream is aligned for most decisions), which
 is a bounded question with a measurable answer rather than an open search.
 
+### A190. The batch instrument already exists: trace.start/read gives 2000 samples per round trip
+
+The breakpoint probes kept stalling because each stop costs an API round trip,
+so a site that fires thousands of times cannot be sampled. The fork already
+carries the facility that solves this, and it works:
+
+```
+trace.start {detail: "csip", instruction_count: 2000}  -> active true
+trace.read  {cursor: null, limit: 2000}                -> events: 2000
+trace.stop
+```
+
+Each event carries the segmented address and the registers that changed:
+
+```
+{"address": {"offset": "0x000E73B1", "segment": "0x002B", "space": "segmented"},
+ "instruction": "0x002B:0x000E73B1",
+ "register_changes": {"cs": "0x002B", "ds": "0x0033", "eax": "0xE003D9E0", ...}}
+```
+
+So one request returns 2000 instruction samples instead of one stop, and the run
+self-stops when the buffer fills. Two limits to remember: `trace.read` requires
+`cursor` and a positive `limit`, and `register_changes` reports deltas rather
+than a full snapshot, so stack arguments still have to be recovered separately
+(the `esp` at the hit plus a memory read while stopped).
+
+This is the instrument the recent probes needed - it should be the default for
+any site that fires more than a handful of times, and it is the reason the
+allocator filter (A189 follow-up) could not be sampled: 233 stops in 75 seconds
+was the channel, not the game.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
