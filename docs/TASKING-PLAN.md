@@ -7533,6 +7533,26 @@ So the "validation routine" is a 4-way classifier fed by text fields and
 dispatched by table. What remains is the record layout at `+0x42`/`+0x43` and
 which records flow through the table - one more static slice, no emulator.
 
+### A198. Program map drawn: overview, pipeline, ramifications
+
+Per the agreed method (hackme to locate, graph to expand, map to build from),
+the composition subsystem is now mapped in three text schematics under
+`DiD/re/out/evidence/program-map/`:
+
+* `map-overview.txt` - whole subsystem centered on the pipeline, with inputs,
+  the ship-rule side branch, the pattern/appender/writer downstream, the five
+  open questions O1..O5, and the refuted-paths list.
+* `map-composition.txt` - stage-by-stage expansion (arrays, classifier,
+  selector, composer, normalizer, copier) with addresses and table values.
+* `map-ramifications.txt` - caller/callee tables, sibling subsystems sharing
+  the helpers, known builders by kind, and the build-from-map checklist
+  M1..M5 in dependency order.
+
+Every address and table value in the maps was re-verified against the image
+this turn (handler table entries, jump-table cases, triple call sites,
+role table strings, pattern records). The maps are the specification M3 will
+be implemented from once O1/O2 resolve.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
