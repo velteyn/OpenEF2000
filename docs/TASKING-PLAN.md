@@ -6853,6 +6853,40 @@ Instrument note worth keeping: `break_exec(..., once=true)` re-armed after every
 stop does bound the sample to a handful, so all future probes should use
 `once=false` and count stops.
 
+### A179. The other three call sites: role in al, a class code in dl, and bx varies within one class
+
+Persistent breakpoints (`once=false`) on the three remaining `0xF8DB8` call
+sites, one full generation, 78 stops:
+
+```
+0xF9DAC   74 stops   al in {0,1,3,6,7,8}   dl in {1,2,5,6,15,16,17,19}   bx 0..3
+0xF9B24    3 stops   al 1   dl 6   bx 0
+0xF9BF4    1 stop    al 0   dl 6   bx 0
+```
+
+`al` here is a **flight role** - 0 ESCORT, 1 WW, 3 INTERCEPT, 6 REFUEL, 7 AWACS,
+8 JSTAR - taken from the request entry's `+9` byte, and `dl` is a small code in
+1..19 that plausibly identifies the target class. Role 2 (STRIKE) does **not**
+appear at any of the three, and `ecx` is 0 at every stop, so none of them is a
+per-site call and none of them produces the strike flights.
+
+Two of A176's claims are now refuted by this measurement:
+
+* **`bx` is not a per-target constant.** At `0xF9DAC`, `al 3 / dl 2` occurs with
+  `bx` 0, 1, 2 and 3, and `al 3 / dl 1` likewise. So whatever `bx` is, it varies
+  within one class and one role.
+* **The strike producer is not on the measured `0xF8DB8` call sites.** The only
+  site that carries role 2 is `0xF9A68`, whose 120 stops all read `al 2, dl 10,
+  bx 0, ecx 1` - and the class-3 `0xF8E03` block (A178) accounts for six 2-ship
+  flights only.
+
+So the 4- and 6-ship strike flights are built somewhere that has not been
+sampled at all: either a `0xF96F0` loop that fills request entries without going
+through `0xF8DB8`, or a different builder entirely. The ship-size thread should
+stop sampling `0xF8DB8` call sites and instead trace where the request entry's
+`+2`/`+3` bytes are written for the strike entries that end up as 4- and 6-ship
+flights in `MISSION.CFG`.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
