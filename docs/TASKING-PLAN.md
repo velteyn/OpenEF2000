@@ -7505,6 +7505,34 @@ rewrite in stage 4. What remains is the *criterion* per class: which slots get
 stores. That is one more static slice - the inputs are digit text and ledger
 fields, both readable in the same dumps.
 
+### A197. Graphing the neighborhood: four parallel class-blocks under a handler table
+
+Following the IDA-graph suggestion, the neighborhood of the validation routine
+was mapped by callers/callees instead of guessing the next address:
+
+* The inline sites (`0x4EE6C`, `0x4EF8E`, `0x4F2E8`, `0xBF30C`, `0xB3036`,
+  `0xB3146`) have **zero direct callers** - they are fall-through code inside
+  larger functions, which is why breakpoint-hunting them kept missing.
+* The shared triple (`0x4E3CC`, `0x4E484`, `0x4E370`) has clustered callers at
+  `0x4E10D`, `0x4E1CD`, `0x4E29A`, `0x4E359` - always the same triple in
+  sequence. Those four blocks are **structurally identical**, differing only in
+  the class constant (3, 4, and two more): one block per class value 1..4. Each
+  does clear-if-set / count-and-cap-at-4 / set-class, then the triple call.
+* Each block entry parses **ASCII digits** (`[eax+0x42]-'0'`, `[eax+0x43]`
+  digit check) - the class inputs are text fields of a record, same family as
+  the `cfg_read` text parsing.
+* The four blocks are dispatched through a **handler table at `0x129E20`**:
+  8-byte `(code, data)` pairs (`0x4D838`, `0x4D8D0`, `0x4D8FC`, `0x4E064`,
+  `0x4E124`, `0x4E1E4`, `0x4E2B0`, `0x4E640`, ...) each paired with a data
+  pointer at `0x187xxx`. No direct constant points at the table, so dispatch is
+  computed (`table[i*8]`), not a direct call.
+* Ramification outward, as predicted: the triple is also called from `0x4A871`,
+  `0x4B890`, `0x4E633` - other program areas share these helpers.
+
+So the "validation routine" is a 4-way classifier fed by text fields and
+dispatched by table. What remains is the record layout at `+0x42`/`+0x43` and
+which records flow through the table - one more static slice, no emulator.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
