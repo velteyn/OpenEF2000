@@ -7194,19 +7194,28 @@ which is why the weasel-target packages there see 22 EFA before the first strike
 
 Two consequences, and they matter more than the escort cap itself:
 
-* **The draw order is interleaved and per base, not grouped by role.** Our
-  generator emits in `kRoles` order - every INTC, then every AWACS, then every
-  CAP, then the support flights, then AF_KILL/INTERD/SEAD - so the same base's
-  stock is at a different level when its strikes run. That alone can move a
-  package onto a different type, which is the shape of several of the nine
-  misses.
-* **Rule 2 of A187 cannot be implemented as a cap.** There is no "reserve" to
-  subtract; there is an ordering to reproduce. A `min(4, unused - demand)` cap
-  has no `demand` to compute, which is why this turn ships no patch.
+**Retracted in the same turn.** The order above is the *aircraft roster* order,
+not an allocation order: the `MOB PL` rows are written per airframe, with the
+roster index (`fields[0]`) ascending throughout (720..768 at base 5), and each
+row carries the mission that airframe was given. Takeoff order does not match it
+either (checked against the `TIMESLOT ... TAKE_OFF` rows: base 2's time order is
+546, 548, 696, 703, 709, 706, 547, 549, 708, 707, 710, 711 - not the file
+order). So "interleaved allocation" was an artefact of reading the roster as a
+schedule, and A188's ordering claim is withdrawn.
 
-The order looks like takeoff order (the missions' scheduled times, not their
-ids), which is testable from the TIMESLOT rows in `MISSION.CFG` and is the next
-thing to check.
+What the roster does show is A187's rule 2 in its true form - the **tail of each
+type block** is where support flights are drawn from:
+
+```
+base 5 roster, F22 block (idx 732..743, 12 airframes):
+   732 733 -> INTC 511     734 735 -> CAP 558
+   736 737 -> CAP 559      738..741 -> REFUELLER 698
+   742 743 -> AF_KILL 713  ESCORT      <- the 2 that remain
+```
+
+So the fixed missions take the front of the block and the escort takes whatever
+is left - which is a reserve after all, just expressed in roster order. At
+`id713` that is 12 - 10 = 2, exactly the captured escort size.
 
 ## B. Turn machinery
 
