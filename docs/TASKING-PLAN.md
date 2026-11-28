@@ -7349,6 +7349,55 @@ the 10-byte request records of A191.
 So the strike builder is still not identified, and the composition rule with it.
 Composition stays 19/28 packages and 25/28 members.
 
+### A193. The allocator size table, and the flight appender at 0xB30xx
+
+With the generation verified as running (a one-shot `0xBC4D2` hit before
+sampling), logging every distinct allocation size and caller at `0xCA930` gives:
+
+| size | tag | caller |
+|---:|---|---|
+| **27** | `0x18c914` | `0xBC491` - the patrol builder's mission record |
+| 124, 248 | `0x18c92c` | `0xBC4F6` - its 0x7C flight arrays |
+| 22, 44, 88 | `0x18c948` | `0xBC6FE` - the queue records of A192 |
+| 2, 4, 8 | `0x18c97c` | `0xBC726` |
+| **25** | `0x18c55c` | `0xB314B` |
+| 200 | `0x18c648` / `0x18c5e0` | `0xB595D` / `0xB44B9` |
+| 1, 2 | `0x18c8bc` / `0x18c8dc` | `0xBB87C` / `0xBB897` |
+| 8 | `0x1911a8` etc. | `0xF94CA`, `0xF9159`, `0xF93C8`, `0xF9428` |
+| 10, 20 | `0x1912cc` / `0x1912e8` | `0xF9D25`, `0xF9D61` |
+
+**Only one site allocates 27-byte mission records**, `0xBC491` - the patrol
+builder. So the strike missions are not built as 27-byte blocks through this
+allocator, which is why no strike builder appeared among the earlier candidates.
+
+The 25-byte allocation at `0xB314B` turns out to belong to the **flight
+appender**, not a mission builder:
+
+```
+100b311c  imul edx,edx,0x7c          ; flight index * 0x7C
+100b311f  mov  eax,[ebx+0x13]        ; the mission's flight array
+100b3122  mov  word [edx+eax+0x1c],1
+100b312e  mov  word [edx+eax+0x1a],0
+100b313f  mov  word [edx+eax+0x1e],0
+100b3146  call 0x100ca930            ; 25-byte sub-record
+100b314e  mov  [edx+edi+0x20],eax
+100b3159  mov  eax,[ecx+0x11] ; mov [edi],eax
+100b3165  mov  edi,[ecx+0x15] ; mov [eax+0x4],edi
+100b3172  mov  di,[ecx+0x1d]  ; mov [eax+0x8],di
+100b3181  mov  di,[ecx+0x1f]  ; mov [eax+0xa],di
+```
+
+`ebx` is the mission (`+0x13` array, `+0x12` count), so this is the code that
+appends a flight to a mission, and `0xB3036` - the function that picks the attack
+pattern from the role (A173) - is called from the same block. This is therefore
+the **flight appender**, and its inputs are the per-flight source record at
+`ecx` (`+0x11`, `+0x15`, `+0x1d`, `+0x1f`), which is where the role and ships for
+each flight come from.
+
+So the search narrows from "which builder" to "what fills the per-flight source
+record at `ecx`". That record is a different structure from the 27-byte mission
+record, and reading its producer is the next step.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
