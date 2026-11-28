@@ -5909,6 +5909,39 @@ which matches the role vocabulary. A candidate search over the live code for
 "store a small immediate at `+2`" found only 13-byte pattern tables, so that
 shape is not the role writer either.
 
+### A153. WW is a support flight inside the strike mission
+
+The mission file spells the role of every flight (`FLIGHT 2 EFA WW OK`), so the
+capture answers A148's open question without any runtime work. Across the
+reference capture's 743 missions and 263 flight records:
+
+| mission type | missions | with a strike flight | with `WW` |
+|---|---:|---:|---:|
+| `AF_KILL` (airfield denial) | 14 | 14 | 13 |
+| `INTERD` (interdiction) | 12 | 12 | 1 |
+| `SEAD` | 2 | 2 | 0 |
+
+Every one of the 14 `WW` flights sits in a mission that also has a `STRIKE`
+flight; `WW` never appears alone. It is a support flight of the same mission,
+not a mission of its own. Missions with `STRIKE` but no `WW` total 15 in the
+same capture, so the pairing is the norm for airfield work and the exception
+elsewhere.
+
+Sizes seen: `STRIKE×4` -> `WW×2`, `STRIKE×6` -> `WW×4`, `STRIKE×2` -> `WW×2`.
+Two outliers are consistent with an airframe limit rather than a different
+rule: `AF_KILL` #720 (2-plane Tornado strike) has no `WW`, and `INTERD` #739
+(Russian, 6-plane strike) carries only `WW×2`. That reading is a hypothesis,
+not measured.
+
+Independently corroborated by a fresh V2.0 DOS campaign: mission 700, airfield
+denial against a runway, showed one strike flight of 4 planes, `#Wild Weasel
+Flights 1` and `#Escort Flights 1` in the same mission.
+
+Implementation: `campaigngen.cpp` already emits `WW` for `AF_KILL` with the
+eastern/western cap and the stock limit, so this is a documented confirmation
+rather than a new rule. The single `INTERD` case is not modelled; whether it
+follows target defences is the remaining question.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
