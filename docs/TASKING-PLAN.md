@@ -6625,6 +6625,85 @@ written elsewhere on that path - the two divisions by 3 with clamps to `1` at
 `0xF98A0..0xF98D7` and the `0x100F966C` call are the next candidates, and none of
 them reads the ledger.
 
+### A176. The ship-count selector, end to end: 0xF8DB8 -> 0xF8A48, ships = count / divisor
+
+The strike ship byte is written by the request builder, not by the writer. The
+chain is now complete from a target element to a flight's ship count.
+
+**The request entry is 10 bytes.** `0xF96F0` builds it; for each attackable
+element it writes one entry:
+
+```
+100f9a05  word [entry+0] = 1
+100f9a0b  if element kind == 0x15        byte [entry+9] = 0x0C   ; CAPTURE
+100f9a1a  if kind == 0x17 or 0x09        byte [entry+9] = 0x0B   ; ANTI_SHIP
+100f9a38  otherwise                      byte [entry+9] = 0x02   ; STRIKE
+100f9a68  call 0x100f8db8                                          ; role -> ships
+100f9a70  byte [entry+3] = al            ; ships
+100f9a7b  byte [entry+2] = [entry+3]                              ; ships again
+100f9a93  call 0x100f9494 ; dword [entry+4] = eax                  ; aircraft type
+```
+
+**The mission is assembled from those entries** at `0xBC464`, called once per
+target from `0xBCC78`:
+
+```
+100bc48c  calloc(0x1b, ...)               ; mission record
+100bc4a2  [edx+0xa] = request[1]          ; mission KIND
+100bc4aa  [edx+0xb] = request[0]          ; side
+100bc4d2  [edx+0x12] = 0x100bbae0(request) ; FLIGHT COUNT
+100bc4ef  calloc(count, 0x7c)             ; flight array -> [edx+0x13]
+100bc528  loop over the 10-byte request entries, one flight each
+```
+
+`request[1]` is the value from `0xF8640`, and it is a **mission kind**: 6
+AF_KILL, 7 SEAD, 9 NCONV_KILL, 10 INTERD, 11 ANTI_ARMOUR, 5 AWACS_KILL,
+18 JSTARS_KILL, 19 REFUELLER_KILL. A175 read that table as opaque constants; it
+is the mission-type table, keyed by the target's element kind.
+
+**`0xF8DB8(role)` dispatches to six handlers**; role 2 (STRIKE) is `0xF8A48`:
+
+```
+100f8a49  cmp dl,0x2 ; je  -> return 6
+100f8a50  cmp dl,0x19; je  -> return 6
+100f8a5c  cmp al,0x0b; ja  -> return 0
+100f8a69  jmp cs:[eax*4+0xf8a18]        ; per-class handler
+...
+100f8a78  eax = ecx ; call 0x100bcb70   ; attackable count of the site
+100f8a82  esi = (int16)bx               ; DIVISOR
+100f8a8a  idiv esi
+100f8a8c  if quotient < 2 -> 2
+100f8aae  if quotient > 6 -> 6
+100f8ae7  else -> quotient
+```
+
+So **ships = clamp(attackable / bx, 2, 6)**, with a blanket 6 for target class
+2 or 0x19. `0x100BCB70` is the count of elements passing `0x100BCB44` - the
+*loose* predicate (`[+0x14] < 4 && [+5] > 50 && [+6] > 0 && kind not FF/FE`),
+not the strict three-test count `0xF870C` computes. A175's attackable numbers
+came from the strict predicate and are therefore not the input here.
+
+**The divisor is the open input.** It is `bx` at the call, set from `ebp`, a
+stack argument of `0xF96F0`. With divisor = the number of packages against the
+target, the captured sizes fall out of one uniform attackable count per area:
+
+| target | attackable | packages | ships | captured |
+|---|---:|---:|---:|---:|
+| Orland | 6 | 3 | 2 | 2 |
+| Vaernes | 12 | 3 | 4 | 4 |
+| Bodo | 12 | 3 | 4 | 4 |
+| Rygge | 18 | 3 | 6 | 6 |
+| Kristiansand | 12 | 2 | 6 | 6 |
+
+The exception is Kristiansand's second package (captured 2, this form gives 6
+unless the counter drops as the first package consumes elements), so the divisor
+or the counter is decremented per package and that detail is still unread.
+
+What this changes: the strike size is `attackable / packages`, not
+`clamp(elements.size(), 2, 6)`. Our generator has neither the loose attackable
+count nor a per-package divisor, which is why Orland flies 4-ship strikes where
+the capture flies 2 and Bodo 2 where the capture flies 4 (A174).
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
