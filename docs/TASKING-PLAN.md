@@ -6484,6 +6484,68 @@ opens (its open/skip helpers are reached indirectly, so the callers are not
 literal call sites) and to parse its templates. Until then, every stock-derived
 support rule is modelling a template the game was given.
 
+### A173. A168 and A172 are retracted: the pattern follows the role, it does not decide it
+
+Two claims from earlier in the day are wrong, and the code says so plainly.
+
+**The pattern record is static image data, not parsed text.** Breaking on the
+serialiser `0xB0B64` during a generation returns the same three records over and
+over, each at a fixed address:
+
+```
+0x1314BC  kind 1  LAYDOWN_ATTACK   6 routes, nodes at 0x131498
+0x1318BC  kind 0  STAND_OFF_ATTACK 6 routes, nodes at 0x131898
+0x131950  kind 4  MOBILE_ATTACK    6 routes, nodes at 0x13192C
+```
+
+`0x1000EEC4` - the `cfg_read.c` consumer that A172 blamed - **never runs during
+a generation** (0 hits). It belongs to a different feature. A172's "the
+composition is loaded from a template file" is withdrawn.
+
+**The role picks the pattern, not the reverse.** The three pointers have exactly
+one reference each, all inside one function at `0xB30A7`:
+
+```
+100b30c9  cmp dl,0x1                 ; flight role == 1 (WW)
+100b30ce  mov eax,5
+100b30d3  mov [esi+0x74],0x131950    ;   -> MOBILE_ATTACK
+100b30df  cmp dl,0xb                 ; role == 11 (ANTI_SHIP)
+100b30e4  mov [esi+0x74],0x1312f8    ;   -> SEA_MISSILE_ATTACK
+100b3076  cmp byte [esi+0x5b],0xa    ; role == 10 (SEAD_STRIKE)
+100b3081  mov [esi+0x74],0x1312f8    ;   -> SEA_MISSILE_ATTACK
+100b309e  call 0x100a296b
+100b30a3  test al,0x20
+100b30a7  mov [esi+0x74],0x1318bc    ; target bit 0x20 -> STAND_OFF_ATTACK
+100b30b8  mov [esi+0x74],0x1314bc    ; otherwise      -> LAYDOWN_ATTACK
+```
+
+So a weasel flight is written with `MOBILE_ATTACK` **because** it is a weasel
+flight, and a strike flight with `LAYDOWN`/`STAND_OFF` because it is a strike.
+Each flight carries its own pattern block, which the captured mission files
+confirm:
+
+```
+id708  FLIGHT 4 EFA STRIKE          ATTACK_PATTERN LAYDOWN_ATTACK 6
+       FLIGHT 2 EFA WW              ATTACK_PATTERN MOBILE_ATTACK 6
+       FLIGHT 4 EFA ESCORT          (no pattern block)
+```
+
+A168's `MOBILE_ATTACK` <=> weasel table is therefore a tautology, not a
+predicate: the "last pattern in the mission" is the weasel's own block. It
+explains nothing about why the weasel is there, and it cannot be used to decide
+one. The earlier attempts to predict `MOBILE_ATTACK` from the target were trying
+to predict a value that is an output, not an input - which is why none of them
+fitted.
+
+What survives from the pattern work is only this: for a strike flight the
+`LAYDOWN`/`STAND_OFF` choice is `0x100A296B() & 0x20`, a test on the target
+(0x100A296B is the same helper the requirement builder calls at 0xAE034). That
+is a rendering detail, not part of the composition.
+
+Consequence: the support composition is decided upstream, in the mission
+builder, from the airframe ledger - the question A162 and A167 were already
+asking. The pattern detour is closed.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
