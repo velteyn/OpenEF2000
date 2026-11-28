@@ -6701,12 +6701,42 @@ and `dl` of 2 or 0x19 overrides everything to 6. The computed case divides by
 (`[+0x14] < 4 && [+5] > 50 && [+6] > 0 && kind not FF/FE`), not the strict
 three-test count `0xF870C` computes, so A175's numbers are not the input here.
 
-**Unresolved: the class code and the divisor.** A first probe of `0xF8A48` did
-not sample the registers correctly (`ecx` read as 0, `bx` as 0), so the caller
-convention is not yet established and no claim is made about which physical
-quantity `bx` is - in particular, "number of packages against the target" is a
-hypothesis that has not been measured. Because `bx` divides without a zero
-guard, it is non-zero in practice, which rules out a 0-based index.
+**The argument convention, read from the callee's frame.** `0xF96F0` pushes three
+registers and reserves `0x28` bytes, so its own first stack argument is at
+`[esp+0x38]`, and it reads it as a *kind*:
+
+```
+100f96f2  push ebp
+100f96f3  sub  esp,0x28
+100f9712  mov  ah,[esp+0x38]        ; arg1 = element kind
+100f9720  cmp  ah,0x15              ; 0x15 -> the CAPTURE branch
+```
+
+`ebp` is **never written** inside the function - it is only read, at `0xF9A66`
+and four other sites (`mov ebx,ebp`). That makes `ebp` a fifth, register-carried
+argument: Watcom's convention passes `eax/edx/ebx/ecx` and leaves `ebp` for the
+caller. So the divisor reaches the ship rule through `ebp`, not through the
+stack.
+
+The caller at `0xBCC78` sets it one instruction earlier:
+
+```
+100bcc74  mov ebp,[esp+0x40]        ; divisor
+100bcc78  call 0x100f96f0
+```
+
+and that function starts at `0xBCBCC` (`push esi; push edi; push ebp;
+sub esp,0x24`, i.e. `0x30` of frame), so `[esp+0x40]` is its **fourth stack
+argument**. The divisor is therefore that argument - what the AI strike builder
+is handed, not a value computed inside the ship rule.
+
+**The class-2 branch was still never reached.** Breaking at `0xF8E03`, the
+dispatcher's role-2 block, during a generation produced six hits, every one with
+`class = 3`, `dl` in {1,2} and `bx = 0`. Class 3 jumps straight to `mov eax,2`
+in the table and returns without touching `ecx` or dividing, which is why the
+site pointer read as 0 and no site could be inspected. Reaching the computed
+branch needs a hit with `class = 2`; the six observed hits show the sample was
+too narrow, not that class 2 is unreachable.
 
 What this changes: the strike size is a *lookup on a target class byte* with one
 computed branch, not `clamp(elements.size(), 2, 6)`. Our generator has neither
