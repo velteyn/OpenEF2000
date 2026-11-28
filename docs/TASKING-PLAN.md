@@ -6546,6 +6546,39 @@ Consequence: the support composition is decided upstream, in the mission
 builder, from the airframe ledger - the question A162 and A167 were already
 asking. The pattern detour is closed.
 
+### A174. The strike size cannot come from the element list: identical kinds, different sizes
+
+The next step's other half - "fix the element-count mismatch that feeds the
+strike size" - is not fixable from model data, and the numbers now say so
+plainly. With `OPENEF2000_DUMP_ELEMENT_KINDS` extended to print the candidate
+count and the stored element count per area, against the captured strike sizes:
+
+| target | label candidates | element kinds | captured strike |
+|---|---:|---|---:|
+| Orland | 12 | 55,30,30,30,30,44 | **2** |
+| Kristiansand | 14 | 55,30,30,30,30,44 | **6** |
+| Molde | 14 | 55,30,30,30,30,44 | **4** |
+| Vaernes | 15 | 55,55,44,44,50,52 | 4 |
+| Bodo | 14 | 55,30,44,6,50,52 | 4 |
+| Rygge | 14 | 55,30,44,44,44,6 | 6 |
+
+Orland, Kristiansand and Molde have the **same six element kinds in the same
+order** and fly 2, 6 and 4 ships. Candidate counts 12..15 span the whole 2..6
+range, and Bodo (14 candidates, 4 ships) sits between Orland (12, 2) and
+Kristiansand (14, 6). So neither the kind list nor its length is the input.
+
+This restates A126 with the decisive case: the size comes from the runtime
+`attackable` count of A125 (`element[0x14] < 4 && element[5] > 50 &&
+element[6] > 0`, kind not 0xFF/0xFE), and those strength/counter bytes are not
+in the `.ssd` label record we parse (20 bytes: name, kind at +10, x at +12,
+y at +16, z at +18). `GenArea` therefore cannot reproduce the count without the
+runtime element records.
+
+Consequence: the strike size, and with it the target-member metric and the
+Orland `id709` / Bodo `id713` / Kristiansand `id727` composition rows, stays
+blocked on that field. The element route is closed for now; the composition
+rule itself (A162/A167) is the only live thread.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime

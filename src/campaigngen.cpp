@@ -1452,7 +1452,8 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             std::fprintf(stderr, "EK\t%s\t", area.name.c_str());
             for (const auto& element : area.elements)
                 std::fprintf(stderr, "%d,", static_cast<int>(element.kind));
-            std::fprintf(stderr, "\n");
+            std::fprintf(stderr, "\tcand%d\tsize%d\n", area.element_candidates,
+                         static_cast<int>(area.elements.size()));
         }
     }
     if (std::getenv("OPENEF2000_DUMP_AREAS") != nullptr) {
