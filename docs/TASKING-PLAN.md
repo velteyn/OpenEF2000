@@ -6996,6 +6996,29 @@ ship rule of A181 can be applied. That is a substantially larger piece of work
 than any single step taken so far, and it is independent of the still-unknown
 support-presence predicate.
 
+### A183. The builder at 0xBC464 produces CAP/INTC/AWACS only - not the strike packages
+
+Breaking on `mov [edx+0x12], al` at `0xBC4D2` (EDX = the freshly calloc'd mission,
+AL = its flight count) and dumping every collected record after the fact gives
+the generator's own flight lists. 154 missions were built in the window:
+
+```
+kind distribution:  26 INTC   126 CAP   2 AWACS_PATROL     0 strikes
+sample:             kind 2 (CAP)  side 3  n 1  2x t4/INTERCEPT
+                    kind 2 (CAP)  side 1  n 1  2x t11/INTERCEPT
+```
+
+So `0xBC464` is the *patrol/intercept* mission builder. It never emits a
+`AF_KILL` (kind 6), `INTERD` (10) or `SEAD` (7) record, which matches A179's
+result that no measured `0xF8DB8` call site carries role 2, and it means the
+strike package builder is a different function that has not yet been sampled.
+
+The method is sound and now proven end to end: a persistent breakpoint on the
+flight-count store, collect the mission pointers, dump `+0xa` kind, `+0x12`
+count and the `0x7C`-stride flight array afterwards. The next capture needs to
+run past the patrol phase (734 missions in the reference, of which only 154 are
+these) before the strike records exist.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
