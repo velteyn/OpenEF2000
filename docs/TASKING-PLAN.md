@@ -6820,6 +6820,39 @@ They are not the element count, the element kinds, the loose count or the
 advanceable count - all four are now measured against the same targets and none
 distinguishes Bodo 4 from Kristiansand 6.
 
+### A178. The six-stop ceiling is the site, not the instrument - and it rules out 0xF8E03 as the strike ship path
+
+Three probes ended after six stops, which looked like a re-arm bug. It is not.
+A persistent breakpoint (`once=false`) at `0x100BCB70` gives **103 stops in 40
+seconds**, all at `0xBCB70`; the same persistent breakpoint at `0xF8E03` gives
+**6 stops in 40 seconds**. So the earlier six-stop samples were *complete*, not
+truncated, and `0xF8E03` is genuinely reached only six times in a generation.
+
+All six hits are:
+
+```
+al 3   dl 1 or 2   bx 0   ecx 0
+```
+
+Class 3 jumps straight to `mov eax,2` in the table at `0xF8A18` and returns
+without reading `ecx` or dividing, which is exactly what `bx = 0` and `ecx = 0`
+show. So the role-2 dispatch block produces **six 2-ship flights per campaign**
+and never runs the computed branch.
+
+That is decisive against the assumption behind A176/A177's usefulness: the 4- and
+6-ship strikes in the capture (Vaernes/Bodo/Molde 4, Rygge/Kristiansand 6) are
+**not** produced through `0xF8E03`. The class table is real code, but it is the
+ship source for six flights, not for the strike packages under investigation.
+
+Consequence: the ship-size thread must move off `0xF8E03`/`0xF8A48` entirely and
+onto the other three `0xF8DB8` call sites (`0xF9B24`, `0xF9BF4`, `0xF9DAC`) or a
+different builder, and the `clamp(elements.size(), 2, 6)` in our generator is not
+merely wrong-shaped but aimed at the wrong code.
+
+Instrument note worth keeping: `break_exec(..., once=true)` re-armed after every
+stop does bound the sample to a handful, so all future probes should use
+`once=false` and count stops.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
