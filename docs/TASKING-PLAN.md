@@ -6887,6 +6887,34 @@ stop sampling `0xF8DB8` call sites and instead trace where the request entry's
 `+2`/`+3` bytes are written for the strike entries that end up as 4- and 6-ship
 flights in `MISSION.CFG`.
 
+### A180. The strike ship byte is written at 0xF9A70, and is 4 or 2 - never 6
+
+A persistent breakpoint on the store `mov [edx+edi+3], al` at `0xF9A70` - the
+instruction that writes the request entry's ship byte - gives 146 stops in 40
+seconds, all at that address, all on role-2 (STRIKE) entries:
+
+```
+ships 4   role 2   entry  01 00 00 00 00 00 00 00 00 02    98 stops
+ships 2   role 2   entry  01 00 00 00 00 00 00 00 00 02    48 stops
+```
+
+So this is the strike ship write, and it produces only **4 or 2**. Six never
+appears, so the 6-ship strikes (Rygge, Kristiansand) are written by a different
+path or a different role code.
+
+Because the dispatcher leaves `al` untouched and `al` here is the entry's role
+byte (2), the handler is entered with **class 2** - the one computed branch. The
+`4` therefore is `clamp(loose / bx, 2, 6)` with `loose / bx` landing in 3..4, and
+the `2` is the same expression landing at 2. With the airfield loose count
+measured at 14 (A177), the two outcomes imply `bx` around 3..4 and `bx` >= 7
+respectively - and `bx` is whatever the caller leaves in `ebp`, which the A176
+frame work showed is not a plain per-target count.
+
+What this settles: the strike size is *not* a class lookup returning 2/4/6, as
+A177's table reading suggested for these targets. It is the computed branch, with
+4 and 2 as its observed outputs, and 6 from elsewhere. What it does not settle:
+which value `bx` takes per target, and where the 6 comes from.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
