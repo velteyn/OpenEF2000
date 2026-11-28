@@ -7167,6 +7167,47 @@ So one of the three rules (2) is implementable now, rule (1) already matches in
 part, and rule (3) plus the extra-escort condition remain open, which is why no
 patch was written this turn.
 
+### A188. Airframes are allocated per base in an interleaved order, not grouped by role
+
+A187 left one puzzle: why `id713`'s escort is 2 and `id714` has none, when the
+base holds 12 F22. Reading the capture's allocation trace in *file* order (which
+is allocation order) answers it - the order is per base and interleaved:
+
+```
+base 2:  INTC 508, CAP 546..549, REFUELLER 696, REFUELLER_KILL 703,
+         then AF_KILL 706 707 708 709 710 711
+
+base 5:  AF_KILL 712, 713,
+         INTC 511, CAP 558, 559, REFUELLER 698,
+         AF_KILL 714,
+         INTERD 716, 720
+```
+
+So at base 5 the first two strikes draw **before** that base's interceptors,
+CAPs and refueller, the third draws after them, and the interdiction packages
+draw last. That is not a reservation model at all: the escort at `id713` takes 2
+F22 because the allocator simply moves on to 712, 713 first and the later fixed
+missions then take the other 10.
+
+Base 2 has the opposite order (all fixed missions first, then all six strikes),
+which is why the weasel-target packages there see 22 EFA before the first strike.
+
+Two consequences, and they matter more than the escort cap itself:
+
+* **The draw order is interleaved and per base, not grouped by role.** Our
+  generator emits in `kRoles` order - every INTC, then every AWACS, then every
+  CAP, then the support flights, then AF_KILL/INTERD/SEAD - so the same base's
+  stock is at a different level when its strikes run. That alone can move a
+  package onto a different type, which is the shape of several of the nine
+  misses.
+* **Rule 2 of A187 cannot be implemented as a cap.** There is no "reserve" to
+  subtract; there is an ordering to reproduce. A `min(4, unused - demand)` cap
+  has no `demand` to compute, which is why this turn ships no patch.
+
+The order looks like takeoff order (the missions' scheduled times, not their
+ids), which is testable from the TIMESLOT rows in `MISSION.CFG` and is the next
+thing to check.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
