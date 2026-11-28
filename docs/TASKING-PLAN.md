@@ -5942,6 +5942,31 @@ eastern/western cap and the stock limit, so this is a documented confirmation
 rather than a new rule. The single `INTERD` case is not modelled; whether it
 follows target defences is the remaining question.
 
+### A154. Support flights leave before the strike, and our waypoint times are zero
+
+The mission file carries a takeoff time in each flight's first waypoint, and
+the GUI shows it (`Time 00:12:00`). Measured across every multi-flight mission
+in the capture, the departure order is fixed:
+
+| flight | offset from the strike |
+|---|---:|
+| `ESCORT` | -4 min |
+| `WW` | -2 min |
+| `SEAD_STRIKE` | -2 min |
+| `AWACS` / `REFUEL` / `JSTAR` | -2 min before their escort |
+| `STRIKE` | 0 |
+
+Examples: mission 721 is `3:18` escort, `3:20` WW, `3:22` strike; mission 722 is
+`4:44`, `4:46`, `4:48`. A package with one support flight gives it -2. A handful
+of missions compress to -1 or 0, and one WW is -6: those read as slot
+collisions rather than a different rule.
+
+Our generator does not emit these times at all: every waypoint it writes has
+`0 0 0` in the time columns, including `TAKE_OFF`. So the ordering rule above is
+unimplemented, and parity cannot see it. Emitting route timing is a separate
+piece of work - takeoff plus a cumulative minute per waypoint - and it is the
+next fidelity gap after the extra-flight layer.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
