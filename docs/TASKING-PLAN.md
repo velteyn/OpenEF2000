@@ -6336,6 +6336,97 @@ The reason is consistent with the pool closure above: changing the support
 later packages at the base follow the error. So presence is the gate, and type
 selection is not worth landing on its own.
 
+### A168. The weasel is the mobile-attack package; the attack pattern is the predicate
+
+The `ATTACK_PATTERN` line in a strike mission is what decides its support flight.
+Across the reference capture and the two holdouts - 70 strike packages in all -
+the rule has **no counterexamples**:
+
+| pattern | packages | weasel flown |
+|---|---|---|
+| `MOBILE_ATTACK` | 36 | 36 |
+| `STAND_OFF_ATTACK` | 20 | 0 |
+| `LAYDOWN_ATTACK` | 14 | 0 |
+
+So the wild weasel is not chosen from the target's air-defence density, its
+position, its value or the base's remaining stock: it is part of the mobile
+attack package. That is the field which flips the first support flight between
+`WW` and `ESCORT` at Bodo:
+
+```
+reference  id706..708 Vaernes  MOBILE_ATTACK        -> 2 EFA / 4 EFA weasel
+reference  id712     Bodo      LAYDOWN_ATTACK       -> 4 EFA escort, no weasel
+reference  id713     Bodo      STAND_OFF_ATTACK     -> 2 F22 escort, no weasel
+dropped    id672..674 Bodo     MOBILE_ATTACK        -> 2 EFA / 2 F22 weasel
+```
+
+The same target therefore flies weasels in one campaign and escorts in another,
+because the generator gave its packages different patterns, not because its
+defences changed.
+
+The escort is the *second* support. On a `STAND_OFF_ATTACK` package it is the
+first support (7 of 20, the rest stock-limited or flying `SEAD_STRIKE`
+instead); on a `MOBILE_ATTACK` package it is added after the weasel (22 of 36).
+`LAYDOWN_ATTACK` packages mostly carry nothing (10 of 14; the three exceptions
+and one double all reflect spare stock).
+
+### A169. The package is equipped weasel, then strike, then escort
+
+The order matters whenever the base is short. Two campaigns give the same base
+the same pool with the same first two packages but different third ones:
+
+```
+reference  base6 pool {SU35:36, SU34:11}
+  id728  6xSU35 STRIKE  4xSU35 WW  4xSU35 ESCORT
+  id729  6xSU35 STRIKE  4xSU35 WW  4xSU34 ESCORT
+  id730  6xSU34 STRIKE  2xSU35 WW  1xSU34 ESCORT
+
+dropped2   base6 pool {SU35:36, SU34:11}
+  id714  6xSU35 STRIKE  4xSU35 WW  4xSU35 ESCORT
+  id715  6xSU35 STRIKE  4xSU35 WW  4xSU34 ESCORT
+  id716  4xSU34 STRIKE  2xSU34 WW  1xSU34 ESCORT
+```
+
+Before the third package both bases hold two Su-35 and seven Su-34, yet the
+reference sends the two Su-35s as weasels and the dropped2 run keeps them. Only
+"weasel first, then strike, then escort, each taking what is left" reproduces
+both, and it also explains Kristiansand's second package: four Su-35s remain, so
+two go to the weasel and the strike is two ships (`id727`), where reserving the
+strike first gives a four-ship strike and no weasel.
+
+### A170. Three implementations measured, all rejected
+
+Every variant was measured against the reference capture and reverted; the
+baseline is 19/28 packages exact and 25/28 target members.
+
+| change | composition | target members |
+|---|---|---|
+| independent support types (weasel/escort pick their own type) | worse | 22/28 |
+| weasel reserved before the strike | 18/28 | 26/28 |
+| + escort takes another type rather than a fragment | 18/28 | 26/28 |
+| + weasel on its own type, strike re-picked after the reservation | worse | 24/28 |
+
+The weasel-first reservation is the only one that improves a metric (target
+members 25 -> 26, Orland's `id709` strike size) but it costs composition, because
+it changes the pool that the *next* package at the base draws from. Since the
+pattern predicate of A168 is not yet predicted, the support *presence* cannot be
+made right, and A167 already showed that presence is what the reservations hang
+on.
+
+### A171. Predicting the attack pattern is the remaining question
+
+The pattern is not a function of the target's selected members. Testing every
+single element kind, every "first element" and every pair of kinds as a
+predicate for `MOBILE_ATTACK` over all 70 packages leaves at least 10 misfits
+out of 70 for the best pair (`CYLINDRICAL_VESSELS`/`HAS2`). The same target takes
+different patterns in different campaigns (Bodo is `LAYDOWN`/`STAND_OFF` in the
+reference and `MOBILE` in `dropped`), so the pattern is a property of the target's
+campaign state or a per-package draw - not of the element list that the mission
+file prints.
+
+Once the pattern is predicted, A168 gives the role and A169 gives the sizes, and
+the composition follows. Until then, any support rule is guessing at presence.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
