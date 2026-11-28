@@ -6199,6 +6199,34 @@ loop filter, not the package builder, decides how often.
 Next: read the area node fields the loop tests (the code at `13 - eax` and the
 skip set) and check them against the four per-target sequences of A162.
 
+### A164. The support code comes from campaign state, not from target geometry
+
+The site found in A163 computes its type code from a state byte:
+
+```
+eax = clamp(byte[0x12488E] + (rand % 3) - 1, 0, 9)
+code = 13 - eax          retry while code is 7, 8 or 10
+```
+
+and `0x12488E` is a mirror: the campaign-state loader copies it from `0x123BF6`
+at `0x34F56`, alongside the other state bytes (`0x123BE7`, `0x123BF2`,
+`0x123BF3`). So which support a target receives is a property of the loaded
+campaign state, with a small random component, not of the target's position or
+element list.
+
+That reading is what the data insists on. A target-defence threshold was
+tested and **refuted on the holdout**: counting enemy `AIR_DEFENSE` missions
+near the target separates the reference capture plausibly (Bodo is the only
+airfield with no weasel, and it has the lowest density at 8 within 30 cells),
+but `dropped` flies weasels against Bodo at density 11 and `dropped2` flies
+none against Bodo at density 12. Same target, opposite outcome, so density
+alone is not the predicate.
+
+Consequence: the next probe is the campaign-state byte `0x123BF6` - where it is
+loaded from in `CAMPAIGN.CG`, and what the loader computes it from. The support
+rule is a function of that state plus the per-attempt random draw, and
+reproducing it requires the loader, not the targeting geometry.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
