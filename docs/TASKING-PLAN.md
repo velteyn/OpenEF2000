@@ -7019,6 +7019,30 @@ count and the `0x7C`-stride flight array afterwards. The next capture needs to
 run past the patrol phase (734 missions in the reference, of which only 154 are
 these) before the strike records exist.
 
+### A184. 0xF6AA8 is the sea-supply builder; the role-specific builders are separate, and the strike one is still unsampled
+
+Following the same pattern as A183 on the next flight-count store,
+`mov [edx+0x12], al` at `0xF6AA8` (count from `call 0xF6A1C`, then
+`calloc(count, 0x7C)` with tag `0x191004`), 14 missions were built in a
+110-second window - **all kind 14, SEA_SUPPLY**, none of kind 6/7/10.
+
+So the count-store sites are one builder per mission kind family:
+
+| site | builder | missions seen |
+|---|---|---:|
+| `0xBC4D2` | CAP / INTC / AWACS_PATROL (A183) | 154 |
+| `0xF6AA8` | SEA_SUPPLY | 14 |
+
+The 14 matches the reference capture's SEA_SUPPLY count exactly, which confirms
+the identification. The strike builder is a third function and remains
+unsampled; the remaining count-store candidate in this family is `0xBF2DB`,
+which writes `[ecx+0x12]` from the global byte `0x1A31F5` and then allocates
+`0x7C`-stride records with tag `0x18C9F8` - a different shape from the two
+confirmed builders, so it is the next thing to try.
+
+Nothing in this changes the composition: 19/28 packages and 25/28 members, with
+the support-presence predicate still unidentified.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
