@@ -7553,6 +7553,30 @@ this turn (handler table entries, jump-table cases, triple call sites,
 role table strings, pattern records). The maps are the specification M3 will
 be implemented from once O1/O2 resolve.
 
+### A199. M1: slot index decoded, but the dispatch context is multiplayer UI
+
+M1 asked for the `+0x42`/`+0x43` record layout and which records reach the
+handler table. Results:
+
+* The field is a 1-2 digit slot number as text: single digit 0-9, or `1` followed
+  by a digit meaning 10-19 (`char2 - 0x26`). The four blocks bind classes in
+  table order 3, 4, 1, 2 (block @0x4E060->3, @0x4E120->4, @0x4E1E0->1,
+  @0x4E2B0->2), and four sibling digit-sites exist at `0x4F528`+.
+* But the handler table's data side (`0x187460`+) is a MULTIPLAYER menu
+  callback table (`mpMission1Click`..`mpFlyMission`). So the dispatch path as
+  found serves the multiplayer UI - the four classes are very likely the four
+  multiplayer mission slots, and the cap-at-4 fits that exactly.
+* Consequence: the compose/normalize/copy pipeline (A195/A196) may be shared
+  code or multiplayer-only; its generation-path attribution is now open, not
+  established. The "never runs in generation" exclusions of `0xBF2DB`/`0xBCE7C`
+  are equally suspect, because several of those runs never started a generation
+  at all (blind keys, no start check).
+* Next: re-probe `0xBF2DB` and `0xBCE7C` with the verified generation-start
+  check (arm `0xBC4D2`, wait for the hit, as in A191/A193), and find which
+  builder on the generation path fills the composition tables - the per-kind
+  builder family is still missing its strike member (A183/A184 found patrol
+  and sea-supply only).
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
