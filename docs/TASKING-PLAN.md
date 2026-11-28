@@ -6427,6 +6427,63 @@ file prints.
 Once the pattern is predicted, A168 gives the role and A169 gives the sizes, and
 the composition follows. Until then, any support rule is guessing at presence.
 
+### A172. The attack pattern is parsed from a config file, not computed from the world
+
+The pattern is not a property of the target, which is why every predicate tried
+in A171 fails. It is read from text.
+
+The writer at `0xB0B64` serialises one mission's pattern from a record it
+receives in EAX:
+
+```
+100b0b73  mov al,[edi]                     ; +0  pattern kind, index into 0x13071C
+100b0b75  mov edx,[eax*4+0x13071c]         ;     STAND_OFF, LAYDOWN, SEA_MISSILE,
+                                           ;     CG_ALARM, MOBILE_ATTACK
+100b0b6c  movsx eax,word [eax+1]           ; +1  route count
+100b0b9c  mov eax,[edi+3]                  ; +3  node array, 6 bytes per node
+```
+
+That record is allocated at `0xF3A4` and filled by `0x1000EEC4`, which is not
+arithmetic but a **text parser over the generic `cfg_read.c` reader**:
+
+```
+1000eec7  mov ebx,eax                      ; the record
+1000eec9  call 0x1000e66c                  ; read one line into 0x195370
+1000eece  call 0x1000e6f0                  ; skip spaces, unquote into 0x19577d
+1000eed8  call 0x1000e798                  ; atoi(0x19577e) -> route count
+1000eee0  mov [ebx+1],ax
+1000eef1  call ds:0x120268                 ; malloc(6 * count)
+1000eefb  mov [ebx+3],eax                  ; node array
+1000ef0f  call 0x1000ee70                  ; fill each 6-byte node
+```
+
+The reader itself is a file reader with a `0x100`-byte block buffer and a
+handle:
+
+```
+1000e5e1  mov ebx,[0x195770]               ; file handle
+1000e5ed  call 0x1009b1e0                  ; fread(0x1957cf, 0x100)
+1000e5ff  char source = [0x1957cf + cursor]
+1000e615  if (char == 0x1a) char = 0       ; DOS end-of-file
+```
+
+and it even carries its own diagnostics: `0x17E6F0` is the string *"Input line
+too long, increase MAX_LINE_LENGTH - cfg_read.c"*. `0x1000EE70` builds a second,
+sub-record array with 17-byte entries (`+0` word count, `+2` pointer, stride
+`0x11`), also parsed from the same text.
+
+So a mission's attack pattern - and very likely its flight composition, since the
+pattern and the weasel never disagree (A168) - is **data read from a config
+file**, not a rule over the target's position, elements, value or air defence.
+That is why Bodo is `LAYDOWN` in one campaign and `MOBILE` in another with the
+same buildings, and why no world-state predicate fits.
+
+Consequence for the implementation: the composition should be *loaded*, not
+computed. The remaining work is to identify which file the template reader
+opens (its open/skip helpers are reached indirectly, so the callers are not
+literal call sites) and to parse its templates. Until then, every stock-derived
+support rule is modelling a template the game was given.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
