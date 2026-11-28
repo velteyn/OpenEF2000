@@ -7043,6 +7043,36 @@ confirmed builders, so it is the next thing to try.
 Nothing in this changes the composition: 19/28 packages and 25/28 members, with
 the support-presence predicate still unidentified.
 
+### A185. 0xBF2DB is a real mission builder that never runs during a generation
+
+`0xBF250` is a mission builder of the same family: it allocates the `0x1b`-entry
+record, sets `+0x9 = 0`, `+0xa` = the global byte `0x1A31B4` (the mission kind),
+`+0xb/+0xc/+0xd = 0`, reads `+0xe` from `[0x1A31CA]+9`, writes `+0x12` = the
+global byte `0x1A31F5` (flight count), allocates `count * 0x7C` with tag
+`0x18C9F8` into `+0x13`, and then fills each flight from *parallel global arrays*:
+
+```
+100bf315  al = byte [edx+0x1A3485]      ; aircraft type
+100bf31b  mov [ecx], al                 ; flight +0
+```
+
+So the composition is read out of globals rather than computed per mission - the
+shape one would expect for the AI strike packages.
+
+**But it never executes during a generation.** A persistent breakpoint on its
+count store at `0xBF2DB` produced **0 hits in 110 seconds** across a full
+generation, while the same method caught 154 patrol missions (A183) and 14
+sea-supply missions (A184) in the same window.
+
+So this is the third builder found by shape and excluded by execution (after
+`0xBCE7C`, A165): it is reached on some other path - most likely mission *load*
+or a mission-kind phase not present at turn zero - not by the campaign
+generation that produces the capture.
+
+The strike package builder therefore remains unsampled after three attempts, and
+with it the support-presence predicate. Composition stays at 19/28 packages and
+25/28 members.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
