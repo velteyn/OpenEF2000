@@ -6761,6 +6761,65 @@ computed branch, not `clamp(elements.size(), 2, 6)`. Our generator has neither
 the class byte nor the divisor, which is why Orland flies 4-ship strikes where
 the capture flies 2 and Bodo 2 where the capture flies 4 (A174).
 
+### A177. The strike size is a per-target class code, not a count - the computed branch is not used for these targets
+
+Breaking on `0x100BCB70` (site in EAX, loose attackable count as the return)
+during a generation gives the counts directly. Twenty distinct sites, with the
+element count at `+0x2A` and the loose count:
+
+| site | elements | loose | | site | elements | loose |
+|---|---:|---:|---|---|---:|---:|
+| 0x017F6088 | 31 | 15 | | 0x01812008 | 15 | 10 |
+| 0x017F6660 | 32 | 12 | | 0x01812180 | 15 | 10 |
+| 0x017F6968 | 30 | 14 | | 0x018128D8 | 23 | 18 |
+| 0x017F6EA8 | 29 | 11 | | 0x01812D40 | 19 | 17 |
+| 0x017F7170 | 30 | 14 | | 0x01813030 | 19 | 16 |
+| 0x017F7458 ... 0x017F9A30 | 30 | 14 | | | | |
+
+The airfield sites are therefore **30 elements with a loose count of 14** -
+fourteen of them, all identical. Their captured strike sizes are not identical:
+
+```
+Bodo 4    Kristiansand 6    Molde 4
+```
+
+Same element count, same loose count, three different sizes. So
+`clamp(loose / divisor, 2, 6)` cannot produce them, which also refutes the
+"divisor = number of packages" hypothesis with data rather than by argument.
+
+The class table explains it instead. `0xF8A48` only *computes* for class 2; every
+other class returns a constant:
+
+```
+class 2                     -> clamp(loose/bx, 2, 6)
+class 0x00 0x01 0x03 0x04 0x05 -> 2
+class 0x06 0x07 0x08           -> 1
+class 0x09 0x0A                -> 0
+class 0x0B                     -> 4
+dl == 2 or dl == 0x19          -> 6   (overrides the class)
+```
+
+Four and six are only reachable as `class 0x0B` and `dl in {2,0x19}`, and two as
+`class in {0,1,3,4,5}`. So the captured 2/4/6 are three *class codes*, not three
+counts:
+
+| target | capture | implied selector |
+|---|---:|---|
+| Orland | 2 | class 0/1/3/4/5 |
+| Vaernes, Bodo, Molde | 4 | class 0x0B |
+| Rygge, Kristiansand | 6 | `dl` = 2 or 0x19 |
+
+That is why every count-based model failed - including `clamp(elements.size(),
+2, 6)` in our generator, the strict attackable count of A174 and the loose one
+above. The input is a **per-target class byte**, and the `dl` byte that
+overrides it to 6.
+
+What is left: identify where the class and `dl` bytes come from for a target
+(the site record fields), then the size is a three-way lookup we can implement.
+They are not the element count, the element kinds, the loose count or the
+advanceable count - all four are now measured against the same targets and none
+distinguishes Bodo 4 from Kristiansand 6.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
