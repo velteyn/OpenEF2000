@@ -7637,6 +7637,30 @@ per strike mission, and correlate with the WW-vs-ESCORT outcome in the
 reference and the harvested live run. That is one run, one site, known
 registers - the decision frame this goal has chased since A162.
 
+### A203. Logger v2 + 0xBA7AE fires once: it is setup, not the per-package branch
+
+Extended the guest logger (fork `fb991fc`) to capture all registers plus 32
+bytes at `ds:[ecx]`. Single-site run at `0xBA7AE` produced exactly ONE line:
+
+```
+eax=001302d0 ebx=00000006 ecx=00135430 edx=001302d0
+esi=00135408 edi=0013540c ebp=00135410
+```
+
+Two findings. First, `0xBCD6C` (called from `0xBA7A9`) is a separate function
+(prologue pushes at `0xBCD6C`, previous function ends `ret 0x18` at `0xBCD68`),
+and its call site fires once per run - so `0xBA7AE` is once-per-generation
+setup, not the per-package predicate. Second, `[esp+4]` there is the saved
+`ebp` = `0x135410` (a table pointer, low word `0x5410`), which can never equal
+2: the `jne` is effectively constant. A202's reading of that branch as the
+decision point is withdrawn; the shape was right, the frequency kills it.
+
+What this pins down instead: `mov ebp,ecx` at `0xBCD76` (the callee takes the
+table/divisor in ECX), and the per-package loop with `call 0xBC464` lives at
+`0xBCD2D` inside the earlier function. So the next single-site log is at
+`0xBCD2D`: per-package hits carrying `eax` (mission), `ecx` (= ebp, the
+divisor), `edx`, `ebx=0` - the divisor-per-package sample A176/A181 need.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
