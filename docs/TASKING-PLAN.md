@@ -7851,6 +7851,28 @@ seed-B fresh, dropped, dropped2 - saved as support-vs-zsu.json):
   4 Russian) are untouched by all of the above and remain the implementable
   parts.
 
+### A211. The +0x70 jitter is display-side; variation must enter through inputs
+
+Reading every `[r+0x70]` site in the image (33 total): all but one sit in
+runtime/sim code (`0xF0xxxx`-`0xFFxxxx`, `0xD9xxxx`); the single generation-side
+reader (`0x49619`) pushes the value as a call argument in what disassembles as
+display/briefing-shaped code. Nothing on the composition path reads the jitter
+back, so `0xBC589` is ruled out as the support draw.
+
+The V2 manual was checked for a generator rule: it has player doctrine only
+(WW = SAM-killers striking radar emissions; ALARM Tornado fine for WW; F22s
+for escorts) - consistent with observations, not a rule.
+
+That reframes the mechanism. Verified this turn:
+
+* the table fillers, selector, normalizer and copier contain NO rand calls;
+* ground-unit composition per target is DRAWN PER RUN (all five airfields
+  differ across reference/seed2; e.g. Bodo SA_11 8->4, ZSU 0->7);
+* so the per-run support variation most plausibly enters through the filler
+  INPUTS (per-aircraft records, site structs), not through a draw at decision
+  time. The MOB GB roster writer - which draws the per-run ground composition -
+  is the next target, and it rejoins A182's open `.ssd` interpreter question.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
