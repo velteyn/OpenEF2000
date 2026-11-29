@@ -7796,6 +7796,37 @@ Next: attribute the spikes (batch trace around them, or watch which 0x9AD40
 callers fire per package), then correlate draw values with the WW-vs-ESCORT
 column of package-loop-join.json across two seeds.
 
+### A209. Per-hit RNG states vs support: odd-necessary, not sufficient (15 samples)
+
+Joining the v3 logger run (`ret` = mission id, verified 27/27) with its
+harvested `MISSION.CFG` gives, per AF_KILL package, the RNG state at the
+package-loop entry and the support outcome:
+
+| id | target | escort? | rng state |
+|---|---|---|---|
+| 712 Vaernes | yes (4) | 0x48e47685 | 713/714 no | 0xa2516329, 0x15c867d1 |
+| 717 Orland | no WW (stock: last 2 TORNADOs -> strike) | 0x9b8c9070 |
+| 720 Bodo | yes (2 F22) | 0x6c5ab3eb |
+| 731 Kristiansand | yes | 0xcf247307 | 732 no | 0xedbb23c2 |
+| 733/734/735 Rygge | yes/yes/yes | 0x561ba3b9, 0x7a3fecf5, 0x38bfa78d |
+
+Every escort package has an ODD state (6/6); non-escorts are mixed (5 odd, 4
+even). Fisher exact p ~ 0.09 on 15 samples: suggestive, not a rule. No
+mod-3/4/5/6 residue and no 1-4 step draw parity separates cleanly either.
+
+Draws consumed per package (our RNG stepping, A208 method): steady 7-8, with
+spikes 45 (pkg 720: first HARRIER strike + first F22 escort), 142 (pkg 730:
+first F117A strike), 70/38 (pkgs 735/736: last Rygge, first Oppdal), 10-20 at
+other first-use transitions. Spikes align with first-use setup work, not with
+the support choice itself - so draw COUNT does not decide support.
+
+Status: the decision draw (if any) is still unmapped. The test that decides it
+needs one more run: same logging, different seed, then check the odd-necessary
+condition and search a separator on the combined ~30 samples. If a separator
+survives both runs, implement it under the parity gate; if not, the remaining
+candidate is RNG-derived upstream state (element strengths, request entries),
+not a direct draw.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
