@@ -7743,6 +7743,38 @@ RNG calls the package loop (or its callers) make per mission and how the draw
 maps to WW vs ESCORT. Next: locate the game's RNG state and log it per 0xBCD2D
 hit; the two runs with different seeds then give the mapping directly.
 
+### A207. The game's RNG, found and matched; the composition region is draw-free
+
+The reference image's RNG is at `0xA296B`, and it is our `CampaignRng`
+algorithm exactly: `ax=[0xA295E]+[0xA295C]`, `dx+=ax+carry`, store back, reset
+the dword at `ds:0x0A295C` to `0x31415926` when both halves are zero. (The
+`0xB2458` address in the header comment is the aux image; the reference image
+holds state at `ds:0x0A295C` - header updated.) The 15-bit wrapper is at
+`0x9AD40` (`and eax,0xffff; sar eax,1`) with 79 call sites; `srand` is never
+called, so the game seeds once at boot and everything shares one stream.
+
+Draws mapped against the composition path:
+
+* The table fillers (`0x4EE76` loop, rewrite `0x4EF8E`, selector) contain NO
+  rand calls - deterministic given inputs. So the per-run variation does NOT
+  enter through the tables.
+* `0xAEFD8` (the `rand % 3` kind draw) and the `0xAE5xx` cluster
+  (`rand%3`, `rand%0x168`, `rand%0x2E/0x2D` into `0x41CFE*-` seed words) are
+  mission-kind/clock words, not per-package support draws.
+* `0xBC589` (`rand % bl`, bl = flight count) sits in the appender loop and
+  stores the remainder at flight+0x70 - route jitter, still to confirm it is
+  not read back by a support decision.
+* `0x4C58E`+ cluster writes coordinates (`+0x800`, `+10000`, `-0x4000` style
+  offsets) - position draws, not support.
+
+So the WW-vs-ESCORT draw, if it is a draw at all, is one of a finite listed set
+- and the no-draws-in-tables finding constrains it to the request/appender side
+or to draw-order effects of the single shared stream. Next: log the RNG state
+dword per 0xBCD2D hit across two seeds (the guest logger already carries
+arbitrary addresses via its ds:[ecx] dump only - extend it once to dump a fixed
+global, or sample via breakpoint) and correlate state deltas with the support
+column of package-loop-join.json.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime

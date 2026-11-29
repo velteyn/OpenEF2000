@@ -16,6 +16,12 @@ namespace ef {
 //! default is 0x31415926. A draw computes `high' = high + low`, then
 //! `low' = low + high' + carry`; an all-zero state is reset to 0x31415926.
 //! The game seeds it from the DOS date/time at startup.
+//!
+//! In the reference (DOS) image the same algorithm lives at 0xA296B with its
+//! state dword at ds:0x0A295C (low word first); both the update sequence and
+//! the all-zero reset to 0x31415926 match next() exactly. The rand() wrapper
+//! at 0x9AD40 (15-bit output) has 79 call sites; none is inside the
+//! composition-table region, which is draw-free.
 class CampaignRng {
 public:
     explicit CampaignRng(std::uint32_t seed = 0x31415926) { seed_state(seed); }
