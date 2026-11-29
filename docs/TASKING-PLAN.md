@@ -7892,6 +7892,31 @@ outcomes). What survives: F117A strike -> never supported (13/13), stock-outs
 Next: find the roster-type draw site (who fills MOB GB type per slot), then test
 whether support follows deterministically from (drawn composition, stock).
 
+### A213. Element-array users mapped; roster draw confirmed at row level (corrected)
+
+All 72 `imul reg,0x15` (element-array stride) sites mapped. Only one has a
+rand call within +/-150 bytes: `0x4C6B3`, and it parses a count with `atoi`
+from a `+0x3F` text field first - it is the cfg-text/coordinate path of A164,
+not the roster draw. Two composition-relevant users decoded instead:
+
+* `0x4E5F4`: walks a site's element array (`[eax+0x2c]`, count at
+  `[eax+0x2a]`), skips kinds FF/FE, looks each kind up in the pointer table
+  `0x130BA8` and string-compares via `0xA2730`; on match stores the index to
+  `0x1A31F3`. Called from the triple (`0x4E484`) - i.e. the composition input
+  preparation matches site elements against wanted kinds by name.
+* `0xBF4D6`: indexes a 0x15-stride array by the flight's ROLE from `0x1A3471`
+  (`imul edi,esi,0x15`), i.e. role-indexed element access downstream of the
+  role assignment.
+
+Row-level proof redone with correct parsing (the earlier pass mis-split
+multi-word names): across 2497 shared roster ids, only ~33% keep their scenario
+type in each run (C==R 816, C==S 778, R==S 784). Same slots, same strength
+field, different types - the game draws the unit type per roster slot, with
+same-category substitution (RAPIER/PATRIOT_1/M_163_VULCAN/BEDFORD_1 mix).
+
+Still open: which code stores the drawn type into the row (the .ssd
+interpreter output stage remains the prime suspect from A182).
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
