@@ -7775,6 +7775,27 @@ arbitrary addresses via its ds:[ecx] dump only - extend it once to dump a fixed
 global, or sample via breakpoint) and correlate state deltas with the support
 column of package-loop-join.json.
 
+### A208. The game's live RNG is our CampaignRng, draw for draw
+
+Single-site guest-logger run at `0xBCD2D` on the reference state, now also
+dumping the RNG dword (`ds:0x0A295C`) per hit. 27 consecutive hits, all states
+distinct. Stepping OUR `CampaignRng::next()` from each hit's state reaches the
+next hit's state every single time: **26/26**. The live generator and our
+clean-room RNG are the identical algorithm on identical state evolution.
+
+Draws consumed between consecutive package hits (our steps to get from one
+logged state to the next): mostly 7-8, with spikes of 45, 16, 12, 10, 20, 142,
+70, 38 at specific transitions. `0xBCD2D` fires once per strike package (27
+hits ~= the strike set), so these counts are per-package draw consumption
+including route/element work - not yet attributed to individual draws.
+
+Two consequences: (a) the seed-to-stream mapping is fully reproducible in our
+tree - no emulation needed to replay draws; (b) the remaining question is
+purely which draw sites feed the support choice versus route/element noise.
+Next: attribute the spikes (batch trace around them, or watch which 0x9AD40
+callers fire per package), then correlate draw values with the WW-vs-ESCORT
+column of package-loop-join.json across two seeds.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
