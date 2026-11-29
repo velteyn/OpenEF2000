@@ -7873,6 +7873,25 @@ That reframes the mechanism. Verified this turn:
   time. The MOB GB roster writer - which draws the per-run ground composition -
   is the next target, and it rejoins A182's open `.ssd` interpreter question.
 
+### A212. Roster slots are fixed, unit types are drawn: row-level proof
+
+Comparing `MOB GB` rows at Bodo field-by-field across the reference and a fresh
+run: identical roster indices (4172, 4173, 4175, 4176, ...), identical strength
+fields (all `100`), but different unit types in the same slots (ref slot 4172 =
+SA_11 with marker 29, fresh slot 4172 = ZSU_23_4_SHILKA with marker 28). 6 of 24
+rows identical, 18 differ by type. So the game draws the unit TYPE per roster
+slot during generation; strengths stay fixed.
+
+That reframes A211's conclusion: the per-run support variation enters through
+the drawn ground-type mix, and no draw at decision time is needed to explain it.
+Single-field rules are all dead - ZSU>=T fails on Orland-dropped2 (ZSU=0, WW on
+all five) vs Bodo-dropped2 (ZSU=2, no WW); SA_11 inverts the wrong way (Bodo-ref
+8 with no WW vs Bodo-seed 4 with WW); mobAAA totals cross over (12 -> both
+outcomes). What survives: F117A strike -> never supported (13/13), stock-outs
+-> no WW, Russian packages always WW, and the escort tail-of-block sizing.
+Next: find the roster-type draw site (who fills MOB GB type per slot), then test
+whether support follows deterministically from (drawn composition, stock).
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
