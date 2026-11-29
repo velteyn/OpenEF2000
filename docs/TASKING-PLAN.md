@@ -7827,6 +7827,30 @@ survives both runs, implement it under the parity gate; if not, the remaining
 candidate is RNG-derived upstream state (element strengths, request entries),
 not a direct draw.
 
+### A210. Full support table across four runs kills ZSU-gating; F117A-never-supported holds 13/13
+
+A fixed mission parser (flush at MISSION, not at ATTACK_PATTERN) gives every
+flight of every AF_KILL package in four runs (reference, seed-A fresh,
+seed-B fresh, dropped, dropped2 - saved as support-vs-zsu.json):
+
+* ZSU-gating is refuted decisively, within single runs: Orland-dropped2 has
+  ZSU=0 and flies WW on all five packages, while Bodo-dropped2 (same run) has
+  ZSU=2 and flies none; Bodo-ref (ZSU=0) none vs Bodo-seed2 (ZSU=7) all-WW.
+  No static ground-composition field separates WW from no-WW.
+* F117A strike -> never any support, 13/13 (3 AF_KILL: dropped 25/669,
+  dropped2 701; ~10 INTERD: Ruyrvik/Malm/Trofors/etc., all lone 2-ship).
+  Candidate type rule, the only hard one found.
+* WW absent with full pools is always accompanied by a full-pool
+  contradiction elsewhere (dropped2-23 Bodo 2xHARRIER alone with everything
+  available vs seed2-728 same strike with WW), so presence is not stock.
+* The survivors: per-(run, target) variation with no static separator, i.e.
+  a draw (A189/A206/A209 stand). Two-seed separator search on RNG state
+  (28 combined AF_KILL samples, pre-specified mod/residue forms): none
+  perfect; odd-necessity fails on run 2 (escort on even states).
+* Escort tail-of-block sizing (A187/A188) and WW size caps (A110: 2 NATO /
+  4 Russian) are untouched by all of the above and remain the implementable
+  parts.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
