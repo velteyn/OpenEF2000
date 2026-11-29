@@ -7608,6 +7608,35 @@ Next: read one frame up from `0xBC4D2` (stack-window code-offset scan, proven
 in the serializer probe) at a strike hit, to name the caller that chooses
 WW vs ESCORT; the mission record (EDX) and its inputs are all present there.
 
+### A202. One frame up: the WW-vs-ESCORT caller chain, named
+
+Breaking at the mission count store `0xBC4D2` and dumping the 256-byte stack
+window at kind-6/7/10 hits gives a stable caller chain (14 strike frames,
+verified return addresses - each preceded by `E8`):
+
+```
+0xBC464 (mission builder: EDX = fresh record, kind/base/id set)
+  <- 0xBCD32 via call 0xBCD2D  (per-package loop: push x8 args, call builder)
+  <- 0xBCDBA via call 0xBCBCC  (per-mission loop, EDX = mission id)
+  <- 0xBA7AE via call 0xBCD6C  (8 stack args + ebp/esi/edi)
+  <- 0xAF788 via call 0xBA620  (area walk: pushes 0x135408..0x135438 tables)
+```
+
+Two details locate the decision precisely:
+
+* `0xBA7AE` (the first instruction after `call 0xBCD6C`) is
+  `cmp WORD PTR [esp+4], 0x2` with a `jne` split - a constant-2 test on the
+  caller's second stack argument, exactly the shape of a WW-vs-ESCORT (or
+  pass-selector) branch, one frame above the package loop.
+* `0xAF783: call 0xBA620` passes the full mission/area table block
+  (`0x135408`, `0x13540C`, `0x135410`, `0x135414`, `0x135420`, `0x135428`,
+  `0x135430`, `0x135438`) - the area walk of A163, now with its callee named.
+
+Next: break at `0xBA7AE`, read `[esp+4]` and the eight args handed to `0xBCD6C`
+per strike mission, and correlate with the WW-vs-ESCORT outcome in the
+reference and the harvested live run. That is one run, one site, known
+registers - the decision frame this goal has chased since A162.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
