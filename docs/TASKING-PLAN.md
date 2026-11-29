@@ -7690,6 +7690,35 @@ the reference trace from A187). Next: decode the 7 ecx structs (32-byte dumps
 already in the log) and re-run with CAMPAIGN.CG preserved, then implement the
 presence rule + tail-of-block sizing and require >19/28 and >25/28.
 
+### A205. ECX is a per-base heap context keyed (side, base); stock tables next
+
+Joining the 0xBCD2D log (ret = mission id) against this run's own MISSION.CFG
+pairs every package with its site struct and ECX table (29/29). ECX values map
+1:1 onto bases that fly strikes in this run:
+
+| ECX | bases | side |
+|---|---|---|
+| 0x01875190 | 2 | NATO |
+| 0x01875288 | 3 | NATO |
+| 0x01875478 | 5 | NATO |
+| 0x01875570 | 6 | Russian |
+| 0x01a3a948 | 8 | Russian |
+| 0x01a3b2b8 | 9 | Russian |
+| 0x01a3d778 | 12 | Russian |
+
+ECX+8 encodes `(side << 16) | (base * 0x100)` (base 12 -> `0x0c00`, Russian ->
+high `0x0001`). The leading dwords are heap links (zero in the static image),
+so the tables are per-base heap contexts - almost certainly the remaining-stock
++ queue the package loop draws from. Orland's mid-site ECX switch was a BASE
+switch (2 -> 3), not type exhaustion: same target struck from another base.
+
+Escort presence in this run still varies within identical (site, ECX): Vaernes
+3rd only, Bodo 2nd only (F22), Rygge all, Kristiansand 1st only - while
+Rygge/Kristiansand match the reference exactly and Vaernes/Bodo differ only in
+escort placement. Next: dump the ECX structs live (64 bytes at the 0xBCD2D hit)
+and pair the fields with the base's remaining stock; that table is the last
+undecoded input.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
