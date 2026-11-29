@@ -7719,6 +7719,30 @@ escort placement. Next: dump the ECX structs live (64 bytes at the 0xBCD2D hit)
 and pair the fields with the base's remaining stock; that table is the last
 undecoded input.
 
+### A206. Per-mission package loop confirmed on reference state; support is draw-driven
+
+Guest-logger run at `0xBCD2D` during a reference-state generation: 27 hits,
+and `ret` joins 27/27 with that run's own `MISSION.CFG` (harvested as
+`20261129-074801`). Each hit carries the mission id, the site struct, and the
+per-base table - the package loop's full input per mission:
+
+* Vaernes b2: `4+2W+4E` / `4+2W` / `4+2W` (escort on the FIRST package)
+* Bodo b5: `4+2W` / `4+2W+2F22E` / `4 HARRIER+2W` (WW on every package)
+* Rygge b6: `6+4W+4E` / `6+4W+4SU34E` / `6SU34+2SU35W+1SU34E`
+* Kristiansand b8: `6+4W+4E` / `2+2W` (matches the reference exactly)
+
+Same scenario state as the reference capture, different clock seed - and Bodo
+flies WWs here where the reference flies none, while the escort moves from the
+last Vaernes package (reference) to the first (here). That is definitive: the
+WW-vs-ESCORT choice varies with the per-run seed, not with any world field.
+A189 stands, now on identical state rather than merely identical scenario.
+
+The joined rows (id, side, role, base, target, site, table, flights) are saved
+as `package-loop-join.json`. The remaining unknown is the draw itself: which
+RNG calls the package loop (or its callers) make per mission and how the draw
+maps to WW vs ESCORT. Next: locate the game's RNG state and log it per 0xBCD2D
+hit; the two runs with different seeds then give the mapping directly.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
