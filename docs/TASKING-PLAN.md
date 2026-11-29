@@ -7661,6 +7661,35 @@ table/divisor in ECX), and the per-package loop with `call 0xBC464` lives at
 `0xBCD2D`: per-package hits carrying `eax` (mission), `ecx` (= ebp, the
 divisor), `edx`, `ebx=0` - the divisor-per-package sample A176/A181 need.
 
+### A204. The package loop logs per mission: ret IS the mission id (29/29 join)
+
+Single-site guest-logger run at `0xBCD2D` (the `call 0xBC464` package loop),
+verified generation, 29 sequential hits. Joining the log's `ret` field against
+this run's own harvested `MISSION.CFG` matches **29/29**: ret 715-743 are the
+mission ids, in build order. Per hit:
+
+* `EDX` = site struct (same addresses as the A177 loose-count probe).
+* `ECX` = `EBP` = one of 7 table pointers; `EAX`/`ESI` constant, `EBX` = 0.
+* One mid-site switch observed: Orland hits `...190, ...190` then `...288`
+  exactly when the strike type changes TORNADO -> EFA (type exhaustion).
+
+So ECX is a per-(site, current-type) stock table, not a numeric divisor - the
+divisor hypothesis is dead; A176's frame-walk reading (arg4 = table pointer)
+was right. Escort presence varies *within* identical (site, ecx): Vaernes gets
+it only on package 3 of 3, Bodo only on 2 of 3 (on F22, a type the strike did
+not use), Rygge on all 3, Kristiansand only on 1 of 2 - so presence is
+stock/position-driven, and the escort's type is independent (F22 escort off an
+EFA strike, confirmed live as in A167).
+
+WW sizes observed live: 2 NATO / 4 Russian (A110 holds). Strike sizes in this
+run: 4,4,3 / 4,2,4 / 4,4,4 / 6,2 / 6,6,6.
+
+Runs harvested: `fresh-20261129-logged/MISSION.CFG` (this run; its CAMPAIGN.CG
+was overwritten by the pre-hygiene restore before harvesting - pairing uses
+the reference trace from A187). Next: decode the 7 ecx structs (32-byte dumps
+already in the log) and re-run with CAMPAIGN.CG preserved, then implement the
+presence rule + tail-of-block sizing and require >19/28 and >25/28.
+
 ## B. Turn machinery
 
 - B1. Attrition and production between turns (needs a two-turn runtime
