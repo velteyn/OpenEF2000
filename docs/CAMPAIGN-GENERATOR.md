@@ -597,14 +597,21 @@ claim loop and the ship selector each draw from the same additive
 stream documented in §3.3; the per-package budget below was verified
 by chaining consecutive observed RNG states (`next`-step counts).
 
-*Draw budget per single-fetch package (measured, no exceptions in
-~30 packages):* one template coin flip, one conditional claim coin
-(see below), a fixed block of five draws inside the builder's
-sub-routines, and one package draw — 7 or 8 draws total. The two
-validators, the claim loop, the flight builder proper and the ship
-selector draw nothing on the pass path (each verified zero by
-state-chaining across its entry and exit). Failed template searches
-(each extra fetch) add exactly one draw: the fetch's coin flip.
+*Draw budgets per plane mission (measured, 228 missions, nx-verified,
+no exceptions except one 141-draw gap above the 100-step chaining cap,
+confirmed via the anchored gaps):* INTC 0 draws (26 missions); CAP 4
+draws (162 missions); support 2 draws (3 missions), 3 draws (6 missions),
+5 draws (2 missions) across AWACS/REFUELLER/JSTARS/KILLs (12 missions,
+11 internal gaps); strikes 7 or 8 draws for 20 single-fetch packages
+plus 45, 16, 12, 10, 20, 141, 70, 38 for 8 multi-fetch packages (28
+strikes total; gaps match the anchored 27-gap table). Per single-fetch
+strike package the 7/8 are: one conditional claim coin (see below),
+a fixed block of five draws inside the builder's sub-routines, one
+template coin flip, and one package draw. The two validators, the claim
+loop, the flight builder proper and the ship selector draw nothing on
+the pass path (each verified zero by state-chaining across its entry
+and exit). Failed template searches (each extra fetch) add exactly one
+draw: the fetch's coin flip.
 
 *RNG seeding (refines §3.3):* the seed is written once at generation
 start from the DOS clock; two instrumented runs captured the write
@@ -910,7 +917,10 @@ of the format:
    advance the stream.
 4. **First ground roster (`0xbd96c`).** One unit-size draw per area (for
    random classes), then one type draw and one per-unit draw per group. Its
-   output is discarded but its draws advance the stream.
+   output is discarded but its draws advance the stream. Turn 0 rebuilds
+   both rosters even when a previous state is loaded for replay (measured:
+   identical 28 CALL states and 28/28 strike missions with install vs
+   capture previous, same seed); later turns carry the previous roster.
 5. **Side/victory evaluation (`0xbe900`/`0xbe968`/`0xbe7c4`).** One draw per
    side — nine in the shipped campaign.
 6. **Second ground roster (`0xbd96c`).** The same sequence again; this is the
