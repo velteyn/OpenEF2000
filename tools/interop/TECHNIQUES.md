@@ -178,3 +178,9 @@ Practical notes: pinning the guest clock also fixes the seed, but menu
 navigation jitter moves the seed by seconds; overriding the state word
 removes all timing sensitivity. Always read back a write. Always harvest
 both runs' outputs before restoring the install.
+
+Completion detection for logging runs: a flat log does not mean a stuck
+run (generation finishes fast without polling breakpoints in the loop);
+gate completion on the game reaching its post-generation screen via
+screenshot, not on log growth alone. Menu-idle phases draw nothing,
+so a flat log after boot only proves the menu is static.
