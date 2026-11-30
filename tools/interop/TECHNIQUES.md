@@ -131,3 +131,40 @@ holdout agrees. Never ship a fitted substitute for an undecoded input.
   a named sub-task with its own budget instead of more single steps.
 * Never implement from a half-decoded pipeline; never fit what must be
   decoded.
+
+## Controlled experiments: seed override + fault injection (validated)
+
+Correlations across runs cannot prove a decision rule (draws and pools
+covary). The controlled alternative, validated end to end:
+
+1. **Fix the seed.** Break at the generator's seed setter (the single
+   write of the RNG state at generation start), read back the clock
+   value, and overwrite the state word with a chosen seed via
+   `memory.write` (CAS with `expected_sha256` where the tool supports
+   it). Generation has no other seed source, so the run is fully
+   determined by the override.
+2. **Verify determinism.** The first observed RNG state must lie on the
+   forward chain from the override seed, and a repeated run must
+   reproduce the output files byte for byte (it does).
+3. **Intervene once.** Baseline run and treatment run share the seed.
+   In the treatment run, stop at the decision point, record the full
+   input state (pools, gate globals, template, draw), change exactly
+   one variable with `memory.write`, and continue. The write itself
+   advances no draws, so any outcome difference with identical
+   template/draw/context is causal, not correlational.
+4. **Expect cascades.** Changing a pool changes later scan lengths,
+   which realigns all downstream draws. The first diverging package is
+   the clean causal sample (same template, same draw, different
+   outcome); everything after it is cascade, which is normal and still
+   attributable to the intervention.
+
+Proven use: depleting one airframe pool (22->30 of 38 used) at the first
+base package flipped exactly that package from the full variant to the
+reduced variant under identical template, draw and pool total - the
+remaining-gated variant rule, causally confirmed - with downstream
+cascade as predicted.
+
+Practical notes: pinning the guest clock also fixes the seed, but menu
+navigation jitter moves the seed by seconds; overriding the state word
+removes all timing sensitivity. Always read back a write. Always harvest
+both runs' outputs before restoring the install.
