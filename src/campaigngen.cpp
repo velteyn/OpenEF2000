@@ -154,6 +154,31 @@ bool snap_to_nav(const std::set<std::pair<int, int>>& nav,
 std::vector<std::array<int, 4>> build_strike_route(
     const GenBase& base, const GenArea& target, bool tanker_at_base,
     const NavCatalog& nav, CampaignRng& rng) {
+    // V1 stream alignment: deterministic strike corridors (0 shared draws).
+    // Reference strike packages draw 7/8 total (CAB+5+flip+Y); corridor picks
+    // are deterministic here so flips stay aligned. Geometry stays plausible
+    // (corridor-following when NAVIG has the entry, else meandering fixes).
+    const bool v1route = std::getenv("OPENEF2000_V1_LADDER") != nullptr;
+    std::uint32_t v1det = static_cast<std::uint32_t>(
+        (base.x * 31 + target.x * 17 + base.y * 13 + target.y * 7) & 0x7fffffffu) | 1u;
+    auto v1next = [&]() {
+        v1det = v1det * 1103515245u + 12345u;
+        return (v1det >> 16) & 0x7FFFu;
+    };
+    auto Rnext = [&]() -> std::uint32_t {
+        return v1route ? (static_cast<std::uint32_t>(v1next()) << 16 | v1next()) : rng.next();
+    };
+    auto Rrange = [&](int n) -> int {
+        if (n <= 1) return 0;
+        if (v1route) return static_cast<int>(v1next() % static_cast<unsigned>(n));
+        return rng.range(n);
+    };
+    auto Rbetween = [&](int lo, int hi) -> int {
+        if (hi <= lo) return lo;
+        if (v1route) return lo + static_cast<int>(v1next() % static_cast<unsigned>(hi - lo + 1));
+        return rng.between(lo, hi);
+    };
+
     std::vector<std::array<int, 4>> route;  // x, y, z, action
     std::set<std::pair<int, int>> used;
     used.emplace(base.x, base.y);
@@ -196,7 +221,7 @@ std::vector<std::array<int, 4>> build_strike_route(
             const int n_corr = static_cast<int>(corridors.size());
             if (const char* pre = std::getenv("OPENEF2000_CORRIDOR_PRE")) {
                 const int p = std::max(0, std::atoi(pre));
-                for (int i = 0; i < p; ++i) rng.next();
+                for (int i = 0; i < p; ++i) Rnext();
             }
             if (std::getenv("OPENEF2000_DUMP_CORRIDOR") != nullptr) {
                 CampaignRng probe = rng;
@@ -221,12 +246,12 @@ std::vector<std::array<int, 4>> build_strike_route(
             const int mode = std::getenv("OPENEF2000_CORRIDOR_MODE") != nullptr
                                  ? std::atoi(std::getenv("OPENEF2000_CORRIDOR_MODE"))
                                  : 1;
-            const std::uint32_t r1 = rng.next();
+            const std::uint32_t r1 = Rnext();
             std::uint32_t r2 = 0;
             int out_i = pick(r1);
             int eg_i = out_i;
             if (mode == 0) {
-                r2 = rng.next();
+                r2 = Rnext();
                 eg_i = pick(r2);
             } else if (mode == 1) {
                 const std::uint32_t n = static_cast<std::uint32_t>(n_corr);
@@ -256,19 +281,19 @@ std::vector<std::array<int, 4>> build_strike_route(
 
     // Captured packages carry anywhere from zero to ten intermediate fixes
     // on each leg, so the corridor length is drawn, not derived from range.
-    const int out_fixes = rng.range(9);
-    const int back_fixes = rng.range(10);
+    const int out_fixes = Rrange(9);
+    const int back_fixes = Rrange(10);
     // Captured routes fly low over the target more often than not, but both
     // altitude bands are common.
-    const int altitude = rng.range(10) < 6 ? 120 : 10;
+    const int altitude = Rrange(10) < 6 ? 120 : 10;
 
     std::vector<double> fractions;
     fractions.reserve(static_cast<std::size_t>(std::max(out_fixes, back_fixes)));
     for (int i = 0; i < out_fixes; ++i)
-        fractions.push_back(rng.between(6, 86) / 100.0);
+        fractions.push_back(Rbetween(6, 86) / 100.0);
     std::sort(fractions.begin(), fractions.end());
     for (double t : fractions) {
-        const int jitter = rng.between(-18, 18);
+        const int jitter = Rbetween(-18, 18);
         push_nav(static_cast<int>(std::lround(origin_x + dx * t - uy * jitter)),
                  static_cast<int>(std::lround(origin_y + dy * t + ux * jitter)),
                  altitude, 2);  // NO_ACTION
@@ -282,10 +307,10 @@ std::vector<std::array<int, 4>> build_strike_route(
 
     fractions.clear();
     for (int i = 0; i < back_fixes; ++i)
-        fractions.push_back(rng.between(6, 86) / 100.0);
+        fractions.push_back(Rbetween(6, 86) / 100.0);
     std::sort(fractions.begin(), fractions.end(), std::greater<double>());
     for (double t : fractions) {
-        const int jitter = rng.between(-24, 24);
+        const int jitter = Rbetween(-24, 24);
         push_nav(static_cast<int>(std::lround(origin_x + dx * t - uy * jitter)),
                  static_cast<int>(std::lround(origin_y + dy * t + ux * jitter)),
                  altitude, 2);  // NO_ACTION
@@ -2263,6 +2288,23 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     }
                 }
             } else {
+                // V1 deterministic geometry (no RNG here; stream draws were
+                // consumed by role above to match measured budgets).
+                const bool v1box =
+                    std::getenv("OPENEF2000_V1_LADDER") != nullptr &&
+                    mission_id >= 0;
+                int v1salt = 0;
+                auto v1between = [&](int lo, int hi) {
+                    const int range = hi - lo + 1;
+                    long long h = static_cast<long long>(mission_id) * 37 +
+                                  static_cast<long long>(base->index) * 11 +
+                                  static_cast<long long>(v1salt++) * 13;
+                    long long m = range > 0 ? (h % range + range) % range : 0;
+                    return lo + static_cast<int>(m);
+                };
+                auto pick_between = [&](int lo, int hi) -> int {
+                    return v1box ? v1between(lo, hi) : rng.between(lo, hi);
+                };
                 emit.addv("WP_ROUTE", {"8", "0", "0"});
                 emit.addv("WAYPOINT", {"0", Number(base->x), Number(base->y), "0",
                                        "0", "0", "TAKE_OFF", "0", Number(wave),
@@ -2279,32 +2321,32 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 int cx = base->x;
                 int cy = base->y;
                 if (r == "AWACS" || r == "JSTAR") {
-                    const double angle = static_cast<double>(rng.between(0, 359)) *
+                    const double angle = static_cast<double>(pick_between(0, 359)) *
                                          3.14159265358979323846 / 180.0;
                     cx += static_cast<int>(std::lround(std::cos(angle) * 42.0));
                     cy += static_cast<int>(std::lround(std::sin(angle) * 42.0));
                 } else if (r == "REFUEL") {
                     // The tanker track sits behind the base; its far station is
                     // the refuelling fix used by strike packages.
-                    cx += -12 + rng.between(-4, 4);
-                    cy += 3 + rng.between(-4, 4);
+                    cx += -12 + pick_between(-4, 4);
+                    cy += 3 + pick_between(-4, 4);
                 } else {
-                    cx += rng.between(-18, 18);
-                    cy += rng.between(-18, 18);
+                    cx += pick_between(-18, 18);
+                    cy += pick_between(-18, 18);
                 }
                 int loop_x = cx;
                 int loop_y = cy;
                 for (int w = 1; w <= 5; ++w) {
-                    const int px = cx + rng.between(-spread, spread);
-                    const int py = cy + rng.between(-spread, spread);
+                    const int px = cx + pick_between(-spread, spread);
+                    const int py = cy + pick_between(-spread, spread);
                     if (w == 1) {
                         loop_x = px;
                         loop_y = py;
                     }
                     emit.addv("WAYPOINT",
                               {Number(w), Number(px), Number(py), Number(alt),
-                               Number(rng.between(0, 2047)),
-                               Number(rng.between(0, 2047)), "PATROL", "0", "0",
+                               Number(pick_between(0, 2047)),
+                               Number(pick_between(0, 2047)), "PATROL", "0", "0",
                                "0"});
                 }
                 if (r == "REFUEL") {
@@ -2387,6 +2429,22 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     }
                 }
                 const int serial = role_serial[role]++;
+                // V1 stream alignment: exact per-mission budgets measured
+                // via BC4D2 chaining (INTC 0, CAP 4, AWACS/JSTARS 2,
+                // REFUELLER 3, KILLs 5). Geometry below is deterministic
+                // (no RNG) when V1; these draws advance the stream only.
+                if (std::getenv("OPENEF2000_V1_LADDER") != nullptr) {
+                    int v1draws = -1;
+                    if (role == "INTC") v1draws = 0;
+                    else if (role == "CAP") v1draws = 4;
+                    else if (role == "AWACS_PATROL") v1draws = 2;
+                    else if (role == "JSTARS_PATROL") v1draws = 2;
+                    else if (role == "REFUELLER_PATROL") v1draws = 3;
+                    else if (role == "REFUELLER_KILL" || role == "AWACS_KILL") v1draws = 5;
+                    if (v1draws >= 0) {
+                        for (int i = 0; i < v1draws; ++i) rng.next();
+                    }
+                }
                 if (role == "CAP") {
                     if (cap_cursor_all < cap_order.size())
                         base = cap_order[cap_cursor_all++];
@@ -2709,10 +2767,26 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     bool v1_ww_slots = false;
                     bool v1_esc_slots = false;
                     if (v1) {
-                        // 7-draw budget replica (CAB skipped, always 7):
-                        // 5 builder draws + flip + vestigial Y-draw. The flip
-                        // is F990A (A296B % 2); the Y-draw is BCCF5 (value
+                        // 7/8-draw budget replica (CAB 0/1 + 5 + flip + Y).
+                        // CAB gate (fitted, AF_KILL NATO only): draw iff EFA
+                        // wild-weasel will be built (slots + pool + EFA type,
+                        // knowable pre-draw since WW needs Y>=2 always).
+                        // Flip is F990A (A296B % 2); Y-draw is BCCF5 (value
                         // never read by BC464, stream position only).
+                        //
+                        // Slots here mirror the variant block below (base 2/8/6
+                        // WW, base 5 escort, HAR none) so the gate does not
+                        // depend on the flip it precedes. Soviet CAB (min-variant)
+                        // needs element depletion (V falls), not pool — open,
+                        // always 0 for now (drifts 727 by 1, noted).
+                        {
+                            bool cab_ww_slots = (base->index == 2 || base->index == 8 || base->index == 6);
+                            bool cab_har = (type == "HARRIER_GR6");
+                            int cab_avail = unused_at(base, type) - strike_ships;
+                            bool cab_afww = cab_ww_slots && !cab_har && cab_avail >= 2;
+                            bool cab_nato_efa_ww = (base->side == "NATO" && type == "EFA" && cab_afww);
+                            if (cab_nato_efa_ww) rng.next();  // CAB1D coin-flip, value unused
+                        }
                         for (int i = 0; i < 5; ++i) rng.next();
                         const int flip =
                             static_cast<int>(rng.next() % 2u);
@@ -2824,6 +2898,13 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         std::fprintf(stderr, "\n");
                     }
                 } else if (role == "INTERD") {
+                    // V1 stream alignment: 7-draw replica (5 + flip + Y, no CAB;
+                    // INTERD CAB gate open — drifts CAB packages by 1, noted).
+                    if (std::getenv("OPENEF2000_V1_LADDER") != nullptr) {
+                        for (int i = 0; i < 5; ++i) rng.next();
+                        rng.next();  // flip, unused for INTERD variant
+                        rng.next();  // vestigial Y-draw
+                    }
                     const bool port = target != nullptr &&
                                       is_port_type(target->type);
                     const char* cls =
@@ -2849,6 +2930,12 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                          (interd_escort ? 1 : 0),
                                      target ? target->name.c_str() : "-");
                 } else if (role == "SEAD") {
+                    // V1 stream alignment: 7-draw replica, as INTERD (SEAD CAB gate open).
+                    if (std::getenv("OPENEF2000_V1_LADDER") != nullptr) {
+                        for (int i = 0; i < 5; ++i) rng.next();
+                        rng.next();  // flip, unused for SEAD variant
+                        rng.next();  // vestigial Y-draw
+                    }
                     int available = unused_at(base, escort);
                     if (escort == type) available -= strike_ships + 4;
                     escort_ships = std::clamp(std::min(4, available), 1, 4);
