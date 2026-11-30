@@ -2679,6 +2679,15 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 }
                 const std::string escort = choose_flight_type(base, "ESCORT");
 
+                // V1: commit the flown (halved) size for small pools so the
+                // ledger matches the capture's tail (TORNADO 2-ship strikes
+                // commit 2, not 4). Without this the Rygge tail over-commits
+                // and pushes id711 off the base. Gated with the ladder.
+                if (std::getenv("OPENEF2000_V1_LADDER") != nullptr &&
+                    strike_role && role == "AF_KILL") {
+                    strike_ships = half_for_pool(base, type, strike_ships);
+                }
+
                 // Extra flights are only flown when the airfield still holds
                 // the aircraft for them, and an escort takes whatever is left
                 // (the capture mixes 4-, 3-, 2- and 1-ship escorts).
@@ -2690,6 +2699,50 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 std::string af_escort = escort;
                 int ww_ships = 2;
                 if (role == "AF_KILL") {
+                    // V1 pool-gated variant ladder (gated by
+                    // OPENEF2000_V1_LADDER): per-base slots (WW vs escort)
+                    // from the fitted template search, Y from the fetch flip,
+                    // claim against remaining pools. Single-fetch only; the
+                    // multi-fetch scan (714/730) stays open (v2).
+                    bool v1 = std::getenv("OPENEF2000_V1_LADDER") != nullptr;
+                    int v1_Y = 2;
+                    bool v1_ww_slots = false;
+                    bool v1_esc_slots = false;
+                    if (v1) {
+                        // 7-draw budget replica (CAB skipped, always 7):
+                        // 5 builder draws + flip + vestigial Y-draw. The flip
+                        // is F990A (A296B % 2); the Y-draw is BCCF5 (value
+                        // never read by BC464, stream position only).
+                        for (int i = 0; i < 5; ++i) rng.next();
+                        const int flip =
+                            static_cast<int>(rng.next() % 2u);
+                        rng.next();  // vestigial Y-draw
+                        if (base->index == 6) {
+                            v1_Y = 3;  // b6 {(14,3)} only
+                        } else if (base->index == 5) {
+                            v1_Y = 2;  // Molde EFA escort templates
+                        } else {
+                            v1_Y = 2 + flip;  // Rygge/Orland Y=2/3
+                        }
+                        if (base->index == 2) {
+                            v1_ww_slots = true;
+                            v1_esc_slots = (v1_Y == 3);
+                        } else if (base->index == 5) {
+                            // Molde EFA: escort slots; HAR fallback: none.
+                            // Type is chosen below; slots refined after.
+                            v1_ww_slots = false;
+                            v1_esc_slots = true;
+                        } else if (base->index == 8) {
+                            v1_ww_slots = true;
+                            v1_esc_slots = (v1_Y == 3);
+                        } else if (base->index == 6) {
+                            v1_ww_slots = true;
+                            v1_esc_slots = true;
+                        } else {
+                            v1_ww_slots = true;
+                            v1_esc_slots = (v1_Y == 3);
+                        }
+                    }
                     // A110: the capture's wild-weasel flight is two ships for a
                     // western package and up to four for an eastern one, always
                     // limited by what the base still holds of the same type.
@@ -2722,6 +2775,45 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     af_extra = escort_ships > 0 &&
                                (req.side == std::string("RUSSIAN") ||
                                 serial % 4 == 3);
+                    if (v1) {
+                        // Pool-gated claim: WW iff WW slots and 2 airframes
+                        // past the strike; escort iff escort slots and 2
+                        // (tail sizing via available). HAR fallback carries
+                        // no support slots (strike-only).
+                        const bool har_fallback =
+                            (type == "HARRIER_GR6");
+                        bool want_ww = v1_ww_slots && !har_fallback;
+                        bool want_esc =
+                            v1_esc_slots && !har_fallback;
+                        // Molde EFA: escort slots (no WW) — already set.
+                        // Rygge/Orland/Vaernes: WW slots as above.
+                        int ww_avail = unused_at(base, type) - strike_ships;
+                        af_ww = want_ww && ww_avail >= 2;
+                        if (af_ww) {
+                            ww_ships = std::clamp(
+                                std::min(ww_cap, ww_avail), 0, 4);
+                            if (ww_ships < 2) af_ww = false;
+                        } else {
+                            af_ww = false;
+                        }
+                        // Escort type: keep the existing independent-type
+                        // selection (same-or-next with >=2), but gate
+                        // presence on slots + tail.
+                        af_extra = want_esc && escort_ships >= 2;
+                        // Escort size is the tail (already via available);
+                        // WW size already clamped above.
+                        if (std::getenv("OPENEF2000_DUMP_AFKILL") != nullptr) {
+                            std::fprintf(stderr,
+                                         "AFKV1\tbase%d\tY%d\twwslots%d\tescslots%d\t"
+                                         "wantww%d\twantesc%d\tafww%d\tafextra%d\t"
+                                         "ww%d\tesc%d\t%s\n",
+                                         base->index, v1_Y,
+                                         (int)v1_ww_slots, (int)v1_esc_slots,
+                                         (int)want_ww, (int)want_esc,
+                                         (int)af_ww, (int)af_extra, ww_ships,
+                                         escort_ships, type.c_str());
+                        }
+                    }
                     if (std::getenv("OPENEF2000_DUMP_AFKILL") != nullptr) {
                         std::fprintf(stderr, "AFK\t%s\tbase%d\t%s\tserial%d\tavail%d\tships%d\t",
                                      req.side, base->index, type.c_str(), serial,
