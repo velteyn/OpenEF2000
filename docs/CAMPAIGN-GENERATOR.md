@@ -580,6 +580,96 @@ some add an escort on top of the weasels. Measured against the capture the
 pattern counts are now 15 / 9 / 23 against 13 / 9 / 20; the remaining spread is
 the package policy, which the original also varies from turn to turn.
 
+### 5.3d Strike package construction: template, pool ledger, variant ladder (draft)
+
+*Status: draft. Mechanism decoded from six live generations with
+breakpoint traces joined to per-mission register, pool-table and
+request-block dumps (all single-fetch early packages; multi-fetch
+scans observed late only). Counts below are exact where stated;
+decision gates marked **open** still need a targeted run. This section
+explains the composition/member misses; it is not yet implemented.*
+
+The strike loop builds one package per iteration in this order: fetch a
+mission template, run two validators (both pass in every sample),
+claim airframes from the base pool, draw the package draw, call the
+flight builder, then call the ship selector. The template fetch, the
+claim loop and the ship selector each draw from the same additive
+stream documented in §3.3; the per-package budget below was verified
+by chaining consecutive observed RNG states (`next`-step counts).
+
+*Draw budget per single-fetch package (measured, no exceptions in
+~30 packages):* one template coin flip, one conditional claim coin
+(see below), a fixed block of five draws inside the builder's
+sub-routines, and one package draw — 7 or 8 draws total. The two
+validators, the claim loop, the flight builder proper and the ship
+selector draw nothing on the pass path (each verified zero by
+state-chaining across its entry and exit). Failed template searches
+(each extra fetch) add exactly one draw: the fetch's coin flip.
+
+*RNG seeding (refines §3.3):* the seed is written once at generation
+start from the DOS clock; two instrumented runs captured the write
+directly (first generation breakpoint after difficulty select). No
+re-seeding was observed during generation. A free-running guest clock
+drifts from wall time under unlimited cycles, so the seed is the guest
+clock reading, not host time; pinning the guest date/time pins the
+seed to the second (alignment gate).
+
+*Pool ledger (measured):* each strike base owns a heap context table.
+Word `+0x23` is the total remaining airframes and decrements by
+exactly the package's ship count. Six per-type used-counters were
+isolated by consumption-matching (signed-delta correlation err 0 over
+28 same-table consecutive pairs): `+0x88` EFA, `+0x8D` F22, `+0x8F`
+HARRIER, `+0x93` SU35, `+0x9A` TORNADO, `+0x9D` SU34. The counters are
+claim-inclusive at package entry (the claim phase runs before the
+builder call), so remaining type stock = init − (counter − this
+package's claim).
+
+*Per-type pool inits (fitted, medium confidence):* Vaernes EFA 38
+(counter saturates at 38 across three runs, fallbacks follow),
+Bodo EFA 12, TORNADO 10 (saturates; wild-weasel dropped exactly when
+remaining < 4), Kristiansand SU35 36 (saturates; min-variant at
+remaining 4). Open: Orland EFA (≥24 observed, never saturated),
+F22/HARRIER/SU34 inits (never saturated in samples), all Rygge pools.
+
+*Claim timing (measured for NATO types; open for Soviet escort):*
+strike, wild-weasel and escort consumption of EFA/TORNADO/HARRIER/F22/
+SU35 is visible in the counters at package entry (pre-build
+deduction). One systematic exception: a SU34 escort does not appear
+in the mission base's counter at entry (observed twice, Rygge);
+whether it deducts post-build or from another base's pool is open.
+
+*Template selection (decoded, gate details open):* each fetch computes
+a flight count `Y = 1 + base_term + flip`, where the flip is one RNG
+draw modulo 2 and `base_term` is 1 for NATO/bases 2,3,5,6 and 0 for
+base 8 (measured constant per base in all accepted templates). The
+ship cap `X` is the per-side maximum for that Y (NATO Y2→6, Y3→10;
+Soviet Y2→10, Y3→14); Y=1 templates were fetched but never accepted.
+The flip is gated on a nonzero template-class byte (always zero in
+single-fetch samples) and a global run-condition (assumed open;
+observed Y variation requires it). The full-template scan retries on
+claim failure (up to 138 fetches observed late-campaign); early
+packages accept the first fetch.
+
+*Variant ladder (fitted from ~40 samples, medium confidence):* within
+a fetched template the built variant is pool-gated on remaining
+primary-type stock. Measured rungs: full variant when remaining ≥
+cost (e.g. cost 10 for a 4+2+4 EFA package); an exact-fit reduced
+variant when remaining covers exactly the reduced cost (observed
+3+2+1 for remaining 6); type fallback when remaining < strike need
+(TORNADO for EFA bases, HARRIER for Bodo, SU34/SU35 interplay at
+Rygge); wild-weasel kept iff at least 2 of its type remain, else the
+package flies strike-only. Escort presence is emergent (an escort
+flight is built iff its claimed stock exists), not a separate dice
+roll — the escort draw is computed and passed to the builder but the
+builder never reads it (verified by argument-slot audit).
+
+*Open questions (need targeted runs, not fitting):*
+the claim-coin gate (a character-class gate on an unidentified kind
+byte; Soviet packages never draw it, NATO sometimes); the exact
+`[0x18]`/candidate/global-gate inputs per fetch; Bodo/Rygge pool
+inits; the SU34-escort deduction site; whether the reduced rung
+exists for Soviet templates (only full and min observed).
+
 ### 5.4 Victory and defeat
 
 The generator evaluates the war state before tasking and stops if the campaign
