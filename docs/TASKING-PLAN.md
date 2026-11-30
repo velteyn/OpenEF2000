@@ -7936,3 +7936,229 @@ interpreter output stage remains the prime suspect from A182).
 - Every claim is measured against a capture.
 - No original assets or decompiled code in the repository.
 - Update `WORKPLAN.md` as items land.
+
+### A214. Escort mechanism located: L2 role-0 skip-slot ⟺ escort (100%)
+
+Per the hackme technique (watch the write, not the read): execution
+breakpoints at the L2 loop's append/skip branches (`0xB699A` role in
+`{1,2,0xA,0xB}` -> `0xB3038` appender; `0xB69B2` skip, `[edx+0x74]=0`)
+with package-loop (`0xBCD2D`) boundaries, joined to harvested MISSION.CFGs.
+Over ~60 AF_KILL missions across 7 live runs: a mission has an escort
+flight IFF its L2 group contains a role-0 skip-slot (`L2skip:0` +
+`L2app:1,2` vs bare `L2app:1,2`). No exception observed. The skip branch
+zeroes `+0x74` (init, not deletion); the escort inherits strike coordinates
+(A193 stands). Only the L2 loop serves BCD2D strike packages (`0x4EFC0`,
+`0xBF6CC` verdicts: 0 hits across 27+27 packages - different builders).
+
+### A215. Slot count is preset in the request before `0xBCD2D`
+
+At package-loop entry the request buffer (EAX) already holds
+`[side, 06, template, slots(3/2), ?, ?, coords...]` with `slots==3 ⟺
+escort` (14/14 in gate run). Proven writers via memory-write watch on the
+buffer (one run, 500 stops): `0xF9C52` (byte2 total), `0xF9C59` (byte5),
+`0xF9C5C` (byte3), `0xBB3BA` (byte4), `0xBB5C3`/`0xBB5F2` (search/fill),
+`0xBB613`/`0xBB648` (clear), `0xDCB81` (calloc), `0xF9876`/`0xF99D6`
+(header). The L2 loop only implements the preset. Eastern determinism is
+dead: Kristiansand went esc/no in 4 runs but esc/esc in the 5th.
+
+### A216. Validators never bind in tails; RNG carries no signal
+
+* `0xBB65C` (V1: `req < WORD[table+0x23]`): 397/397 pass. `0xBB670`
+  (V2: 9-byte roster window search at `[table+0x46]`): 393/393 pass -
+  including every no-escort mission. The w23 pool (decrements exactly by
+  mission ships per table) and roster used-flags (3 entries marked by
+  Kristiansand-712, seen by 713) are bookkeeping: necessary, never binding
+  in the observed tails.
+* Exhaustive RNG search on 42 AF_KILL entry states (+9 draws each):
+  single/pair/comparison/mod/bit features, entry- and cross-mission -
+  zero separators (best 27/42). Draws-per-mission flat 7-8 regardless of
+  outcome. RNG is ruled out as the direct decider at these points.
+* Pure per-base/airframe budget refuted: ref Vaernes no,no,esc ordering
+  and roster-run 3xesc cannot both come from a depleting pool.
+
+### A217. Slot-sum terms mapped; draw sites pinned (one misaligned detour)
+
+`0xF96F0` (called from `0xBCC78`/`0xBDE35`/`0xBDF99`/`0xBDFB6`/`0xBE528`)
+builds the request. Correctly-aligned decode: `0xF990A` draw
+(`rng16%2`, fires - flip4 run), `0xF9789` draw (never fires for tails:
+dl!=0 path taken), `0xF9813`/`0xF9829`/`0xF979F` (0 hits - misaligned
+ghosts from linear sweep, do not use). Terms per mission now observed:
+C (`0xF988F`, always 1; classifier `0xF8640` is ASCII ranges - static per
+target), X18 (`0xF98D7`, {0,1}), X4 (`0xF98E9`, {0,1}; `0xF8800` counts
+valid entries in a 0x15-stride table), DRAW (when dl==0; Russian dl==1
+packages are deterministic). Identical (C,X18,DRAW) with different
+outcomes across bases (e.g. terms2 707-esc vs 713-no; 714-esc vs
+712-no) forces a base-table input - the X4/`0xF8800` table reads are the
+prime suspect, then DRAW alignment for the generator's RNG position.
+Next: map X18's record inputs + confirm X4's table, then implement the
+sum rule and score reference + dropped/dropped2.
+
+### A218. X18 = template-match count (>=3 -> 1); F8890 ship rule decoded (static)
+
+`0xF966C` delegates to `0xF9684`, now fully decoded: it walks the linked
+list at `[0x135410]`, and for each node scans `count=[node+0x12]` records
+of stride `0x7C` at `[node+0x13]`, counting records with
+`[rec+8]==[edx+0x16]`, `[rec+0xC]==[edx+0x1A]`, `[node+9]==2` and
+`0xBAB60(type)!=0`. X18-term = that count idiv-3 clamped to [0,1], i.e.
+1 iff >=3 matching flight-record templates. Inputs per mission observed
+live (X18F probe): `(eax=0x135410 const, edx=per-base-group EDX,
+[edx+0x16]/[edx+0x1A] static per group)` - so run-variation enters through
+the template-array CONTENTS (heap-built/consumed per run), not the keys.
+
+`0xF8890` (side-0 ship handler via `0xF8DB8` jump table on dl): type
+`0x15`/`0x19`, or `<0x15` with `==2`, -> fixed 4 ships; else role jump
+table (`0xF8860`): some roles -> 1 ship, others ->
+`clamp(0xBCB70(ecx)/BX,2,4)` (matches A181). Static given
+(type,role,target) - no ledger, no draw. Siblings `0xF896C`/`0xF8A48`/
+`0xF8B24`/`0xF8C08`/`0xF8CEC` not yet decoded.
+
+Tooling gotcha (do not repeat): Python `re` on bytes patterns containing
+`0x24` silently matches NOTHING (anchor semantics); the earlier
+"[esp+0x10] writer" search returned empty because of this. Manual
+byte scans only for binary work. Re-ran manually: exactly ONE writer of
+`[esp+0x10]` in F9xxx (`0xF99AE`), confirming byte3/byte5 both derive
+from the F9996 sum `C + X4 + E + X18` (all sites byte-verified).
+
+### A219. Slot sum terms measured; identical terms, different outcomes
+
+Per-mission first-attempt terms (byte-verified BPs `0xF988F`/`0xF98D7`/
+`0xF98E9`/`0xF9920`, two runs): C=1 always; X18 in {0,1}; X4 in {0,1}
+(often skipped, then 0); DRAW in {0,1} iff dl==0 (NATO). Russian
+(dl==1) takes the F97A3 deterministic path, no draw.
+Identical first-attempt tuples give different outcomes across bases
+(terms2: 707-esc vs 713-no both (1,*,1,1); 714-esc vs 712-no both
+(1,*,0,1)), so the slot function also reads base-table state not yet
+pinned (candidates: X4's `[ebx+0x2C]` 0x15-table contents, X18's
+`[0x135410]` array evolution, BB84C claim step after V1/V2).
+V1 (397/397) and V2 (393/393) pass even for no-escort missions, so the
+tiebreaker is NOT the BBB10 validators - it is upstream (term inputs)
+or downstream (claim) of them. The 9-byte roster (`[table+0x46]`)
+could not be read live (harness page-walk fails above low RAM);
+memory-write watches there fired 0 times - marks observed in-table
+(+0x356-style, Kris 712->713) are the readable proxy.
+
+### Tooling note (2026-11-29): Python `re` silently corrupts binary scans
+
+`re.finditer` on bytes treats `\xNN` escapes that resolve to regex-special
+characters as operators, not literals: `\x24` behaves as end-anchor `$`
+(zero matches for the literal byte 0x24 anywhere), `\x2e` behaves as `.`
+(matches every position). Affected bytes include 0x24 `$`, 0x28/0x29,
+0x2B, 0x2E, 0x3F, 0x5B/0x5C/0x5D, 0x5E, 0x7B/0x7C/0x7D. Two
+`[esp+0x10]`-writer scans returned empty because of this and were redone
+with manual byte loops (single writer confirmed at `0xF99AE`). Rule:
+never use `re` on binary data - use manual `d[i]==` comparisons (the
+E8-call scans already do this and were unaffected).
+
+### Tooling (2026-11-29): read watchpoints implemented in the fork
+
+The agent harness only had write watchpoints (`memory_change`, value-poll in
+`CheckBreakpoint`). Read breakpoints are now implemented in the research fork
+(`velteyn/dosbox-x:research/ef2000-agent-harness`):
+* hook: `mem_readb/w/d_inline` (`include/paging.h`) call `DBX_ReadWatchCheck`
+  behind one predictable branch (zero measurable cost when off; covers all
+  cores' slow path and normal core's TLB fast path; instruction fetches flow
+  through the same helpers - a hit whose EIP equals the address is a fetch).
+* env-driven, mirroring `OPENEF2000_BP_LOG`: `OPENEF2000_RD_WATCH=0xLO-0xHI,...`
+  (linear), `OPENEF2000_RD_LOG=path` for `RD cs:eip lin=... val=..` lines at
+  full speed, `OPENEF2000_RD_BREAK=1` to stop at the first watched read
+  (via `DEBUG_HeavyIsBreakpoint` + `CheckBreakpoint` top; lastTriggered stays
+  null, agent sees handle 0 - status/IP reporting unaffected).
+* verified live: 19,491 log lines in one generation with game EIPs
+  (`002b:000efacc` reading per-base table `0x11875190`), then break mode
+  stopping at first hit with `val=20` correctly read. No emulator slowdown
+  observed, no code patched (watch is passive - unlike exec BPs it cannot
+  perturb generation start).
+* limits (v1): no agent-protocol kind yet (env only); values read via TLB
+  (unmapped pages log `??`); instruction fetches also trigger (filter by EIP).
+
+### A220. Template search + claim structure mapped; roster marks are the ledger
+
+Combined tracing (PKG + template-spec + V1/V2 verdicts + per-mission draws,
+all validated sites) shows the per-mission flow: F96F0 builds the request,
+BBB10 validates (V1 dl<w23 and V2 roster-window, both *always pass* in every
+sample: 397+393+combo runs), then BB84C checks template slots free
+(`WORD[edx+eax]==0`, stride 0x7C records) - and THIS fails constantly
+(787 BB9BB-fail hits in one run): on fail it consumes pool bytes
+(`sub BYTE[ecx+ebx],dl` with `[ebp+0x37]` pools) and retries the next
+template; multi-attempt missions (39-247 F96F0 calls) are exhausted searches
+falling back to fewer slots.
+Per-base heap roster tables carry 9-byte entries whose byte+3 flips to used
+exactly on escort missions and blocks the next same-base mission
+(Kristiansand +0x356 entries 0E/10/12 marked by 712, 713 denied). The w23
+pool word decrements by mission ships; per-type counters (+0x88/+0x9A/...)
+track strike-type consumption. BCCDF draws once per mission
+(`rng % ([ebp+0x46]>>16 - 1)`, divisors 239/479 observed) into BC464;
+no marginal separation alone (draws 51-402 across both outcomes).
+Identical template+V1+V2+draw inputs with different outcomes across bases
+(700-vs-701, 706-vs-707, 707-vs-713) prove base-table roster state is the
+tiebreaker, not draws/RNG/templates/validators. Eastern determinism is dead
+(Kristiansand esc,esc in one run).
+Next: BB84C slot-identity + mark mapping per mission (which entries each
+template needs, initial contents), then implement first-claimable-wins +
+fallback in campaigngen.cpp and score the reference gate (>19/28, >25/28)
+before dropped/dropped2.
+
+### A220 (cont). BCCDF draw + roster-index hypothesis; single-pair proof
+
+Joint per-mission trace (PKG + SPEC/tmpl + F990A + BCCDF + V1/V2 verdicts)
+shows the complete decision chain firing in order. Decisive pair:
+identical template (`a601e801...`), identical DRAW/V1/V2 (all pass), but
+Orland-706 (BDRAW=90, TORNADO strike, no esc) vs Bodo-707 (BDRAW=79,
+EFA strike + EFA esc). BDRAW (`rng % ([ebp+0x46]>>16 - 1)`, div 239 NATO /
+479 SU, pushed as BC464 arg) is the only differing input - but has no
+marginal separator (esc {51,58,79,93,113,133,136,207,284} vs no
+{30,85x2,90,118,119,128,150,153,205,219,402}: interleaved).
+Hypothesis fitting all evidence: BDRAW indexes a roster entry directly and
+esc ⟺ that entry is free (claim-check BB84C `WORD[edx+eax]==0`; used-flags
+persist per base, e.g. Kristiansand +0x356 entries 0E/10/12 marked by the
+esc mission block the next). Same template + different draw = different
+entry = free or not. V1 (count) and V2 (window) always pass because they
+test aggregates, not the indexed entry - consistent with every observation
+(identical inputs differing only in BDRAW; retries when claim fails).
+Next: capture roster free-map per mission alongside BDRAW (read watch on
+the roster region, or in-table flags where present), confirm
+esc ⟺ entry[BDRAW] free, then implement: replicate per-base roster,
+mark-on-claim, template search with BCCDF-indexed pick, BB84C/BBB10
+validation, BB60C fallback. Then gate (>19/28, >25/28) + holdouts.
+
+### A221. Reference baseline re-verified; the nine misses pinned down
+
+ Regenerated reference (seed 1795287667, turn 0, install CONFLICT.CG,
+ capture CAMPAIGN.CG as state) and scored: ground/areas/missions/roles
+ all MATCH; composition **19/28**, target members **25/28** (`FAIL`).
+ The nine differing packages (gen vs capture):
+ - Bodo 712: esc-for-WW swap (gen 4EFA+2EFA/WW, ref 4EFA+4EFA/esc)
+ - Bodo 713: strike 2-vs-4 + esc-type (gen 2EFA+4EFA/esc, ref 4EFA+2F22/esc, no WW)
+ - Bodo 714: extra WW (gen 4HAR+2HAR/WW, ref 4HAR strike-only)
+ - Orland 709: wrong strike+support (gen 4EFA+4EFA/esc, ref 2TORN+2TORN/WW)
+ - Vaernes 708: missing esc (gen 4+2, ref 4+2+4EFA/esc)
+ - INTERD Rokland 720: strike type (gen 2F22, ref 2HARRIER)
+ - Kristiansand 727: extra esc (gen 2+2+4SU35/esc, ref 2+2 no esc)
+ - Rygge 729: member/type diff (ref 6SU35+4SU35/WW+4SU34/esc)
+ - Rygge 730: esc-for-WW + size (gen 6SU34+4SU34/WW, ref 6SU34+2SU35/WW+1SU34/esc)
+ So the rule must cover escort presence AND strike/WW type+ships - consistent
+ with the template-search mechanism (A220): one search picks strike, WW and
+ escort slots jointly, validated and claimed per slot. No rule implemented yet;
+ these nine are the gate.
+
+### A222. Neighbor-mapping pass: init loop, claim site, roster/pool tables
+
+Per the locate->expand discipline, mapped the neighborhood of every located
+ledger address with r2 graphs (`agfj` for F96F0/BBB10/BB84C/BCC41, stored
+under `re/out/evidence/program-map/`) plus E8-caller scans and
+disassembly-based writer/reader tables (raw-byte scan only - `re` silently
+drops patterns containing 0x24/0x2E-class bytes):
+
+* Init: BB250 walks a per-base linked list; single callee BAE B0 copies
+  template->table (`+0x23` = w23 pool from template `+0x32`,
+  `+0x25` = template `+0x30`/2, `+0xB/C/D` ids). One caller (0xBB279).
+* Claim writer BB9BB region decoded: on slot-used it consumes
+  `[ebp+0x37]`-pool bytes (`sub BYTE[ecx+ebx],dl`), retries via BB8FD.
+* Roster arrays live at `[table+0x46]` (r46 dwords `0x00F00001`-style);
+  per-base tables are stable heap addresses across runs
+  (0x1875190/0x1875478/0x1875288/0x1a3a948/0x1875570).
+* w23 inits compute to round scenario values (5000/3000/1000/1000/5000/
+  4000/2000) with exact per-mission ship decrement - cross-run constancy
+  still open (one full w23 run so far).
+* Full neighborhood map: `re/out/evidence/program-map/
+  map-composition-afkill.md` with open items in dependency order.
