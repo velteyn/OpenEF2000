@@ -158,11 +158,21 @@ covary). The controlled alternative, validated end to end:
    outcome); everything after it is cascade, which is normal and still
    attributable to the intervention.
 
-Proven use: depleting one airframe pool (22->30 of 38 used) at the first
+Proven use: depleting one airframe pool (22->35 of 38 used) at the first
 base package flipped exactly that package from the full variant to the
 reduced variant under identical template, draw and pool total - the
 remaining-gated variant rule, causally confirmed - with downstream
 cascade as predicted.
+
+Validated at scale with read-watch logging (no per-draw stops): one
+run produced 23,394 consecutive RNG reads (11,697 draws) whose
+pre-states chain exactly from the boot reset value through the menu
+phase (1,682 draws), break at the generation seed write, and continue
+unbroken to the end of generation. The post-break seed was recovered
+by brute-forcing the two unseen state bytes against the logged low-byte
+chain (full 10,015-draw continuation, unique) - absolute proof the
+harness observes every draw with no loss, and a template for turning
+any partial-state trace into a verified full stream.
 
 Practical notes: pinning the guest clock also fixes the seed, but menu
 navigation jitter moves the seed by seconds; overriding the state word
