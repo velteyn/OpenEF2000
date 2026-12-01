@@ -7,6 +7,7 @@ with the decision and the next experiment for each.
 |---|---|---|---|
 | DOSBox-X + in-process MCP (`tools/dosbox-x-mcp`) | Run the original with graphics, input, screenshots, memory and tracing | Adopted | Primary observation harness; keep |
 | REA + Ghidra (REA 6.9 / Ghidra 12.1) | Native/LE static analysis, decompilation, call graphs, checkpoints | Adopted | Primary static-analysis harness; keep |
+| retrokit 0.2.1 + Ghidra 12.2 LE loader (`uv tool`) | Batch LE analysis: register-correct decompilation, fixup/table inventory | Adopted | Aux-LE accelerator and Ghidra cross-check; keep |
 | **kvikdos-ng** (`xor2003/kvikdos`, fork of `pts/kvikdos`) | Headless, KVM-accelerated DOS emulator with protected-mode/DPMI support and call/RAM-dump hooks | **To evaluate** | High potential for a headless generator oracle; not a DOSBox-X replacement |
 | EMU2 | Simple headless 80286 DOS emulator | Not adopted | No protected mode, no graphics; less capable than the current harness |
 | dosemu2 | DOS emulator with KVM | Not adopted | Larger scope; no MCP-style control and no advantage over DOSBox-X for this game |
@@ -97,7 +98,68 @@ reproduction.
 **Priority:** medium. It does not block the current GUI/reconstruction work;
 it is a targeted tool for the generator parity problem.
 
+## retrokit
+
+**Source:** <https://github.com/nautilusbits/retrokit>
+**License:** Apache-2.0. Install has no system impact:
+
+```sh
+uv tool install "git+https://github.com/nautilusbits/retrokit"
+export GHIDRA_INSTALL_DIR=<ghidra-12.2-with-retrokit-loader>
+retrokit doctor
+```
+
+### What it is
+
+A headless batch pipeline around Ghidra 12.2 for LE/LX executables:
+`info` (format/compiler/cspec routing), `analyze` (import + auto-analysis +
+decompile export + fixup dump), `tables` (function/string pointer tables
+from fixups), `show` (print decompiled functions), `libs` (library
+identification), plus an MCP server. It ships an LE loader and
+`watcom`/`watcomreg` compiler specs so Watcom register-ABI binaries
+decompile with typed register parameters instead of `*in_EAX` noise,
+and fixup-driven discovery recovers procedures and jump tables that the
+stock importer leaves as data.
+
+### What it proved (measured on an aux 3Dfx LE, 2.5 MB)
+
+* Full run exits 0: 6019 functions, ~7.2 MB decompiled C, 66,942 fixups,
+  2283 contiguous function-pointer tables, 3274 string-pointer tables
+  including the role vocabulary (`WILD_WEASEL`, `SEAD_STRIKE`, …),
+  prototype recovery 5891 ok / 4 failed.
+* `info` self-routes the aux LE to CauseWay/Watcom/`watcomreg`, and
+  correctly refuses the reference on-disk files (16-bit real-mode: no
+  retrokit pipeline — analyse those with real-mode Ghidra instead).
+* 5842/6019 functions carry the register calling convention; the
+  ship-count selector family comes out as real procedures with callers,
+  clean typed parameters, class shortcuts and per-arm returns, with jump
+  tables as real `switch`es. That is the machine reproducing the
+  hand-decoded selector shape in one shot.
+
+### Role and boundary
+
+* **Aux-LE accelerator and Ghidra cross-check**, not a replacement: the
+  reference image stays on the REA + Ghidra real-mode path (single-segment
+  ELF wrapper, base 0). Retrokit takes LE binaries and raw dumps only via
+  a wrapper; it is never evidence for reference behaviour — aux tables are
+  hypothesis source only.
+* Workspaces and decompiled output stay in the private workspace and never
+  cross into this repository (`scripts/check-public-tree.sh` guards the
+  public side). What crosses is knowledge in our own words, as usual.
+
+### Decision
+
+**Adopted in the defined role.** Next uses, ranked: (1) hunt the
+request-builder analog in the existing workspace via `calls.txt` plus
+fixup-driven functions; (2) aux tables as hypothesis source for open
+SEAD/escort questions; (3) optionally, a wrapped-snapshot run with forced
+`--cspec watcomreg` to test register-ABI recovery on our own functions.
+
 ## Related alternatives
+
+* **retrokit** — adopted above; listed here so the alternatives section stays
+  complete. It is the only considered tool that batch-processes LE binaries
+  with Watcom register-ABI recovery and fixup-driven table discovery.
 
 * **EMU2** — headless, 80286, no protected mode; simpler than kvikdos but
   cannot run the 32-bit game image.

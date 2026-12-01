@@ -24,6 +24,7 @@ and the shared workflow.
 |---|---|
 | Ghidra 12.2 + OpenJDK 25 | Static analysis behind REA |
 | REA 6.10.1 (MCP `rea`) | Decompilation, xrefs, strings, checkpoints |
+| retrokit 0.2.1 (via `uv tool`) + Ghidra 12.2 LE loader | Batch LE analysis: register-correct decompilation, table/fixup inventory (aux builds) |
 | Python 3.14 | Analysis scripts |
 | Unicorn 2.1.4 + pyelftools 0.33 | Emulator testbench (private workspace) |
 | CMake + GCC | Engine build |
@@ -239,6 +240,35 @@ and one `.c` file per decompiled function. Ghidra's image base and the load
 address must agree with the image's own absolute references, or every global
 access appears unresolved — for the memory dump that means base 0, not the
 address a disassembler shows.
+
+## Batch LE analysis with retrokit (aux builds)
+
+For Watcom LE executables (auxiliary builds — never the reference image),
+retrokit runs the whole Ghidra pass headlessly with the right compiler spec
+and exports a grep-able corpus plus a fixup/table inventory:
+
+```sh
+export GHIDRA_INSTALL_DIR=<ghidra-12.2-with-retrokit-loader>
+retrokit doctor
+retrokit info <game-le>
+retrokit analyze <game-le> -o <workspace>
+retrokit tables <workspace>
+retrokit show <workspace> <function>...
+retrokit libs <game-le>
+```
+
+Notes:
+
+- `info` picks the loader and cspec itself (CauseWay/Watcom/`watcomreg`
+  on the aux build) and refuses 16-bit real-mode inputs — those stay on
+  the REA + real-mode Ghidra path above.
+- `analyze` writes decompiled C, `calls.txt`, `fixups.txt` and
+  `functions.tsv`-style metadata; `tables` derives the contiguous
+  function-pointer and string-pointer tables from the fixups, which is how
+  whole switch families (selectors, dispatchers) surface as real
+  procedures with callers.
+- Decompiled output and workspaces stay in the private workspace and are
+  never committed here; only re-expressed facts cross the boundary.
 
 Parity scripts (arguments are paths in the private workspace):
 
