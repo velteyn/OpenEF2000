@@ -224,7 +224,7 @@ analyse once, then export every function as inventory plus pseudo-C.
 python3 re/tools/rawelf.py image.bin 0x0 image.elf
 
 # 2. headless import + auto-analysis + export (long: tens of minutes on 8 MB)
-export GHIDRA=/opt/ghidra_12.2_PUBLIC
+export GHIDRA="$GHIDRA_INSTALL_DIR"  # Ghidra 12.2 install
 export JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64
 export EF_EXPORT_DIR=/tmp/ghidra-export
 mkdir -p "$EF_EXPORT_DIR" proj
