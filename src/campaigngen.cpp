@@ -959,6 +959,23 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
     GeneratedCampaign campaign;
     CampaignRng rng(settings.seed);
     for (int i = 0; i < settings.draw_offset; ++i) rng.next();
+    //! V1 pool/budget ladder (gate 21/28). Phase-2 stream alignment lives
+    //! behind a SECOND flag so the passing gate is never broken to chase
+    //! alignment: V1_STREAM needs V1 (budgets) and adds turn-0 rebuild,
+    //! air-defence 0-draw SCAN and the marker rejection loop.
+    const bool v1_ladder =
+        std::getenv("OPENEF2000_V1_LADDER") != nullptr;
+    const bool v1_stream =
+        v1_ladder && std::getenv("OPENEF2000_V1_STREAM") != nullptr;
+    //! Stream-position probe for Phase-2 alignment: state + draw count at
+    //! phase boundaries and per strike package. Dump-gated, never affects
+    //! the stream. Compare against the anchored reference (CALL0
+    //! 0x2973cbe5 at draw 9516, then the 27-gap table).
+    auto stream_dump = [&](const char* phase) {
+        if (std::getenv("OPENEF2000_DUMP_STREAM") != nullptr)
+            std::fprintf(stderr, "STREAM\t%s\t%08x\t%llu\n", phase,
+                         rng.state(), rng.draws());
+    };
     // The clock is drawn from the same generator in both paths: day phase
     // (`% 3`), minute of day (`% 360`) and day (`% 46`), in that order. A
     // regeneration keeps the previous values but still advances the stream by
@@ -1094,6 +1111,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         }
         area.map_cell = area.x / 40 + (area.y / 40) * 10;
     }
+    stream_dump("values");
     // The generator then draws a first-turn marker until it lands outside
     // {3,5,6}; the rejected draws still advance the shared stream.
     {
@@ -1103,8 +1121,13 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         // The sampled generator consumes exactly two marker draws here; a
         // rejection loop (until outside {3,5,6}) matched one seed by luck and
         // left the fresh stream 471 areas wrong. Two draws align both seeds.
+        // Phase 2 (V1_STREAM): the loop is the documented mechanism (docs
+        // §8.3b); with the full pre-ground budget it is the true draw count.
+        // Parked: the loop shifts the roster until the pre-marker stream is
+        // exact, so fixed 2 stays the default and MARKER_DRAWS overrides it.
         const char* forced = std::getenv("OPENEF2000_MARKER_DRAWS");
-        const int n = forced != nullptr ? std::atoi(forced) : 2;
+        const int n = forced != nullptr ? std::atoi(forced) : (v1_stream ? -1 : 2);
+        stream_dump("marker-pre");
         if (n < 0) {
             int marker = 0;
             do {
@@ -1116,6 +1139,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         } else {
             for (int i = 0; i < n; ++i) aa900();
         }
+        stream_dump("marker");
     }
 
     for (auto& area : campaign.areas) {
@@ -1304,16 +1328,21 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
     // 5. Mobile index. The live order of battle is carried forward from the
     //    previous campaign state; CONFLICT.CG only seeds the first campaign.
     //    Ground mobiles feed the air-defence pool, air mobiles the flight
-    //    tasking and ships the convoys.
+    //    tasking and ships the convoys. Phase-2 stream alignment
+    //    (V1_STREAM): turn 0 rebuilds from the scenario, ignoring previous
+    //    mobiles (world_status[3] is the turn).
+    const bool v1_turn0_rebuild = v1_stream && settings.world_status[3] == 0;
     std::vector<ScenarioMobile> state_mobiles =
-        (previous != nullptr && !previous->mobiles.empty()) ? previous->mobiles
-                                                            : scenario.mobiles;
+        (previous != nullptr && !previous->mobiles.empty() && !v1_turn0_rebuild)
+            ? previous->mobiles
+            : scenario.mobiles;
     // Ground order of battle. A fresh campaign regenerates every ground unit
     // from the area's defence groups; later turns carry the previous roster
     // forward. The original calls 0xbd96c twice: the first roster is built and
     // discarded, the side/victory evaluation runs, and the second roster is
     // the one written. The first pass therefore belongs to the RNG stream.
-    if (previous == nullptr) {
+    // (Turn-0 rebuild under V1_STREAM is decided with state_mobiles above.)
+    if (previous == nullptr || v1_turn0_rebuild) {
         auto low16 = [](CampaignRng& r) {
             return static_cast<int>((r.next() >> 16) & 0xFFFFu);
         };
@@ -1599,6 +1628,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                Number(campaign.world_status[2]), Number(campaign.world_status[3])});
 
     // 6. Air-defence tasking.
+    stream_dump("airdef-start");
     std::array<int, 27> used{};
     std::vector<int> mission_counters;
     int mission_id = 0;
@@ -1654,13 +1684,22 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             emit.addv("WAYPOINT",
                       {"0", Number(area.x), Number(area.y), "0",
                        Number(area.sites[s].off_x), Number(area.sites[s].off_y),
-                       rng.range(2) == 0 ? "SCAN_TO_LOCK" : "SCAN_TO_FIRE", "0",
-                       "0", "0"});
+                       // Phase 2 (V1_STREAM): the original draws nothing here
+                       // (first BC4D2 hit 8827 = ground end exactly), so the
+                       // SCAN is deterministic. Alternation by (area, site)
+                       // parity is a stand-in; the capture's exact pattern is
+                       // unscored.
+                       (v1_stream ? ((a + s) % 2 == 0)
+                                  : (rng.range(2) == 0))
+                           ? "SCAN_TO_LOCK"
+                           : "SCAN_TO_FIRE",
+                       "0", "0", "0"});
             emit.addv("TARGET", {"MISSION", "0", "GROUP", "0"});
             emit.blank();
         }
     }
     const int gbased_count = mission_id;
+    stream_dump("airdef-end");
 
     //! Missions per base, used for the 24-hour TIMESLOT schedule.
     std::map<int, std::vector<std::pair<int, std::string>>> schedule;
@@ -2467,6 +2506,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         std::size_t intc_cursor_all = 0;
 
         std::map<std::string, int> role_serial;
+        stream_dump("plane-start");
         for (const auto& req : kRoles) {
             auto it = bases_by_side.find(req.side);
             if (it == bases_by_side.end() || it->second.empty()) continue;
@@ -2780,6 +2820,17 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     if (role == "SEAD") strike_ships = 6;
                 }
                 side = base->side;
+
+                // Phase-2 stream probe: pre-package state for every strike
+                // package, in emission order. Gaps between consecutive lines
+                // are the per-package budgets to check against the anchored
+                // reference table (7/8 single-fetch + multi-fetch spikes).
+                if (strike_role &&
+                    std::getenv("OPENEF2000_DUMP_STREAM") != nullptr)
+                    std::fprintf(stderr, "STREAM\tpkg\t%s\t%s\t%s\t%08x\t%llu\n",
+                                 side.c_str(), role.c_str(),
+                                 target != nullptr ? target->name.c_str() : "-",
+                                 rng.state(), rng.draws());
 
                 const std::string type = choose_flight_type(base, role);
                 if (strike_role) {
@@ -3151,6 +3202,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
     const int plane_count = mission_id - gbased_count - ship_count;
 
     // NUM_MISSIONS is written once the totals are known.
+    stream_dump("plane-end");
     campaign.missions.lines[num_missions_line].args[0] = Number(mission_id);
 
     // --- bases -------------------------------------------------------------

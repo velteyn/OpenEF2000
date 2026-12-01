@@ -35,10 +35,13 @@ public:
     int range(int n);
     //! Uniform value in [lo, hi].
     int between(int lo, int hi);
+    //! Draws consumed so far. Observability only; never affects the stream.
+    unsigned long long draws() const { return draws_; }
 
 private:
     std::uint16_t high_ = 0x3141;
     std::uint16_t low_ = 0x5926;
+    unsigned long long draws_ = 0;
 };
 
 struct CampaignSettings {

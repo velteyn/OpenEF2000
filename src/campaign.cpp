@@ -30,9 +30,9 @@ std::uint32_t CampaignRng::next() {
         low_ = 0x5926;
         high_ = 0x3141;
     }
+    ++draws_;
     if (std::getenv("OPENEF2000_TRACE_RNG") != nullptr) {
-        static unsigned long long draw = 0;
-        std::fprintf(stderr, "RNG\t%llu\t%04x%04x\n", draw++,
+        std::fprintf(stderr, "RNG\t%llu\t%04x%04x\n", draws_ - 1,
                      static_cast<unsigned>(high_), static_cast<unsigned>(low_));
     }
     return state();
