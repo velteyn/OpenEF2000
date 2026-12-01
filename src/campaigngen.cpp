@@ -373,6 +373,69 @@ int element_strength(int kind) {
     return kStrength[kind];
 }
 
+//! Ship-count selectors, code-reversed from the reference image (variant 0 at
+//! file `0xF8860`, variant 1 at file `0xF893C`, bodies verified by
+//! independent byte reads; SEAD arms `XOR EAX,EAX` on both; dispatcher at
+//! `0xF8DA0` matches the six-entry order).
+//!
+//! `sel` is the request slot (2 = strike computed arm, 1/0 = fixed flights,
+//! 9/10 = SEAD, 11 = variant cap arm), `cls` the target class byte (0x19
+//! verified: v0 -> 4, v1 -> 6; 0x02/0x15 reuse the MOV-4 arm), `divisor` the
+//! per-package divisor (site+0x2a scale, open: currently 1), `attackable`
+//! the `0xBCB70` live-element tally over `0xCC624`.
+//!
+//! v0 caps at 4 (western strike), v1 at 6 (eastern strike). Variant selection
+//! (side-driven here: NATO -> v0, others -> v1) is an inference from the caps
+//! and stays behind `OPENEF2000_V1_LADDER` until the variant probe lands.
+int ship_selector_v0(int sel, int cls, int divisor, int attackable) {
+    if (cls == 0x02 || cls == 0x15 || cls == 0x19) return 4;
+    switch (sel) {
+        case 0:
+        case 11: return 4;
+        case 1:
+        case 3:
+        case 4:
+        case 5: return 2;
+        case 2: {
+            if (divisor <= 0) return 2;
+            const int q = attackable / divisor;
+            return std::clamp(q, 2, 4);
+        }
+        case 6:
+        case 7:
+        case 8: return 1;
+        case 9:
+        case 10: return 0;
+        default: return 0;
+    }
+}
+
+//! Variant 1: sel 1 reuses the MOV-4 arm (unlike v0's MOV-2), sel 11 and class
+//! 0x19 share the double-duty MOV-6 arm, computed arm caps at 6.
+int ship_selector_v1(int sel, int cls, int divisor, int attackable) {
+    if (cls == 0x02 || cls == 0x15) return 4;
+    if (cls == 0x19) return 6;
+    switch (sel) {
+        case 0:
+        case 1: return 4;
+        case 3:
+        case 4:
+        case 5: return 2;
+        case 2: {
+            if (divisor <= 0) return 2;
+            const int q = attackable / divisor;
+            return std::clamp(q, 2, 6);
+        }
+        case 6:
+        case 7:
+        case 8: return 1;
+        case 9:
+        case 10: return 0;
+        case 11: return 6;
+        default: return 0;
+    }
+}
+
 //! `0xcc624`/`0xcc650` liveness and the `0xca2e0` veto for one area.
 //!
 //! Liveness needs value > 50, a nonzero strength and a real element class.
@@ -2733,6 +2796,39 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                             std::min<int>(strike_ships,
                                           static_cast<int>(target->elements.size())),
                             2, ship_cap);
+                    }
+                    // V1 code-reversed sizing: the strike flight is sel 2 of
+                    // the ship-count selector (computed arm), variant by side
+                    // (NATO v0 cap 4, others v1 cap 6). attackable is the
+                    // 0xBCB70 tally over 0xCC624 liveness; cls (+0xb) and the
+                    // divisor are open, so both stay neutral (0/1). Pool
+                    // still gates via avail below.
+                    if (std::getenv("OPENEF2000_V1_LADDER") != nullptr &&
+                        target != nullptr) {
+                        int attackable = 0;
+                        if (!target->model_kinds.empty()) {
+                            for (std::size_t i = 0; i < target->model_kinds.size();
+                                 ++i) {
+                                const int kind = target->model_kinds[i];
+                                const int value =
+                                    i < target->model_values.size()
+                                        ? target->model_values[i]
+                                        : 100;
+                                if (kind == 0xFF || kind == 0xFE) continue;
+                                if (value > 50 && element_strength(kind) != 0)
+                                    ++attackable;
+                            }
+                        } else {
+                            attackable =
+                                static_cast<int>(target->elements.size());
+                        }
+                        const bool eastern =
+                            req.side == std::string("RUSSIAN");
+                        const int sel_size =
+                            eastern ? ship_selector_v1(2, 0, 1, attackable)
+                                    : ship_selector_v0(2, 0, 1, attackable);
+                        strike_ships = std::clamp(
+                            std::min(sel_size, avail), 2, ship_cap);
                     }
                 }
                 const std::string escort = choose_flight_type(base, "ESCORT");
