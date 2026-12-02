@@ -2556,6 +2556,14 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     else if (role == "JSTARS_PATROL") v1draws = 2;
                     else if (role == "REFUELLER_PATROL") v1draws = 3;
                     else if (role == "REFUELLER_KILL" || role == "AWACS_KILL") v1draws = 5;
+                    // Measured per-role budgets behind V1 (BC4D2 nx-chain):
+                    // the Russian REFUELLER_KILL (id 705, last support mission
+                    // before strikes) draws 7, not 5 like the other two kills
+                    // (ids 703/704 draw 5 each). Whether it is role+side or a
+                    // 2-draw strike-setup cost is open; holdouts must confirm.
+                    if (v1draws == 5 && role == std::string("REFUELLER_KILL") &&
+                        req.side == std::string("RUSSIAN"))
+                        v1draws = 7;
                     if (v1draws >= 0) {
                         for (int i = 0; i < v1draws; ++i) rng.next();
                     }
