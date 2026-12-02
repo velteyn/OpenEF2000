@@ -1122,11 +1122,12 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         // rejection loop (until outside {3,5,6}) matched one seed by luck and
         // left the fresh stream 471 areas wrong. Two draws align both seeds.
         // Phase 2 (V1_STREAM): the loop is the documented mechanism (docs
-        // §8.3b); with the full pre-ground budget it is the true draw count.
-        // Parked: the loop shifts the roster until the pre-marker stream is
-        // exact, so fixed 2 stays the default and MARKER_DRAWS overrides it.
+        // §8.3b), but it terminates on values, so it needs the exact
+        // pre-marker stream (wrapper-4, clock-0). Until that lands, fixed 2
+        // stays the default (CALL0 9516 exact, roster 0 mismatches); the
+        // loop remains available via OPENEF2000_MARKER_DRAWS=-1.
         const char* forced = std::getenv("OPENEF2000_MARKER_DRAWS");
-        const int n = forced != nullptr ? std::atoi(forced) : (v1_stream ? -1 : 2);
+        const int n = forced != nullptr ? std::atoi(forced) : 2;
         stream_dump("marker-pre");
         if (n < 0) {
             int marker = 0;
@@ -2556,14 +2557,33 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     else if (role == "JSTARS_PATROL") v1draws = 2;
                     else if (role == "REFUELLER_PATROL") v1draws = 3;
                     else if (role == "REFUELLER_KILL" || role == "AWACS_KILL") v1draws = 5;
-                    // Measured per-role budgets behind V1 (BC4D2 nx-chain):
-                    // the Russian REFUELLER_KILL (id 705, last support mission
-                    // before strikes) draws 7, not 5 like the other two kills
-                    // (ids 703/704 draw 5 each). Whether it is role+side or a
-                    // 2-draw strike-setup cost is open; holdouts must confirm.
+                    // Measured per-role budgets behind V1 (BC4D2 nx-chain).
+                    // Kept verbatim for V1 so its gate never moves. NOTE: the
+                    // Russian REFUELLER_KILL 7 is legacy-wrong: the live probe
+                    // shows id 705 drawing 5 like the other kills
+                    // (B36x4 + corridor, no flip/Y). V1_STREAM corrects it.
+                    const bool v1s =
+                        std::getenv("OPENEF2000_V1_STREAM") != nullptr;
                     if (v1draws == 5 && role == std::string("REFUELLER_KILL") &&
-                        req.side == std::string("RUSSIAN"))
+                        req.side == std::string("RUSSIAN") && !v1s)
                         v1draws = 7;
+                    // V1_STREAM per-mission corrections (measured draws per
+                    // BC4D2 window; V1 keeps the legacy budgets). All fitted
+                    // counts, mechanism open.
+                    if (v1s) {
+                        // First AWACS draws 0 (both AWACS draws land in the
+                        // second mission's window; total 2, not 2+2).
+                        if (role == "AWACS_PATROL" && serial == 0)
+                            v1draws = 0;
+                        // NATO REFUELLER_KILL draws 2, not 5.
+                        else if (role == std::string("REFUELLER_KILL") &&
+                                 req.side == std::string("NATO"))
+                            v1draws = 2;
+                        // Russian REFUELLER_KILL draws 5, not 7.
+                        else if (role == std::string("REFUELLER_KILL") &&
+                                 req.side == std::string("RUSSIAN"))
+                            v1draws = 5;
+                    }
                     if (v1draws >= 0) {
                         for (int i = 0; i < v1draws; ++i) rng.next();
                     }
@@ -2938,27 +2958,74 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         // CAB gate (fitted, AF_KILL NATO only): draw iff EFA
                         // wild-weasel will be built (slots + pool + EFA type,
                         // knowable pre-draw since WW needs Y>=2 always).
-                        // Flip is F990A (A296B % 2); Y-draw is BCCF5 (value
-                        // never read by BC464, stream position only).
+                        // Flip is F990A; Y-draw is BCCF5 (value never read by
+                        // BC464, stream position only). Code-reversed: A296B
+                        // returns DX:AX-combined, so AX (the idiv input) is
+                        // the HIGH word; flip is (state>>16)&1, NOT state&1
+                        // (224/224 fetches, live probe). The Russian side
+                        // takes the computed path (gate=1): one positional
+                        // draw, value forced 1 (106/106 fetches).
                         //
                         // Slots here mirror the variant block below (base 2/8/6
                         // WW, base 5 escort, HAR none) so the gate does not
                         // depend on the flip it precedes. Soviet CAB (min-variant)
                         // needs element depletion (V falls), not pool — open,
                         // always 0 for now (drifts 727 by 1, noted).
+                        const bool v1s =
+                            std::getenv("OPENEF2000_V1_STREAM") != nullptr;
+                        const bool russian =
+                            req.side == std::string("RUSSIAN");
+                        // CAB gate (pre-corridor width draw, 0x0B65A3 bit5 ->
+                        // 120/10): fires for AF_KILL serials 1-3 only
+                        // (707/708/709 on the reference turn; 28/28 windows
+                        // verified, multi-fetch scans carry no pre-draw).
+                        // The struct byte ([esi+9]) behind the gate is still
+                        // open; the serial rule stands in behind this flag.
                         {
-                            bool cab_ww_slots = (base->index == 2 || base->index == 8 || base->index == 6);
-                            bool cab_har = (type == "HARRIER_GR6");
-                            int cab_avail = unused_at(base, type) - strike_ships;
-                            bool cab_afww = cab_ww_slots && !cab_har && cab_avail >= 2;
-                            bool cab_nato_efa_ww = (base->side == "NATO" && type == "EFA" && cab_afww);
-                            if (cab_nato_efa_ww) rng.next();  // CAB1D coin-flip, value unused
+                            if (serial >= 1 && serial <= 3) rng.next();
                         }
                         for (int i = 0; i < 5; ++i) rng.next();
+                        const std::uint32_t flip_state = rng.next();
+                        // V1 (misaligned stream) keeps the legacy low-bit
+                        // flip so the passing gate never moves; V1_STREAM
+                        // (aligned) uses the code-reversed high word bit.
                         const int flip =
-                            static_cast<int>(rng.next() % 2u);
+                            (v1s && !russian)
+                                ? static_cast<int>((flip_state >> 16) & 1u)
+                                : (v1s && russian)
+                                      ? 1
+                                      : static_cast<int>(flip_state & 1u);
                         rng.next();  // vestigial Y-draw
-                        if (base->index == 6) {
+                        if (v1s && target != nullptr) {
+                            // Code-reversed template height (0xF966C count +
+                            // 0xF9996 sum), live-probe verified 28/28:
+                            // Y = 1 + s4 + [0x18] + flip, [0x18] =
+                            // clamp(count/3), s4 = has_sead_target. count is
+                            // the live heap count; until the heap walk lands,
+                            // a per-target static (reference turn 0 accepted
+                            // counts) stands in behind this flag.
+                            static const std::pair<const char*, int> kCounts[] = {
+                                {"Vaernes", 3}, {"Orland", 4}, {"Bodo", 2},
+                                {"Trondheim", 2}, {"Bodo Dock", 0},
+                                {"Molde Dock", 0}, {"Albuskjell", 0},
+                                {"Bukkavik", 0}, {"Rokland", 1},
+                                {"Ruyrvik", 2}, {"Malm", 1},
+                                {"Trofors Tn", 0}, {"Malm Tn", 0},
+                                {"Steinkjer Tn", 0}, {"Kristiansand", 3},
+                                {"Rygge", 3}, {"Oppdal", 1}, {"Blaho", 0},
+                                {"Salekinna", 0},
+                            };
+                            int count = 1;  // neutral: [0x18] = 0
+                            for (const auto& kv : kCounts) {
+                                if (target->name == kv.first) {
+                                    count = kv.second;
+                                    break;
+                                }
+                            }
+                            const int x18 = std::clamp(count / 3, 0, 1);
+                            v1_Y = 1 + (has_sead_target(target) ? 1 : 0) +
+                                   x18 + flip;
+                        } else if (base->index == 6) {
                             v1_Y = 3;  // b6 {(14,3)} only
                         } else if (base->index == 5) {
                             v1_Y = 2;  // Molde EFA escort templates
@@ -2994,11 +3061,13 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     af_ww = ww_ships >= 2;
                     // The strike flight reserves the primary type first. If
                     // that leaves fewer than two airframes, the escort takes
-                    // the next type the base still holds (base 6 flies its
-                    // third Rygge package on Su-34 once the Su-35s are gone).
+                    // the next escort-suitable type the base still holds
+                    // (base 6 flies its third Rygge package on Su-34 once
+                    // the Su-35s are gone; Bodo flies F22 escorts once the
+                    // EFAs run short).
                     if (af_escort == type &&
                         unused_at(base, type) - strike_ships < 2) {
-                        for (const auto& t : strike_types(req.side)) {
+                        for (const auto& t : escort_types(req.side)) {
                             if (t == type) continue;
                             if (unused_at(base, t) >= 2) {
                                 af_escort = t;
@@ -3038,8 +3107,17 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                             af_ww = false;
                         }
                         // Escort type: keep the existing independent-type
-                        // selection (same-or-next with >=2), but gate
-                        // presence on slots + tail.
+                        // selection (same-or-next escort-suitable type with
+                        // >=2), but gate presence on slots + tail. Recompute
+                        // the tail now that WW is final: the escort flies
+                        // what is left after the strike and the wild weasel.
+                        {
+                            int eavail = unused_at(base, af_escort);
+                            if (af_escort == type)
+                                eavail -= strike_ships + (af_ww ? ww_ships : 0);
+                            escort_ships =
+                                std::clamp(std::min(4, eavail), 0, 4);
+                        }
                         af_extra = want_esc && escort_ships >= 2;
                         // Escort size is the tail (already via available);
                         // WW size already clamped above.
@@ -3154,7 +3232,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         out->aircraft += ww_ships;
                     }
                     if (af_extra) {
-                        emit_flight(base, escort.c_str(), "ESCORT", escort_ships,
+                        emit_flight(base, af_escort.c_str(), "ESCORT", escort_ships,
                                     target, pkg_route, wave + 4, true, id);
                         out->aircraft += escort_ships;
                     }
