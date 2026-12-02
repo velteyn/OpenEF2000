@@ -3218,9 +3218,68 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                      : role == "JSTARS_PATROL" ? "JSTAR"
                                                                : "REFUEL";
                     emit_flight(base, type.c_str(), fr, 1, nullptr, nullptr, wave, true, id);
-                    emit_flight(base, escort.c_str(), "ESCORT", escort_ships,
+                    // The support escort shares the strike escort's type
+                    // pattern (0xF9494 class 0 returns the same 8 bytes for
+                    // both), so only availability decides its type. The
+                    // base's airfield-denial blocks are planned first and
+                    // reserve four airframes each: blocks per base =
+                    // quota[0] (3, CONFLICT allegiance row) x the enemy
+                    // airfields whose first fit lands on this base. Molde
+                    // first-fits one target -> 12 EFA reserved = its whole
+                    // stock, so its refueller escort flies F22 (ref 698 vs
+                    // 712/713; all four captures agree).
+                    std::string sup_escort = escort;
+                    int sup_ships = escort_ships;
+                    if (std::getenv("OPENEF2000_V1_LADDER") != nullptr) {
+                        std::map<std::string, int> reserved;
+                        int blocks = 0;
+                        const int sc = side_code(base->side);
+                        const int hi = (sc == 0 || sc == 2 || sc == 5) ? 145
+                                                                     : 200;
+                        const auto& alist = airfields_of[enemy_of(base->side)];
+                        const auto& fleet = bases_by_side[base->side];
+                        for (const GenArea* t : alist) {
+                            for (const GenBase* cand : fleet) {
+                                if (cand->x == t->x && cand->y == t->y)
+                                    continue;
+                                const long dx = cand->x - t->x;
+                                const long dy = cand->y - t->y;
+                                if (dx * dx + dy * dy <=
+                                    static_cast<long>(hi) * hi) {
+                                    if (cand == base) ++blocks;
+                                    break;
+                                }
+                            }
+                        }
+                        int left = blocks * 12;  // quota[0] 3 x four ships
+                        for (const auto& t : strike_types(base->side)) {
+                            if (left <= 0) break;
+                            const int take = std::min(unused_at(base, t), left);
+                            reserved[t] += take;
+                            left -= take;
+                        }
+                        sup_escort.clear();
+                        for (const auto& t : escort_types(base->side)) {
+                            if (unused_at(base, t) - reserved[t] >= 4) {
+                                sup_escort = t;
+                                break;
+                            }
+                        }
+                        if (sup_escort.empty()) {
+                            for (const auto& t : escort_types(base->side)) {
+                                if (unused_at(base, t) - reserved[t] > 0) {
+                                    sup_escort = t;
+                                    break;
+                                }
+                            }
+                        }
+                        if (sup_escort.empty()) sup_escort = escort;
+                        sup_ships = std::clamp(
+                            std::min(4, unused_at(base, sup_escort)), 0, 4);
+                    }
+                    emit_flight(base, sup_escort.c_str(), "ESCORT", sup_ships,
                                 nullptr, nullptr, wave + 2, true, id);
-                    out->aircraft += 1 + escort_ships;
+                    out->aircraft += 1 + sup_ships;
                 } else if (role == "AF_KILL") {
                     const int strike = half_for_pool(base, type, strike_ships);
                     emit_flight(base, type.c_str(), "STRIKE", strike, target,
