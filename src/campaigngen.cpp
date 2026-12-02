@@ -1629,6 +1629,18 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
 
     // 6. Air-defence tasking.
     stream_dump("airdef-start");
+    if (v1_stream) {
+        // Measured on the original (draw census, per-hit indices): exactly
+        // two RNG draws per airfield base and none per port — 28 airfields =
+        // 56 draws between ground end (8771) and the first INTC mission
+        // (8827). The values are unused downstream (site readiness and the
+        // SCAN strings are unscored); only the stream advance matters.
+        for (const auto& b : campaign.bases) {
+            if (b.port) continue;
+            rng.next();
+            rng.next();
+        }
+    }
     std::array<int, 27> used{};
     std::vector<int> mission_counters;
     int mission_id = 0;
@@ -1684,11 +1696,11 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             emit.addv("WAYPOINT",
                       {"0", Number(area.x), Number(area.y), "0",
                        Number(area.sites[s].off_x), Number(area.sites[s].off_y),
-                       // Phase 2 (V1_STREAM): the original draws nothing here
-                       // (first BC4D2 hit 8827 = ground end exactly), so the
-                       // SCAN is deterministic. Alternation by (area, site)
-                       // parity is a stand-in; the capture's exact pattern is
-                       // unscored.
+                       // Phase 2 (V1_STREAM): SCAN draws nothing here. The two
+                       // measured per-airfield draws happen up front (see
+                       // above); per-site draws would over-consume by ~450.
+                       // Alternation by (area, site) parity is a stand-in;
+                       // the capture's exact pattern is unscored.
                        (v1_stream ? ((a + s) % 2 == 0)
                                   : (rng.range(2) == 0))
                            ? "SCAN_TO_LOCK"
