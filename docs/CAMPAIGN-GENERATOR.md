@@ -760,7 +760,10 @@ exists for any of them.
   class byte takes five (0 to 4); neither equals the target-table class code
   (40..47 for airfields, 90..95 for ports) that the generator stores, so the
   mapping between the two encodings is still to be established, and the area
-  record's coordinate field has not yet been located;
+  record's coordinates are reached indirectly (the record points at a target
+  structure, and the selector reads the target's x and y from that structure
+  before choosing a base), so matching these records to our area names needs
+  one more dump that follows that pointer;
 * therefore the package *totals* per capture. The captures hold 28, 31, 17
   and 27 strike packages because the number of eligible base-and-target pairs
   changes with the campaign state (19, 22, 10 and 18 pairs); the per-pair cap
