@@ -754,7 +754,13 @@ exists for any of them.
   per-area kind byte with the kind being tasked and applies two per-side
   permission tests plus doctrine toggles; the predicated shape is decoded but
   the per-side permission tables are runtime data whose format is not yet
-  established, and the model does not carry the area kind/class bytes yet;
+  established, and the model does not carry the area kind/class bytes yet.
+  What has been measured: over 706 distinct area records the kind byte takes
+  nine values (20, 2, 1, 14, 15, 16, 17, 19, 5, with 20 dominant) and the
+  class byte takes five (0 to 4); neither equals the target-table class code
+  (40..47 for airfields, 90..95 for ports) that the generator stores, so the
+  mapping between the two encodings is still to be established, and the area
+  record's coordinate field has not yet been located;
 * therefore the package *totals* per capture. The captures hold 28, 31, 17
   and 27 strike packages because the number of eligible base-and-target pairs
   changes with the campaign state (19, 22, 10 and 18 pairs); the per-pair cap
