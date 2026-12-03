@@ -1528,6 +1528,19 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         }
         ++base.stock_capacity[slot];
     }
+    if (std::getenv("OPENEF2000_DUMP_LEDGER") != nullptr) {
+        for (const auto& base : campaign.bases) {
+            for (std::size_t s = 0; s < base.stock_capacity.size(); ++s) {
+                if (base.stock_capacity[s] == 0) continue;
+                std::fprintf(stderr, "LEDGERX base%-2d %-12s slot%-2zu %-10s cap%d\n",
+                             base.index, base.name.c_str(), s,
+                             s < base.stock_types.size()
+                                 ? base.stock_types[s].c_str()
+                                 : "?",
+                             base.stock_capacity[s]);
+            }
+        }
+    }
     auto stock_slot = [](const GenBase* base, const std::string& type) {
         const auto it =
             std::find(base->stock_types.begin(), base->stock_types.end(), type);
