@@ -967,6 +967,11 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         std::getenv("OPENEF2000_V1_LADDER") != nullptr;
     const bool v1_stream =
         v1_ladder && std::getenv("OPENEF2000_V1_STREAM") != nullptr;
+    //! Measured claim state order (claim probe): required values walk
+    //! 6,4,4 -> 6,4,1 -> 6,2,1 -> 2,2,1 -> 2,2 -> 2 on the SAME base, i.e.
+    //! last slot down first, then the middle to 2, then the strike slot to 2,
+    //! then slots are dropped. A state is taken only if every slot fills.
+    const bool v1_chain = std::getenv("OPENEF2000_V1_CHAIN") != nullptr;
     //! Stream-position probe for Phase-2 alignment: state + draw count at
     //! phase boundaries and per strike package. Dump-gated, never affects
     //! the stream. Compare against the anchored reference (CALL0
@@ -2951,6 +2956,8 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 // (the capture mixes 4-, 3-, 2- and 1-ship escorts).
                 bool af_ww = false;
                 bool af_extra = false;
+                std::string af_strike_type = type;
+                std::string af_ww_type = type;
                 bool interd_sead = false;
                 bool interd_escort = false;
                 int escort_ships = 4;
@@ -3132,6 +3139,59 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                 std::clamp(std::min(4, eavail), 0, 4);
                         }
                         af_extra = want_esc && escort_ships >= 2;
+                        if (v1_chain && role == "AF_KILL" &&
+                            req.side == std::string("RUSSIAN")) {
+                            // The template starts at the selector cap (6 for
+                            // an eastern strike), not at our pool clamp.
+                            const int n0 = 6;
+                            std::vector<std::array<int, 3>> states;
+                            for (int a2 = 4; a2 >= 1; --a2)
+                                states.push_back({n0, 4, a2});
+                            for (int a1 = 3; a1 >= 2; --a1)
+                                states.push_back({n0, a1, 1});
+                            for (int a0 = n0 - 1; a0 >= 2; --a0)
+                                states.push_back({a0, 2, 1});
+                            states.push_back({2, 2, 0});
+                            states.push_back({2, 0, 0});
+                            for (const auto& st : states) {
+                                int nslots = st[2] == 0 ? 2 : 3;
+                                if (st[1] == 0) nslots = 1;
+                                std::map<std::string, int> reserved;
+                                std::vector<std::string> pick[3];
+                                bool fit = true;
+                                for (int i = 0; i < nslots && fit; ++i) {
+                                    // Pattern A/B for an eastern strike slot
+                                    // are 0b 0a 09 14 15 ... and 0b 15 09 0d
+                                    // 0e ...; only Su-35 (0x0b) and Su-34
+                                    // (0x15) exist on the eastern bases, so
+                                    // no other strike type may be offered.
+                                    std::vector<std::string> order{type};
+                                    if (type != std::string("SU34"))
+                                        order.push_back("SU34");
+                                    for (const auto& t : order) {
+                                        if (unused_at(base, t) - reserved[t]
+                                                >= st[i]) {
+                                            pick[i].push_back(t);
+                                            reserved[t] += st[i];
+                                            break;
+                                        }
+                                    }
+                                    if (pick[i].empty()) fit = false;
+                                }
+                                if (!fit) continue;
+                                strike_ships = st[0];
+                                af_strike_type = pick[0].front();
+                                af_ww = nslots >= 2;
+                                ww_ships = st[1];
+                                if (nslots >= 2) af_ww_type = pick[1].front();
+                                af_extra = nslots >= 3;
+                                if (nslots >= 3) {
+                                    escort_ships = st[2];
+                                    af_escort = pick[2].front();
+                                }
+                                break;
+                            }
+                        }
                         // Escort size is the tail (already via available);
                         // WW size already clamped above.
                         if (std::getenv("OPENEF2000_DUMP_AFKILL") != nullptr) {
@@ -3294,13 +3354,27 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                 nullptr, nullptr, wave + 2, true, id);
                     out->aircraft += 1 + sup_ships;
                 } else if (role == "AF_KILL") {
-                    const int strike = half_for_pool(base, type, strike_ships);
-                    emit_flight(base, type.c_str(), "STRIKE", strike, target,
-                                pkg_route, wave, true, id, strike_ships);
+                    if (std::getenv("OPENEF2000_DUMP_COMMIT") != nullptr) {
+                        const int sl = stock_slot(base, type);
+                        std::fprintf(
+                            stderr,
+                            "COMMITX base%-2d %-6s %-10s cap%-3d com%-3d "
+                            "strike%d\n",
+                            base->index, type.c_str(),
+                            target ? target->name.c_str() : "-",
+                            sl < 0 ? -1 : base->stock_capacity[sl],
+                            sl < 0 ? -1 : base->stock_committed[sl],
+                            strike_ships);
+                    }
+                    const int strike =
+                        half_for_pool(base, af_strike_type, strike_ships);
+                    emit_flight(base, af_strike_type.c_str(), "STRIKE", strike,
+                                target, pkg_route, wave, true, id,
+                                strike_ships);
                     out->aircraft += strike;
                     if (af_ww) {
-                        emit_flight(base, type.c_str(), "WW", ww_ships, target,
-                                    pkg_route, wave + 2, true, id);
+                        emit_flight(base, af_ww_type.c_str(), "WW", ww_ships,
+                                    target, pkg_route, wave + 2, true, id);
                         out->aircraft += ww_ships;
                     }
                     if (af_extra) {
