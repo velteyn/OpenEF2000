@@ -582,12 +582,16 @@ the package policy, which the original also varies from turn to turn.
 
 ### 5.3d Strike package construction: template, pool ledger, variant ladder (draft)
 
-*Status: draft. Mechanism decoded from six live generations with
-breakpoint traces joined to per-mission register, pool-table and
-request-block dumps (all single-fetch early packages; multi-fetch
-scans observed late only). Counts below are exact where stated;
-decision gates marked **open** still need a targeted run. This section
-explains the composition/member misses; it is not yet implemented.*
+*Status: draft, partly superseded by §5.3e.* Mechanism decoded from six
+live generations with breakpoint traces joined to per-mission register,
+pool-table and request-block dumps (all single-fetch early packages;
+multi-fetch scans observed late only). Counts below are exact where
+stated; decision gates marked **open** still need a targeted run.
+Where this section and §5.3e disagree, **§5.3e wins**: it is the version
+that reproduces the reference capture exactly. In particular the
+"per-type pool inits" and "variant ladder" paragraphs here were fitted
+before the per-base roster arrays and the claim state chain were
+measured.
 
 The strike loop builds one package per iteration in this order: fetch a
 mission template, run two validators (both pass in every sample),
@@ -676,6 +680,87 @@ byte; Soviet packages never draw it, NATO sometimes); the exact
 `[0x18]`/candidate/global-gate inputs per fetch; Bodo/Rygge pool
 inits; the SU34-escort deduction site; whether the reduced rung
 exists for Soviet templates (only full and min observed).
+
+### 5.3e Claim and package sizing: verified rule
+
+*Status: verified on the reference capture. With this rule the generated
+missions match the reference capture completely: 28 of 28 strike packages
+composition-exact and 28 of 28 carrying the same ships. Everything in this
+subsection was read out of the original's own claim routine and then
+replayed against 2 122 recorded claim attempts, of which 2 121 agree (the
+single disagreement is a capture truncated by the recorder, not a rule
+failure).*
+
+**The base roster.** A base holds two byte arrays indexed by aircraft type
+code: a capacity array and a committed array. Both are sized from the high
+word of one dword count field. The entry type index is the same byte that
+the template patterns use, so `0x0b` is the Su-35 slot and `0x15` the Su-34
+slot. The capacity array is filled when the base record is built, by walking
+the unit list and counting entries that pass the position test (a unit
+belongs to a base only when their map positions are equal), a class filter,
+an active flag and a force-table test. The committed array starts at zero
+and grows as packages are claimed.
+
+**The claim.** A package template carries a slot count and a table of
+10-byte slot entries: a flag word, a required-ship byte, a pointer to an
+8-byte type pattern and a chosen-type byte. For every flagged slot the
+routine scans the pattern from the first byte:
+
+* pattern byte `0x25` ends the scan for that slot;
+* a slot is accepted when `required <= capacity[type] - committed[type]`
+  **and** an instance check passes (the base must physically hold at least
+  `required` still-unassigned airframes of that type at that position);
+* on acceptance the chosen type is stored and `committed[type] += required`;
+* if no pattern byte fits, the whole claim fails, every reservation made by
+  that attempt is rolled back, and the caller steps the required values down
+  and retries.
+
+The measured step order is: last slot down to one, then the middle slot down
+to two, then the strike slot down to two, then trailing slots are dropped.
+For an eastern strike package that is
+`6,4,4 -> 6,4,3 -> ... -> 6,4,1 -> 6,3,1 -> 6,2,1 -> 5,2,1 -> ... -> 2,2,1 -> 2,2`.
+The starting value is the ship selector's cap for the side (six for an
+eastern strike), **not** the package size the generator had already clamped
+to the pool; starting from the clamped size is what made earlier attempts
+miss the two-ship and one-ship tails.
+
+**Slots to flights.** Each accepted slot becomes one flight of exactly its
+accepted `required` size and its chosen type. One role-specific exception,
+measured across all four captures: CAP packages fly half the slot size
+(a four-ship slot flies two), and that is the only shape difference between
+the accepted slots and the emitted flights.
+
+**How many packages.** A package is offered to candidate bases in ascending
+base index order and the claim runs on the first base that can satisfy it.
+Reach is Euclidean: an eastern strike accepts a base between 100 and 150
+map units of the target, a western strike between 100 and 150 as well, and
+one class uses 120 to 200 or 200 to 500. A base cannot attack its own map
+position. At most **three** packages are generated per base-and-target pair,
+and the third is the last: the distribution over the reference capture is
+14 pairs with one package, 1 with two and 4 with three.
+
+**Verified consequence.** The three formerly missing Russian strike packages
+now come out right for the right reasons: the second Kristiansand package
+flies two plus two because only four Su-35s remain on a base whose committed
+count is 32 of 36; the third Rygge package's third slot falls through from
+Su-35 to a four-ship Su-34 because two Su-35s remain; and the last Rygge
+package opens on six Su-34s because only two Su-35s are left, then spends
+them on the two-ship slot and closes with a single Su-34. No special case
+exists for any of them.
+
+**Open in this area (not yet verified, do not treat as rules):**
+
+* which areas are tasked for which mission kind. The selector compares a
+  per-area kind byte with the kind being tasked and applies two per-side
+  permission tests plus doctrine toggles; the predicated shape is decoded but
+  the per-side permission tables are runtime data whose format is not yet
+  established, and the model does not carry the area kind/class bytes yet;
+* therefore the package *totals* per capture. The captures hold 28, 31, 17
+  and 27 strike packages because the number of eligible base-and-target pairs
+  changes with the campaign state (19, 22, 10 and 18 pairs); the per-pair cap
+  of three is already reproduced, the pair set is not;
+* the holdout agreement run over all four captures, which is what would move
+  the two items above from open to verified.
 
 ### 5.4 Victory and defeat
 
