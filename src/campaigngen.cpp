@@ -972,6 +972,9 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
     //! last slot down first, then the middle to 2, then the strike slot to 2,
     //! then slots are dropped. A state is taken only if every slot fills.
     const bool v1_chain = std::getenv("OPENEF2000_V1_CHAIN") != nullptr;
+    //! Use the installation model's own defence-point labels as the site set
+    //! (count and positions) instead of the fixed per-class ring.
+    const bool v1_sites = std::getenv("OPENEF2000_V1_SITES") != nullptr;
     //! Stream-position probe for Phase-2 alignment: state + draw count at
     //! phase boundaries and per strike package. Dump-gated, never affects
     //! the stream. Compare against the anchored reference (CALL0
@@ -1307,7 +1310,9 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             }
         }
         if (!ring.empty()) {
-            for (int i = 0; i < count; ++i) {
+            const int ring_count =
+                v1_sites ? static_cast<int>(ring.size()) : count;
+            for (int i = 0; i < ring_count; ++i) {
                 const SsLabel& label = *ring[static_cast<std::size_t>(i) % ring.size()];
                 DefenceSite site;
                 int ox = label.x;
