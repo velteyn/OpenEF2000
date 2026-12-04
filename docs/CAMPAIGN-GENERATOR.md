@@ -805,7 +805,12 @@ exists for any of them.
   classes 0x0b and 0x56, three for 0x31 and 0x49, and a random one or two
   otherwise. The target supply - and therefore the number of packages per turn
   - is thus a function of placeholder slots, class constants and those draws,
-  which is why the per-capture totals move. The rule that turns groups into
+  which is why the per-capture totals move. One input is not yet faithful: the
+  number of defence slots an installation carries. The reference derives it
+  from each installation model (per-area counts of twelve, ten, nine were
+  observed), while this generator still uses a fixed eight-position ring per
+  class, so the per-area placeholder counts have to come from the models
+  before the group quota can be reproduced. The rule that turns groups into
   tasked packages is still open;
 * therefore the package *totals* per capture. The captures hold 28, 31, 17
   and 27 strike packages because the number of eligible base-and-target pairs
