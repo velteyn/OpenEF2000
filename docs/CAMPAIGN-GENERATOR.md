@@ -795,8 +795,18 @@ exists for any of them.
   elements its installation model carries (kind `0xFF`, or `0xFE` when the area
   class is not `I`/`O`), and the "already tasked" counters are per-call locals
   zeroed at the start of each area, so they do not carry across areas or turns.
-  The other kinds' builders and the rule that turns groups into tasked packages
-  are still open;
+  The kind rotation is complete: area classes 0/2/5 rotate the mission kinds
+  0x11, 0x08, 0x13, 0x0e and classes 1/3/4 rotate 0x1a, 0x16, 0x17, 0x17.
+
+  The sub-target list those groups are built from is **generated**, not loaded
+  from the campaign files: a construction pass runs before tasking, walks the
+  areas, and for every placeholder slot allocates sub-target records whose
+  positions are scattered by random draws; a slot receives two records for
+  classes 0x0b and 0x56, three for 0x31 and 0x49, and a random one or two
+  otherwise. The target supply - and therefore the number of packages per turn
+  - is thus a function of placeholder slots, class constants and those draws,
+  which is why the per-capture totals move. The rule that turns groups into
+  tasked packages is still open;
 * therefore the package *totals* per capture. The captures hold 28, 31, 17
   and 27 strike packages because the number of eligible base-and-target pairs
   changes with the campaign state (19, 22, 10 and 18 pairs); the per-pair cap
