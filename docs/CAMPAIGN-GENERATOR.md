@@ -808,9 +808,14 @@ exists for any of them.
   which is why the per-capture totals move. One input is not yet faithful: the
   number of defence slots an installation carries. The reference derives it
   from each installation model (per-area counts of twelve, ten, nine were
-  observed), while this generator still uses a fixed eight-position ring per
-  class, so the per-area placeholder counts have to come from the models
-  before the group quota can be reproduced. The rule that turns groups into
+  observed). The generator can now take the site set from the model's own
+  defence labels (behind a flag), which leaves the parity gate and the ground
+  roster unchanged; but the parsed models carry exactly eight defence labels
+  per airfield, so the count still does not reproduce the observed range. The
+  entries the selector walks and the groups the construction builds are also
+  not yet reconciled: the observed record kinds (1, 2 and 20 dominating) do not
+  match the construction's kind rotation, so one of the two layers is still
+  misidentified. The rule that turns groups into
   tasked packages is still open;
 * therefore the package *totals* per capture. The captures hold 28, 31, 17
   and 27 strike packages because the number of eligible base-and-target pairs
