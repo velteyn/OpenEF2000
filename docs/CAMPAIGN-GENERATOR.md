@@ -819,13 +819,12 @@ exists for any of them.
   kind-20 records are strike groups (one per rotation round that found
   matches) while other kinds come from builders serving other classes.
 
-  Records separate by kind on three fields: strike groups carry a status byte
-  of 2, a count of 1, a zero word at `+0x10` and `0xffff` at `+0x0e`, while
-  kinds 1 and 2 carry status 0 and a word at `+0x10` inside the mission-id
-  range. That suggests `+0x10` is the mission a record has been assigned to
-  and `+9` a status, so kinds 1 and 2 are records already consumed by earlier
-  passes and the kind-20 records are still free - a working hypothesis, not yet
-  verified. The rule that turns groups into tasked packages is still open;
+  Records separate by kind on a few fields, but those fields do not encode
+  consumption: the byte at `+9` is written by each builder branch (the target
+  builder writes 0 and 1 on its two branches, the strike builder writes 2) and
+  the word at `+0x10` is a caller-supplied value that no tasking routine reads.
+  So the shape table identifies which builder branch produced a record, not
+  whether it has been used. The rule that turns groups into tasked packages is still open;
 * therefore the package *totals* per capture. The captures hold 28, 31, 17
   and 27 strike packages because the number of eligible base-and-target pairs
   changes with the campaign state (19, 22, 10 and 18 pairs); the per-pair cap
