@@ -1533,6 +1533,18 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         }
         ++base.stock_capacity[slot];
     }
+    if (std::getenv("OPENEF2000_DUMP_SLOTS") != nullptr) {
+        for (const auto& a : campaign.areas) {
+            int ph = 0;
+            for (int k : a.model_kinds) {
+                if (k == 0xFFFF || k == 0xFFFE || k == 0xFF || k == 0xFE) ++ph;
+            }
+            std::fprintf(stderr,
+                         "SLOTSX %-16s x%-5d y%-5d type%-4d kinds%-3zu ph%d\n",
+                         a.name.c_str(), a.x, a.y, a.type,
+                         a.model_kinds.size(), ph);
+        }
+    }
     if (std::getenv("OPENEF2000_DUMP_AREAS") != nullptr) {
         for (const auto& a : campaign.areas) {
             std::fprintf(stderr, "AREASX %-16s x%-5d y%-5d type%-4d side%s\n",
