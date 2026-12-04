@@ -779,10 +779,16 @@ exists for any of them.
   group count at `+0x12` and a pointer at `+0x13` to a 0x7c-byte group block
   (allocated as "hd_groups"), whose own header and fields the selector then
   reads. Several groups therefore share one position, one per kind, which is
-  why the same place appears several times with different kinds. Reproducing
-  the package set needs the rule that decides how many groups each area gets
-  and which of them are tasked - still open, but now stated in terms of the
-  group records that can be measured directly;
+  why the same place appears several times with different kinds. For the strike
+  kind the group construction is decoded: one builder walks the sub-target
+  list, takes entries matching the area's class, side and position that pass
+  two further tests, marks each taken entry, decrements the area's counter and
+  builds one group whose block carries the area position plus an array of the
+  collected entries. The caller supplies how many entries it takes: it
+  differences two per-area counters and passes that value when it lies between
+  one and eight, or a flat eight when it is nine or more - so the group size is
+  a state-derived quota capped at eight, not a constant. The other kinds'
+  builders and the rule that turns groups into tasked packages are still open;
 * therefore the package *totals* per capture. The captures hold 28, 31, 17
   and 27 strike packages because the number of eligible base-and-target pairs
   changes with the campaign state (19, 22, 10 and 18 pairs); the per-pair cap
