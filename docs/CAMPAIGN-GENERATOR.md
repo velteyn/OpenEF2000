@@ -817,8 +817,15 @@ exists for any of them.
   same list: the strike builder gives its record a fixed kind (0x14) and uses
   the rotation value only to filter which sub-targets it takes, so the
   kind-20 records are strike groups (one per rotation round that found
-  matches) while other kinds come from builders serving other classes. The rule that turns groups into
-  tasked packages is still open;
+  matches) while other kinds come from builders serving other classes.
+
+  Records separate by kind on three fields: strike groups carry a status byte
+  of 2, a count of 1, a zero word at `+0x10` and `0xffff` at `+0x0e`, while
+  kinds 1 and 2 carry status 0 and a word at `+0x10` inside the mission-id
+  range. That suggests `+0x10` is the mission a record has been assigned to
+  and `+9` a status, so kinds 1 and 2 are records already consumed by earlier
+  passes and the kind-20 records are still free - a working hypothesis, not yet
+  verified. The rule that turns groups into tasked packages is still open;
 * therefore the package *totals* per capture. The captures hold 28, 31, 17
   and 27 strike packages because the number of eligible base-and-target pairs
   changes with the campaign state (19, 22, 10 and 18 pairs); the per-pair cap
