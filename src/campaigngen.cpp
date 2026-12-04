@@ -1533,6 +1533,12 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         }
         ++base.stock_capacity[slot];
     }
+    if (std::getenv("OPENEF2000_DUMP_AREAS") != nullptr) {
+        for (const auto& a : campaign.areas) {
+            std::fprintf(stderr, "AREASX %-16s x%-5d y%-5d type%-4d side%s\n",
+                         a.name.c_str(), a.x, a.y, a.type, a.side.c_str());
+        }
+    }
     if (std::getenv("OPENEF2000_DUMP_LEDGER") != nullptr) {
         for (const auto& base : campaign.bases) {
             for (std::size_t s = 0; s < base.stock_capacity.size(); ++s) {
