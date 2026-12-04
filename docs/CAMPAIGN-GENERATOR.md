@@ -774,10 +774,15 @@ exists for any of them.
     earlier "the pass rewrites the byte" reading was wrong: what looked like
     cycling at a position was the pass walking different records there.
 
-  The tasking list is therefore (position, record) entries whose kind is a
-  fixed property of the record, and reproducing the package set needs the rule
-  that decides which records exist for an area and which of them are tasked -
-  still open, but now stated in terms that can be measured directly;
+  Those records are **target groups**, not areas: each one is allocated by a
+  builder that stores the mission kind at `+0x0a`, the class at `+0x0b`, a
+  group count at `+0x12` and a pointer at `+0x13` to a 0x7c-byte group block
+  (allocated as "hd_groups"), whose own header and fields the selector then
+  reads. Several groups therefore share one position, one per kind, which is
+  why the same place appears several times with different kinds. Reproducing
+  the package set needs the rule that decides how many groups each area gets
+  and which of them are tasked - still open, but now stated in terms of the
+  group records that can be measured directly;
 * therefore the package *totals* per capture. The captures hold 28, 31, 17
   and 27 strike packages because the number of eligible base-and-target pairs
   changes with the campaign state (19, 22, 10 and 18 pairs); the per-pair cap
