@@ -757,14 +757,16 @@ exists for any of them.
   established, and the model does not carry the area kind/class bytes yet.
   What has been measured: the area record points at a target structure and
   the selector reads the target x and y from it, which resolves exactly onto
-  our own area table (verified against eight named areas), so the record can be
-  identified reliably. The kind byte, however, is **not** a static attribute:
-  at fixed coordinates it cycles while the pass runs (for example
-  20, 1, 2, 20, 1, 2 for one area and 20, 1, 2, 16, 19, ... for another), i.e.
-  the tasking pass rewrites it as it iterates kinds and then compares the
-  record against the kind it is currently processing. A static per-area kind
-  or class table therefore cannot be built, and the model must reproduce the
-  assignment order instead of looking the value up;
+  our own area table (verified against eight named areas: Vaxjo, Kristiansand,
+  Rygge, Gardemoen, Bergen, Molde, Vaernes, Myland), so positions are
+  reliable. The kind byte is not yet understood: at one coordinate the list
+  contains several **distinct records** (nine to twelve different record
+  pointers were observed at each of three sampled areas) whose kind bytes
+  differ, and the sequence over the run repeats (for example
+  20, 1, 2, 20, 1, 2, ... and 20, 1, 2, 16, 19, ...). Whether the kind is a
+  per-record attribute set when the record is created, or a value the pass
+  rewrites while it iterates kinds, is therefore still open; both readings fit
+  the current evidence, and no static lookup table should be built from it;
 * therefore the package *totals* per capture. The captures hold 28, 31, 17
   and 27 strike packages because the number of eligible base-and-target pairs
   changes with the campaign state (19, 22, 10 and 18 pairs); the per-pair cap
