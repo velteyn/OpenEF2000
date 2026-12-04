@@ -806,12 +806,13 @@ exists for any of them.
   otherwise. The target supply - and therefore the number of packages per turn
   - is thus a function of placeholder slots, class constants and those draws,
   which is why the per-capture totals move. One input is not yet faithful: the
-  number of defence slots an installation carries. The reference derives it
-  from each installation model (per-area counts of twelve, ten, nine were
-  observed). The generator can now take the site set from the model's own
-  defence labels (behind a flag), which leaves the parity gate and the ground
-  roster unchanged; but the parsed models carry exactly eight defence labels
-  per airfield, so the count still does not reproduce the observed range. The
+  number of defence slots an installation carries, and it comes from the
+  installation model: the shipped models carry eight defence labels per
+  airfield and the generator reproduces that, so the round count needs no fix.
+  The per-area record totals of twelve, ten and nine observe count the groups
+  of *all* builders, not the rounds. The
+  site set can also come from those labels (behind a flag), which leaves the
+  parity gate and the ground roster unchanged. The
   entries the selector walks and the groups the construction builds are the
   same list: the strike builder gives its record a fixed kind (0x14) and uses
   the rotation value only to filter which sub-targets it takes, so the

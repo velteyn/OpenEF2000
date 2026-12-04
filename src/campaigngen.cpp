@@ -1540,14 +1540,19 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
     }
     if (std::getenv("OPENEF2000_DUMP_SLOTS") != nullptr) {
         for (const auto& a : campaign.areas) {
-            int ph = 0;
+            int ph = 0, hff = 0, hfe = 0, hffff = 0, hfffe = 0;
             for (int k : a.model_kinds) {
-                if (k == 0xFFFF || k == 0xFFFE || k == 0xFF || k == 0xFE) ++ph;
+                if (k == 0xFFFF) ++hffff;
+                if (k == 0xFFFE) ++hfffe;
+                if (k == 0xFF) ++hff;
+                if (k == 0xFE) ++hfe;
+                if ((k & 0xFF) == 0xFF || (k & 0xFF) == 0xFE) ++ph;
             }
             std::fprintf(stderr,
-                         "SLOTSX %-16s x%-5d y%-5d type%-4d kinds%-3zu ph%d\n",
+                         "SLOTSX %-16s x%-5d y%-5d type%-4d kinds%-3zu ph%-3d "
+                         "ffff%-3d fffe%-3d ff%-3d fe%d\n",
                          a.name.c_str(), a.x, a.y, a.type,
-                         a.model_kinds.size(), ph);
+                         a.model_kinds.size(), ph, hffff, hfffe, hff, hfe);
         }
     }
     if (std::getenv("OPENEF2000_DUMP_AREAS") != nullptr) {
