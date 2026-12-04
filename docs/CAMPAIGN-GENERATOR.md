@@ -784,11 +784,14 @@ exists for any of them.
   list, takes entries matching the area's class, side and position that pass
   two further tests, marks each taken entry, decrements the area's counter and
   builds one group whose block carries the area position plus an array of the
-  collected entries. The caller supplies how many entries it takes: it
-  differences two per-area counters and passes that value when it lies between
-  one and eight, or a flat eight when it is nine or more - so the group size is
-  a state-derived quota capped at eight, not a constant. The other kinds'
-  builders and the rule that turns groups into tasked packages are still open;
+  collected entries. How many entries a group takes is decoded: the caller
+  counts, per kind, the matching sub-targets at the area's position and
+  subtracts the number already tasked; a positive difference is built as that
+  many entries and a difference of nine or more as a flat eight, after which
+  the tasked counter grows by the amount built. So the number of groups per
+  area and kind is `min(unused sub-targets, 8)` - deterministic and
+  state-derived, not a constant. The other kinds' builders and the rule that
+  turns groups into tasked packages are still open;
 * therefore the package *totals* per capture. The captures hold 28, 31, 17
   and 27 strike packages because the number of eligible base-and-target pairs
   changes with the campaign state (19, 22, 10 and 18 pairs); the per-pair cap
