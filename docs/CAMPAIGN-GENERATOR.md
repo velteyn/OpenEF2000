@@ -759,14 +759,25 @@ exists for any of them.
   the selector reads the target x and y from it, which resolves exactly onto
   our own area table (verified against eight named areas: Vaxjo, Kristiansand,
   Rygge, Gardemoen, Bergen, Molde, Vaernes, Myland), so positions are
-  reliable. The kind byte is not yet understood: at one coordinate the list
-  contains several **distinct records** (nine to twelve different record
-  pointers were observed at each of three sampled areas) whose kind bytes
-  differ, and the sequence over the run repeats (for example
-  20, 1, 2, 20, 1, 2, ... and 20, 1, 2, 16, 19, ...). Whether the kind is a
-  per-record attribute set when the record is created, or a value the pass
-  rewrites while it iterates kinds, is therefore still open; both readings fit
-  the current evidence, and no static lookup table should be built from it;
+  reliable. Two properties of the record then differ, and the difference
+  matters:
+
+  * the class byte is **constant per position** - every record at one
+    coordinate carries the same class (for example Vaxjo always 2,
+    Kristiansand and Rygge 0, Vaernes 1) - so a class can be attached to our
+    own areas by position;
+  * the kind byte is **constant per record**, not per position, and an area
+    has several records: 339 distinct positions carried 706 records, mostly
+    one to three per position but up to thirteen, with kinds such as
+    `{1x1, 2x8, 20x3}` at Vaxjo. Tracking individual records across the whole
+    run shows no record ever changing its kind (706 of 706 constant), so the
+    earlier "the pass rewrites the byte" reading was wrong: what looked like
+    cycling at a position was the pass walking different records there.
+
+  The tasking list is therefore (position, record) entries whose kind is a
+  fixed property of the record, and reproducing the package set needs the rule
+  that decides which records exist for an area and which of them are tasked -
+  still open, but now stated in terms that can be measured directly;
 * therefore the package *totals* per capture. The captures hold 28, 31, 17
   and 27 strike packages because the number of eligible base-and-target pairs
   changes with the campaign state (19, 22, 10 and 18 pairs); the per-pair cap
