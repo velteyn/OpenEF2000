@@ -812,10 +812,11 @@ exists for any of them.
   defence labels (behind a flag), which leaves the parity gate and the ground
   roster unchanged; but the parsed models carry exactly eight defence labels
   per airfield, so the count still does not reproduce the observed range. The
-  entries the selector walks and the groups the construction builds are also
-  not yet reconciled: the observed record kinds (1, 2 and 20 dominating) do not
-  match the construction's kind rotation, so one of the two layers is still
-  misidentified. The rule that turns groups into
+  entries the selector walks and the groups the construction builds are the
+  same list: the strike builder gives its record a fixed kind (0x14) and uses
+  the rotation value only to filter which sub-targets it takes, so the
+  kind-20 records are strike groups (one per rotation round that found
+  matches) while other kinds come from builders serving other classes. The rule that turns groups into
   tasked packages is still open;
 * therefore the package *totals* per capture. The captures hold 28, 31, 17
   and 27 strike packages because the number of eligible base-and-target pairs
