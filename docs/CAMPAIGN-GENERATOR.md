@@ -790,8 +790,13 @@ exists for any of them.
   many entries and a difference of nine or more as a flat eight, after which
   the tasked counter grows by the amount built. So the number of groups per
   area and kind is `min(unused sub-targets, 8)` - deterministic and
-  state-derived, not a constant. The other kinds' builders and the rule that
-  turns groups into tasked packages are still open;
+  state-derived, not a constant. Two further details are measured: the number
+  of group-building rounds for an area equals the number of placeholder
+  elements its installation model carries (kind `0xFF`, or `0xFE` when the area
+  class is not `I`/`O`), and the "already tasked" counters are per-call locals
+  zeroed at the start of each area, so they do not carry across areas or turns.
+  The other kinds' builders and the rule that turns groups into tasked packages
+  are still open;
 * therefore the package *totals* per capture. The captures hold 28, 31, 17
   and 27 strike packages because the number of eligible base-and-target pairs
   changes with the campaign state (19, 22, 10 and 18 pairs); the per-pair cap
