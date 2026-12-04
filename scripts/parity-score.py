@@ -300,7 +300,7 @@ def main():
     print(f"strike packages {gn} vs {cn}, missing {miss}, extra {extra}, bases {base_ok}/{cn}"
           f"  {'MATCH' if miss == 0 and extra == 0 and base_ok == cn else 'DIFF'}")
     if missing:
-        print("  missing:", sorted(missing.items()))
+        print("  missing:", sorted(missing.items(), key=lambda kv: str(kv[0])))
     if extrak:
         print("  extra:", sorted(extrak.items()))
 
