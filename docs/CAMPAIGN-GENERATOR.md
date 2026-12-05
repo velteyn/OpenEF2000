@@ -828,9 +828,14 @@ exists for any of them.
   a separate pass: the strike tasking routine runs six times per generation and
   each call walks records whose kinds (one, two, three, four and six, dominated
   by six) and fields differ from the mission list's, with a fixed class of 49
-  and a word at `+0x10` that is not a mission id. The group and quota analysis
-  above belongs to that target side. The strike tasking itself remains
-  separately verified. The rule that turns groups into tasked packages is still open;
+  and a word at `+0x10` that is not a mission id. The records themselves are
+  **area-and-kind** entries: one per installation per mission kind, carrying
+  the installation model name, the map position, a class of 49 and the kind
+  byte. The selector therefore iterates area-kind entries, which is why the
+  same place appears several times with different kinds, and the counts follow
+  from how many of those entries are tasked within the three-per-pair quota.
+  The group and quota analysis above belongs to that target side. The strike
+  tasking itself remains separately verified. The rule that turns groups into tasked packages is still open;
 * therefore the package *totals* per capture. The captures hold 28, 31, 17
   and 27 strike packages because the number of eligible base-and-target pairs
   changes with the campaign state (19, 22, 10 and 18 pairs); the per-pair cap
