@@ -842,8 +842,11 @@ exists for any of them.
   measured records, but sixty-six northern-Norwegian areas are tagged Norwegian
   by the original although both the scenario and the campaign state call them
   Russian. It is not carried by the side token, the target table (no nation
-  column), the model or the installation type, so it is most likely geographic
-  and needs the country-map source; there is no assignment rule to decode.
+  column), the model or the installation type. It is geographic: the measured
+  kinds occupy disjoint map regions (three kinds in separate x-bands, one
+  along the coast and north), and the original walks a forty-by-forty grid of
+  map cells, which is consistent with a per-cell nation record. Locating that
+  cell map is the remaining input; there is no assignment rule to decode.
   The group and quota analysis above belongs to that target side. The strike
   tasking itself remains separately verified. The rule that turns groups into tasked packages is still open;
 * therefore the package *totals* per capture. The captures hold 28, 31, 17
