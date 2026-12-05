@@ -837,9 +837,13 @@ exists for any of them.
   The kind byte is the area's **nation code**, not a mission kind: joining 384
   records by position gives a one-to-one mapping (1 Russian, 2 Swedish,
   3 Finnish, 4 Baltic, 6 Norwegian), so the list is one record per area
-  carrying its nation. The generator stores allegiance (for example NATO) where
-  the game stores the nation, which is the difference to close before the list
-  can be reproduced; there is no assignment rule to decode.
+  carrying its nation. The nation is fixed per area and independent of
+  ownership: taking it from the scenario side reproduces 318 of the 384
+  measured records, but sixty-six northern-Norwegian areas are tagged Norwegian
+  by the original although both the scenario and the campaign state call them
+  Russian. It is not carried by the side token, the target table (no nation
+  column), the model or the installation type, so it is most likely geographic
+  and needs the country-map source; there is no assignment rule to decode.
   The group and quota analysis above belongs to that target side. The strike
   tasking itself remains separately verified. The rule that turns groups into tasked packages is still open;
 * therefore the package *totals* per capture. The captures hold 28, 31, 17
