@@ -819,12 +819,13 @@ exists for any of them.
   kind-20 records are strike groups (one per rotation round that found
   matches) while other kinds come from builders serving other classes.
 
-  Records separate by kind on a few fields, but those fields do not encode
-  consumption: the byte at `+9` is written by each builder branch (the target
-  builder writes 0 and 1 on its two branches, the strike builder writes 2) and
-  the word at `+0x10` is a caller-supplied value that no tasking routine reads.
-  So the shape table identifies which builder branch produced a record, not
-  whether it has been used. The rule that turns groups into tasked packages is still open;
+  Those records are **parsed from the scenario data**, not built at run time:
+  a reader fills each record from the file (flag, class, kind, a lookup of the
+  kind, two words, a group count) and allocates the group block for it. The
+  kind therefore is a data field, which is why kinds 1, 2 and 20 appear without
+  any constructor writing them. The builders described above serve the run-time
+  construction path instead. The remaining task is to map this parsed target
+  table onto the conflict-file rows the generator already reads. The rule that turns groups into tasked packages is still open;
 * therefore the package *totals* per capture. The captures hold 28, 31, 17
   and 27 strike packages because the number of eligible base-and-target pairs
   changes with the campaign state (19, 22, 10 and 18 pairs); the per-pair cap
