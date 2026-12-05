@@ -824,9 +824,13 @@ exists for any of them.
   `+0x10` word is a mission id of the run and the number of distinct values
   matches the role counts exactly (26 distinct for one kind, 162 for another,
   against 26 intercept and 162 combat-air-patrol missions). This stage is
-  therefore the mission-list consumer, not target selection, and the group and
-  quota analysis above describes the target construction elsewhere. The strike
-  tasking itself remains separately verified. The rule that turns groups into tasked packages is still open;
+  therefore the mission-list consumer, not target selection. The target side is
+  a separate pass: the strike tasking routine runs six times per generation and
+  each call walks records whose kinds (one, two, three, four and six, dominated
+  by six) and fields differ from the mission list's, with a fixed class of 49
+  and a word at `+0x10` that is not a mission id. The group and quota analysis
+  above belongs to that target side. The strike tasking itself remains
+  separately verified. The rule that turns groups into tasked packages is still open;
 * therefore the package *totals* per capture. The captures hold 28, 31, 17
   and 27 strike packages because the number of eligible base-and-target pairs
   changes with the campaign state (19, 22, 10 and 18 pairs); the per-pair cap
