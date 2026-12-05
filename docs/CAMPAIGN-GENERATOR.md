@@ -819,14 +819,14 @@ exists for any of them.
   kind-20 records are strike groups (one per rotation round that found
   matches) while other kinds come from builders serving other classes.
 
-  Those records are **parsed from a file**, not built at run time: a reader
-  fills each record (flag, class, kind, a lookup of the kind, two words, a
-  group count) and allocates the group block. The reader is the mission-file
-  reader - it parses the `INCLUDE_PILOTS` and `INCLUDE_COMPLETION` sections -
-  so the record type is shared between mission files and the campaign
-  structures, and which of the two the selector actually walks is still open.
-  That identification has to be settled before the group and quota analysis is
-  applied to it; the strike tasking itself is separately verified. The rule that turns groups into tasked packages is still open;
+  Those records are **missions**, and the selector at this stage walks the
+  mission list rather than the target list: for two of the kinds every record's
+  `+0x10` word is a mission id of the run and the number of distinct values
+  matches the role counts exactly (26 distinct for one kind, 162 for another,
+  against 26 intercept and 162 combat-air-patrol missions). This stage is
+  therefore the mission-list consumer, not target selection, and the group and
+  quota analysis above describes the target construction elsewhere. The strike
+  tasking itself remains separately verified. The rule that turns groups into tasked packages is still open;
 * therefore the package *totals* per capture. The captures hold 28, 31, 17
   and 27 strike packages because the number of eligible base-and-target pairs
   changes with the campaign state (19, 22, 10 and 18 pairs); the per-pair cap
