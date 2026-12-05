@@ -834,6 +834,10 @@ exists for any of them.
   byte. The selector therefore iterates area-kind entries, which is why the
   same place appears several times with different kinds, and the counts follow
   from how many of those entries are tasked within the three-per-pair quota.
+  The kind is not derived from the installation type - two areas of the same
+  type were measured carrying different kinds - and the target table has no
+  kind column, so the kind is a per-area attribute assigned by the campaign;
+  the assignment rule is the remaining unknown.
   The group and quota analysis above belongs to that target side. The strike
   tasking itself remains separately verified. The rule that turns groups into tasked packages is still open;
 * therefore the package *totals* per capture. The captures hold 28, 31, 17
