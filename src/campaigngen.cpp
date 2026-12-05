@@ -1550,9 +1550,10 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             }
             std::fprintf(stderr,
                          "SLOTSX %-16s x%-5d y%-5d type%-4d kinds%-3zu ph%-3d "
-                         "ffff%-3d fffe%-3d ff%-3d fe%d\n",
+                         "ffff%-3d fffe%-3d ff%-3d fe%-3d val%-5d af1%-3d af2%d\n",
                          a.name.c_str(), a.x, a.y, a.type,
-                         a.model_kinds.size(), ph, hffff, hfffe, hff, hfe);
+                         a.model_kinds.size(), ph, hffff, hfffe, hff, hfe,
+                         a.value, a.airfield1, a.airfield2);
         }
     }
     if (std::getenv("OPENEF2000_DUMP_AREAS") != nullptr) {
