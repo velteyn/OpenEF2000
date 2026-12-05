@@ -90,6 +90,9 @@ struct GenArea {
     int y = 0;
     int heading = 0;     //!< model heading (0/90/180/270)
     int type = 0;
+    //! Fixed nationality code (1 Russian, 2 Swedish, 3 Finnish, 4 Baltic,
+    //! 6 Norwegian ...), independent of the current owner in `side`.
+    int nation = 0;
     int value = 1000;
     int airfield1 = 0;
     int airfield2 = 0;

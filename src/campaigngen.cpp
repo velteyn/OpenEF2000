@@ -1556,10 +1556,29 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                          a.value, a.airfield1, a.airfield2);
         }
     }
+    // Nation: INCOMPLETE - do not use for generation yet. The scenario side
+    // token reproduces 318 of the 384 measured target records; the remaining
+    // 66 are areas the original tags Norwegian although the scenario and the
+    // campaign state both call them RUSSIAN (northern Norway). Nationality is
+    // therefore independent of ownership and is not present in the SSNAME
+    // rows, the target table (no column), the installation model or the
+    // installation type; it is most likely geographic (which country the map
+    // position lies in) and needs the country-map source.
+    {
+        const auto scenario_areas = index_areas(scenario);
+        for (auto& a : campaign.areas) {
+            const auto it2 = scenario_areas.find(a.name);
+            const std::string side =
+                it2 != scenario_areas.end() && !it2->second->side.empty()
+                    ? it2->second->side
+                    : a.side;
+            a.nation = (side == std::string("NATO")) ? 6 : side_code(side);
+        }
+    }
     if (std::getenv("OPENEF2000_DUMP_AREAS") != nullptr) {
         for (const auto& a : campaign.areas) {
-            std::fprintf(stderr, "AREASX %-16s x%-5d y%-5d type%-4d side%s\n",
-                         a.name.c_str(), a.x, a.y, a.type, a.side.c_str());
+            std::fprintf(stderr, "AREASX %-16s x%-5d y%-5d type%-4d side%-10s nation%d\n",
+                         a.name.c_str(), a.x, a.y, a.type, a.side.c_str(), a.nation);
         }
     }
     if (std::getenv("OPENEF2000_DUMP_LEDGER") != nullptr) {
