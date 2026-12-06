@@ -1587,6 +1587,30 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                          a.name.c_str(), a.x, a.y, a.type, a.side.c_str(), a.nation);
         }
     }
+    if (std::getenv("OPENEF2000_DUMP_SPECIAL") != nullptr) {
+        auto is_special = [](int k) {
+            return k == 0x3a || k == 0x3b || k == 0x3c || k == 0x3d ||
+                   k == 0x3e || k == 0x3f || k == 0x40 || k == 0x01 ||
+                   k == 0x02 || k == 0x5f || k == 0x60 || k == 0x61 ||
+                   k == 0x62 || k == 0x63 || k == 0x64 || k == 0x03 ||
+                   k == 0x41;
+        };
+        for (const auto& a : campaign.areas) {
+            int live = 0, spec = 0;
+            for (std::size_t i = 0; i < a.model_kinds.size(); ++i) {
+                const int kind = a.model_kinds[i];
+                const int value = i < a.model_values.size()
+                                      ? a.model_values[i]
+                                      : 100;
+                if (kind == 0xFF || kind == 0xFE) continue;
+                if (value <= 50 || element_strength(kind) == 0) continue;
+                ++live;
+                if (is_special(kind)) ++spec;
+            }
+            std::fprintf(stderr, "SPECIALX\t%s\t%d\t%d\t%d\n",
+                         a.name.c_str(), a.type, live, spec);
+        }
+    }
     if (std::getenv("OPENEF2000_DUMP_LEDGER") != nullptr) {
         for (const auto& base : campaign.bases) {
             for (std::size_t s = 0; s < base.stock_capacity.size(); ++s) {
