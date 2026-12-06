@@ -829,27 +829,28 @@ exists for any of them.
   each call walks records whose kinds (one, two, three, four and six, dominated
   by six) and fields differ from the mission list's, with a fixed class of 49
   and a word at `+0x10` that is not a mission id. The records themselves are
-  **area-and-kind** entries: one per installation per mission kind, carrying
-  the installation model name, the map position, a class of 49 and the kind
-  byte. The selector therefore iterates area-kind entries, which is why the
-  same place appears several times with different kinds, and the counts follow
-  from how many of those entries are tasked within the three-per-pair quota.
-  The kind byte is the area's **nation code**, not a mission kind: joining 384
-  records by position gives a one-to-one mapping (1 Russian, 2 Swedish,
-  3 Finnish, 4 Baltic, 6 Norwegian), so the list is one record per area
-  carrying its nation. The nation is fixed per area and independent of
-  ownership: taking it from the scenario side reproduces 318 of the 384
-  measured records, but sixty-six northern-Norwegian areas are tagged Norwegian
-  by the original although both the scenario and the campaign state call them
-  Russian. It is not carried by the side token, the target table (no nation
-  column), the model or the installation type. It is geographic: the measured
-  kinds occupy disjoint map regions (three kinds in separate x-bands, one
-  along the coast and north), and the original walks a forty-by-forty grid of
-  map cells, which is consistent with a per-cell nation record. Locating that
-  cell map is the remaining input; there is no assignment rule to decode.
-  That cell map has been located as a compressed resource in the data archive
-  (a 6 KB member whose contents carry the area names), so reading it needs the
-  archive's compression scheme decoded first; it is not RNC.
+  **area-and-kind** entries, which is why the same place appears several
+  times with different kinds. The list walked at `0xbcbcc` is a different
+  one: a disassembly of that routine shows it reads only `+0x09` (the area's
+  side, passed to the per-side permission test), `+0x0b` (the class, `0x31`,
+  passed to the quota lookup), the position at `+0x16`/`+0x1a` (passed to
+  base selection) and a per-record counter at `+0x30`. It never reads
+  `+0x0a`. The `+0x0a` byte still correlates with the map region (the
+  measured values 1, 2, 3, 4 and 6 occupy distinct areas of the map), but it
+  is informational for tasking, not an input: the nation does not have to be
+  known to reproduce the package set. The earlier lead that a compressed
+  archive member held the nation map is therefore closed as unnecessary; that
+  member (index 3635) decodes to a mission template, not to an area table.
+  The count therefore comes from offering each eligible target its quota of
+  attempts (three for an airfield, one for the other classes) and emitting
+  only the attempts for which a base can be found and can supply the package.
+  A first implementation of that shape (`OPENEF2000_V1_PLAN`, measured
+  2026-12-06) reproduces the reference NATO airfield-denial total (9) and the
+  SEAD total (2), but over-emits interdiction (14 against 11) and Russian
+  airfield denial (9 against 5): the eligible-target list is still our full
+  class list rather than the original's gated list, and a claim that cannot
+  complete on any base is not yet treated as a failed attempt. Both gaps are
+  open and the flag stays off.
   The group and quota analysis above belongs to that target side. The strike
   tasking itself remains separately verified. The rule that turns groups into tasked packages is still open;
 * therefore the package *totals* per capture. The captures hold 28, 31, 17

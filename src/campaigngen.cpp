@@ -1929,6 +1929,19 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         // airfield's strike aircraft before moving to the next. Airfields are
         // ordered by the role suitability of their aircraft type (torndo
         // before harrier, Su-25 before Su-34, ...), then by index.
+        auto strike_types = [](const std::string& side) {
+            if (side == "RUSSIAN")
+                return std::vector<std::string>{"SU35", "SU34", "SU25", "MIG27",
+                                                "SU27", "MIG29"};
+            if (side == "SWEDISH") return std::vector<std::string>{"JAS39"};
+            if (side == "FINNISH") return std::vector<std::string>{"F18"};
+            if (side == "BALTIC") return std::vector<std::string>{"SU27", "MIG29"};
+            // Strike-capable types first, air-superiority types later: the
+            // capture flies EFA then HARRIER_GR6 at Molde, never the F22 that
+            // sits between them in the roster order.
+            return std::vector<std::string>{"EFA", "TORNADO", "HARRIER_GR6",
+                                            "F117A", "F22", "F111R"};
+        };
         auto role_preferred = [](const std::string& side, const std::string& role) {
             if (role == "AF_KILL") {
                 if (side == "RUSSIAN")
@@ -1973,7 +1986,16 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 const std::string role = req.role;
                 if (role != "AF_KILL" && role != "INTERD" && role != "SEAD")
                     continue;
-                const auto preferred = role_preferred(req.side, role);
+                // V1 plan mode: AF_KILL uses the full strike-capable type
+                // list (EFA first), because the captured dropped2 packages
+                // fly EFA from Gardemoen/Bergen. The default path keeps the
+                // fitted per-role preference so the reference gate is stable.
+                const bool plan_afkill =
+                    std::getenv("OPENEF2000_V1_PLAN") != nullptr &&
+                    role == std::string("AF_KILL");
+                const auto preferred =
+                    plan_afkill ? strike_types(req.side)
+                                : role_preferred(req.side, role);
                 if (preferred.empty()) continue;
                 auto it = bases_by_side.find(req.side);
                 if (it == bases_by_side.end()) continue;
@@ -2255,19 +2277,6 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             if (side == "FINNISH") return std::vector<std::string>{"F18"};
             if (side == "BALTIC") return std::vector<std::string>{"SU27", "MIG29"};
             return std::vector<std::string>{"EFA", "F22", "F15", "F18"};
-        };
-        auto strike_types = [](const std::string& side) {
-            if (side == "RUSSIAN")
-                return std::vector<std::string>{"SU35", "SU34", "SU25", "MIG27",
-                                                "SU27", "MIG29"};
-            if (side == "SWEDISH") return std::vector<std::string>{"JAS39"};
-            if (side == "FINNISH") return std::vector<std::string>{"F18"};
-            if (side == "BALTIC") return std::vector<std::string>{"SU27", "MIG29"};
-            // Strike-capable types first, air-superiority types later: the
-            // capture flies EFA then HARRIER_GR6 at Molde, never the F22 that
-            // sits between them in the roster order.
-            return std::vector<std::string>{"EFA", "TORNADO", "HARRIER_GR6",
-                                            "F117A", "F22", "F111R"};
         };
         // First unused airframe at the base whose type is in the class. The
         // original walks the stored order of battle, not a preferred list.
@@ -2585,16 +2594,37 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         std::size_t intc_cursor_all = 0;
 
         std::map<std::string, int> role_serial;
+        //! V1 plan mode: the strike role totals are not constants. The
+        //! original offers every eligible enemy target `quota[slot]` attempts
+        //! (three for an airfield, one otherwise) and emits only the attempts
+        //! for which a base can be found and can supply the package. The
+        //! attempt counts below replace the fixed kRoles totals; the existing
+        //! target lists supply the eligible areas in campaign order.
+        const bool v1_plan = std::getenv("OPENEF2000_V1_PLAN") != nullptr;
         stream_dump("plane-start");
         for (const auto& req : kRoles) {
             auto it = bases_by_side.find(req.side);
             if (it == bases_by_side.end() || it->second.empty()) continue;
             const auto& list = it->second;
-            for (int n = 0; n < req.count; ++n) {
+            const std::string role = req.role;
+            const bool strike_request = role == "AF_KILL" || role == "INTERD" ||
+                                        role == "SEAD";
+            int attempts = req.count;
+            if (v1_plan && strike_request) {
+                const std::string enemy = enemy_of(req.side);
+                const auto& targets =
+                    role == "AF_KILL"
+                        ? airfields_of[enemy]
+                        : (role == "SEAD" ? ewr_of[enemy] : interd_of[enemy]);
+                attempts = role == "AF_KILL"
+                               ? 3 * static_cast<int>(targets.size())
+                               : static_cast<int>(targets.size());
+            }
+            for (int n = 0; n < attempts; ++n) {
                 std::size_t& cursor = next_base[req.side];
                 const GenBase* base = list[cursor % list.size()];
                 ++cursor;
-                const std::string role = req.role;
+                bool base_found = true;
                 if (std::getenv("OPENEF2000_DUMP_QUOTA") != nullptr && n == 0 &&
                     (role == "AF_KILL" || role == "INTERD" || role == "SEAD")) {
                     const auto types = strike_types(req.side);
@@ -2701,7 +2731,11 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         // empty.
                         auto has_strike = [&](const GenBase* b) {
                             for (const auto& t : viable) {
-                                if (unused_at(b, t) > 0) return true;
+                                // Plan mode mirrors the claim floor: a strike
+                                // slot cannot be flown below two airframes, so
+                                // a base holding one is not a candidate.
+                                if (unused_at(b, t) > (v1_plan ? 1 : 0))
+                                    return true;
                             }
                             return false;
                         };
@@ -2710,6 +2744,8 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                             ++cursor;
                         if (cursor < order.size())
                             base = order[cursor];
+                        else
+                            base_found = false;
                     }
                 }
                 // The flying base determines the mission's side; CAP and INTC
@@ -2925,6 +2961,10 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     }
                     if (role == "SEAD") strike_ships = 6;
                 }
+                // A failed attempt emits no mission: the original's
+                // base_select returns null and the quota attempt is spent.
+                if (v1_plan && strike_role && (!base_found || target == nullptr))
+                    continue;
                 side = base->side;
 
                 // Phase-2 stream probe: pre-package state for every strike
