@@ -2675,6 +2675,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     (v1_walk && strike_request && ri < role_target.size())
                         ? role_target[ri]
                         : nullptr;
+                std::string planned_type;
                 std::size_t& cursor = next_base[req.side];
                 const GenBase* base = list[cursor % list.size()];
                 ++cursor;
@@ -2743,7 +2744,16 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     const double hi =
                         std::string(req.side) == "RUSSIAN" ? 233.0 : 155.0;
                     const auto types = strike_types(req.side);
-                    for (const GenBase* b : bases_by_side[req.side]) {
+                    // Western sides scan the ascending base list; the
+                    // eastern list is entered from its tail (base_select
+                    // case 1 walks +0), so Russian scans descending index.
+                    const auto& base_list = bases_by_side[req.side];
+                    const bool eastern_scan =
+                        std::string(req.side) == "RUSSIAN";
+                    for (std::size_t bi = 0; bi < base_list.size(); ++bi) {
+                        const GenBase* b = eastern_scan
+                                               ? base_list[base_list.size() - 1 - bi]
+                                               : base_list[bi];
                         if (b->port || planned_target == nullptr) continue;
                         const double dx =
                             static_cast<double>(b->x - planned_target->x);
@@ -2753,10 +2763,27 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         if (b->x == planned_target->x &&
                             b->y == planned_target->y)
                             continue;
+                        // Claim pattern types. The decoded slot patterns
+                        // offer Su-35 then Su-34 for an eastern strike; the
+                        // captured western strike packages fly EFA/TORNADO/
+                        // HARRIER/F117A. A base with none of the pattern
+                        // types cannot complete the chain and is rejected.
+                        const bool east =
+                            std::string(req.side) == "RUSSIAN";
+                        std::vector<std::string> pattern;
+                        if (role == "SEAD")
+                            pattern = east ? std::vector<std::string>{"SU35"}
+                                           : std::vector<std::string>{"EFA", "F22", "TORNADO"};
+                        else if (east)
+                            pattern = {"SU35", "SU34"};
+                        else
+                            pattern = {"EFA", "TORNADO", "HARRIER_GR6",
+                                       "F117A", "F111R"};
                         bool can = false;
-                        for (const auto& t : types) {
+                        for (const auto& t : pattern) {
                             if (unused_at(b, t) >= 2) {
                                 can = true;
+                                planned_type = t;
                                 break;
                             }
                         }
@@ -3062,7 +3089,11 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                  target != nullptr ? target->name.c_str() : "-",
                                  rng.state(), rng.draws());
 
-                const std::string type = choose_flight_type(base, role);
+                const std::string type =
+                    (!planned_type.empty() && v1_walk && strike_request &&
+                     base_found)
+                        ? planned_type
+                        : choose_flight_type(base, role);
                 if (strike_role) {
                     // The capture flies as many ships as the base still holds
                     // of the chosen type, up to the western/eastern cap.
