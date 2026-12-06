@@ -2796,18 +2796,35 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         // types cannot complete the chain and is rejected.
                         const bool east =
                             std::string(req.side) == "RUSSIAN";
+                        // Decoded type-2 (strike) pattern of build_type_pattern
+                        // for the mission code: 6 AF_KILL, 7 SEAD, 0x0a INTERD.
                         std::vector<std::string> pattern;
-                        if (role == "SEAD")
-                            pattern = east ? std::vector<std::string>{"SU35"}
-                                           : std::vector<std::string>{"EFA", "F22", "TORNADO"};
-                        else if (east)
-                            pattern = {"SU35", "SU34"};
-                        else
-                            pattern = {"EFA", "TORNADO", "HARRIER_GR6",
-                                       "F117A", "F111R"};
+                        if (east) {
+                            pattern = role == "SEAD"
+                                          ? std::vector<std::string>{"SU35"}
+                                          : std::vector<std::string>{"SU35", "SU34"};
+                        } else if (role == "AF_KILL") {
+                            // Captured AF_KILL flies EFA, TORNADO and
+                            // HARRIER_GR6; HARRIER is only in the type-1
+                            // pattern, so the airfield strike slot is the
+                            // type-1 list (or the union).
+                            pattern = {"F16", "F18", "F15", "EFA",
+                                       "HARRIER_GR6", "F14", "TORNADO", "F22"};
+                        } else if (role == "SEAD") {
+                            pattern = {"EFA", "F15", "TORNADO", "F18",
+                                       "F22", "F16", "HARRIER_GR6", "F14"};
+                        } else {
+                            pattern = {"EFA", "TORNADO", "F117A", "F15",
+                                       "F16", "HARRIER_GR6", "F18"};
+                        }
+                        // Strike slot required = clamp(attackable, 2, 4);
+                        // the claim steps it down to 2, so 2 is the floor.
+                        // The claim may step the strike slot down to two, so a
+                        // base with two pattern aircraft still accepts it.
+                        const int need = 2;
                         bool can = false;
                         for (const auto& t : pattern) {
-                            if (unused_at(b, t) >= 2) {
+                            if (unused_at(b, t) >= need) {
                                 can = true;
                                 planned_type = t;
                                 break;
