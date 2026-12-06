@@ -2759,7 +2759,24 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                             static_cast<double>(b->x - planned_target->x);
                         const double dy =
                             static_cast<double>(b->y - planned_target->y);
-                        if (std::sqrt(dx * dx + dy * dy) > hi) continue;
+                        const double dist = std::sqrt(dx * dx + dy * dy);
+                        if (dist > hi) continue;
+                        // base_in_range accepts d <= lo outright; beyond lo it
+                        // needs a free REFUELLER_PATROL mission at the base
+                        // (kind 0x10 in the mission list, FUN_000bb2a0). The
+                        // tanker bases are the ones holding R767/IL78M.
+                        const double lo =
+                            std::string(req.side) == "RUSSIAN" ? 115.0 : 100.0;
+                        if (dist > lo) {
+                            const char* tanker =
+                                std::string(req.side) == "RUSSIAN" ? "IL78M"
+                                                                   : "R767";
+                            const int tslot = stock_slot(b, tanker);
+                            const bool has_tanker =
+                                tslot >= 0 &&
+                                b->stock_capacity[static_cast<std::size_t>(tslot)] > 0;
+                            if (!has_tanker) continue;
+                        }
                         if (b->x == planned_target->x &&
                             b->y == planned_target->y)
                             continue;
