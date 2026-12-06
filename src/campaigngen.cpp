@@ -2775,7 +2775,15 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         const double dy =
                             static_cast<double>(b->y - planned_target->y);
                         const double dist = std::sqrt(dx * dx + dy * dy);
-                        if (dist > hi) continue;
+                        const bool walk_dbg =
+                            std::getenv("OPENEF2000_DUMP_WALK") != nullptr;
+                        if (dist > hi) {
+                            if (walk_dbg)
+                                std::fprintf(stderr, "WALKX %s -> %s d=%.1f far\n",
+                                             planned_target->name.c_str(),
+                                             b->name.c_str(), dist);
+                            continue;
+                        }
                         // base_in_range accepts d <= lo outright; beyond lo it
                         // needs a free REFUELLER_PATROL mission at the base
                         // (kind 0x10 in the mission list, FUN_000bb2a0). The
@@ -2784,7 +2792,13 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                             std::string(req.side) == "RUSSIAN" ? 120.0 : 100.0;
                         if (dist > lo) {
                             const auto& tb = strike_tanker_bases[req.side];
-                            if (tb.find(b) == tb.end()) continue;
+                            if (tb.find(b) == tb.end()) {
+                                if (walk_dbg)
+                                    std::fprintf(stderr, "WALKX %s -> %s d=%.1f notanker\n",
+                                                 planned_target->name.c_str(),
+                                                 b->name.c_str(), dist);
+                                continue;
+                            }
                         }
                         if (b->x == planned_target->x &&
                             b->y == planned_target->y)
@@ -2830,7 +2844,22 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                 break;
                             }
                         }
-                        if (!can) continue;
+                        if (!can) {
+                            if (walk_dbg) {
+                                std::fprintf(stderr, "WALKX %s -> %s d=%.1f nostock",
+                                             planned_target->name.c_str(),
+                                             b->name.c_str(), dist);
+                                for (const auto& t : pattern)
+                                    std::fprintf(stderr, " %s=%d", t.c_str(),
+                                                 unused_at(b, t));
+                                std::fprintf(stderr, "\n");
+                            }
+                            continue;
+                        }
+                        if (walk_dbg)
+                            std::fprintf(stderr, "WALKY %s -> %s d=%.1f type=%s\n",
+                                         planned_target->name.c_str(),
+                                         b->name.c_str(), dist, planned_type.c_str());
                         base = b;
                         base_found = true;
                         break;
