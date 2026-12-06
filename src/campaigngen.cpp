@@ -1587,6 +1587,20 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                          a.name.c_str(), a.x, a.y, a.type, a.side.c_str(), a.nation);
         }
     }
+    if (std::getenv("OPENEF2000_DUMP_LABELS") != nullptr) {
+        for (const auto& a : campaign.areas) {
+            if (a.name != "Vaernes" && a.name != "Bodo" &&
+                a.name != "Orland")
+                continue;
+            std::fprintf(stderr, "LABELSX\t%s\t%s\tn%zu\tkinds",
+                         a.name.c_str(), a.model.c_str(),
+                         a.model_kinds.size());
+            for (int k : a.model_kinds) std::fprintf(stderr, ",%d", k);
+            std::fprintf(stderr, "\tvalues");
+            for (int v : a.model_values) std::fprintf(stderr, ",%d", v);
+            std::fprintf(stderr, "\n");
+        }
+    }
     if (std::getenv("OPENEF2000_DUMP_SPECIAL") != nullptr) {
         auto is_special = [](int k) {
             return k == 0x3a || k == 0x3b || k == 0x3c || k == 0x3d ||
