@@ -448,7 +448,13 @@ bool area_vetoed(const GenArea& area) {
     // area is undamaged, and several models are not parsed reliably yet (for
     // example `ctydoccr` reports all-zero kinds), so an unconditional veto
     // would drop valid targets.
-    if (!area.has_cv) return false;
+    // The original's gate counts live elements unconditionally: an `ALL`
+    // area is not skipped, it simply carries value 100 for every element.
+    // The historical early return kept the reference gate stable while the
+    // model coverage was incomplete; OPENEF2000_V1_VETO_ALL restores the
+    // unconditional reading for measurement.
+    const bool judge_all = std::getenv("OPENEF2000_V1_VETO_ALL") != nullptr;
+    if (!area.has_cv && !judge_all) return false;
     const std::size_t n = area.model_kinds.size();
     if (n == 0) return false;  // model not in the archives: cannot judge
     auto value_at = [&](std::size_t i) {
@@ -2144,6 +2150,17 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             } else if (is_interdiction_type(area.type)) {
                 interd_of[area.side].push_back(&area);
             }
+        }
+        if (std::getenv("OPENEF2000_DUMP_TARGETS") != nullptr) {
+            for (const auto& [side, list] : airfields_of)
+                std::fprintf(stderr, "TLIST\t%s\tAF_KILL\t%zu\n",
+                             side.c_str(), list.size());
+            for (const auto& [side, list] : interd_of)
+                std::fprintf(stderr, "TLIST\t%s\tINTERD\t%zu\n",
+                             side.c_str(), list.size());
+            for (const auto& [side, list] : ewr_of)
+                std::fprintf(stderr, "TLIST\t%s\tSEAD\t%zu\n",
+                             side.c_str(), list.size());
         }
         // Airfield denial concentrates on the three nearest enemy airfields.
         for (auto& [side, list] : airfields_of) {
