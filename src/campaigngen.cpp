@@ -1672,6 +1672,45 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                                      gm.x, gm.y));
         gm.area = it == area_at.end() ? -1 : it->second;
     }
+    if (std::getenv("OPENEF2000_DUMP_GROUPS") != nullptr) {
+        // build_area_groups analogue from the units we already generated:
+        // rounds = placeholder slots, rotation kind per round, take
+        // min(unused units of that kind, 8). No RNG draws.
+        const int west_rot[4] = {17, 8, 19, 14};
+        const int east_rot[4] = {26, 22, 23, 23};
+        for (std::size_t ai = 0; ai < campaign.areas.size(); ++ai) {
+            const auto& a = campaign.areas[ai];
+            if (a.sites.empty()) continue;
+            int avail[27] = {};
+            for (const auto& gm : campaign.mobiles) {
+                if (gm.class_id < 0 || gm.area != static_cast<int>(ai))
+                    continue;
+                if (gm.used || gm.state == 1 || gm.state == 2) continue;
+                if (gm.class_id >= 0 && gm.class_id < 27)
+                    ++avail[gm.class_id];
+            }
+            const int side = side_code(a.side);
+            const int* rot = (side == 0 || side == 2 || side == 5)
+                                 ? west_rot
+                                 : east_rot;
+            int used[27] = {};
+            int target_count = 0;
+            const int rounds = static_cast<int>(a.sites.size());
+            for (int r = 0; r < rounds; ++r) {
+                const int kind = rot[r % 4];
+                int left = avail[kind] - used[kind];
+                if (left > 8) left = 8;
+                if (left > 0) {
+                    used[kind] += left;
+                    target_count += left;
+                }
+            }
+            std::fprintf(stderr,
+                         "GROUPX\t%s\t%s\t%d\t%d\t%d\t%d\t%d\n",
+                         a.name.c_str(), a.side.c_str(), a.type, rounds,
+                         avail[rot[0]], avail[rot[1]], target_count);
+        }
+    }
     if (std::getenv("OPENEF2000_DUMP_ELEMENT_KINDS") != nullptr) {
         // Diagnostic: the element kinds of every installation, in the order the
         // package uses them. SEAD selection already reads this list; the
