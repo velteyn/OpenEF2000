@@ -853,12 +853,32 @@ exists for any of them.
   open and the flag stays off.
   The group and quota analysis above belongs to that target side. The strike
   tasking itself remains separately verified. The rule that turns groups into tasked packages is still open;
-* therefore the package *totals* per capture. The captures hold 28, 31, 17
-  and 27 strike packages because the number of eligible base-and-target pairs
-  changes with the campaign state (19, 22, 10 and 18 pairs); the per-pair cap
-  of three is already reproduced, the pair set is not;
-* the holdout agreement run over all four captures, which is what would move
-  the two items above from open to verified.
+* therefore the package *totals* per capture. The new-turn strike totals are
+  28, 31, 14 and 19 (the earlier 17 and 27 counted previous-turn missions in
+  the cumulative mission files). The reference is reproduced exactly; the
+  later turns differ in the WW/escort slot population, see 5.3f.
+
+### 5.3f Strike tasking walk: reference-exact, later turns open
+
+`OPENEF2000_V1_WALK` reproduces the reference capture completely: **28/28
+strike packages, 28/28 bases and 28/28 target members**. The walk is:
+
+* NATO and RUSSIAN only; every enemy-held area in campaign order;
+* three attempts for an airfield (class `'1'`), one for every other class;
+* base scan in index order (eastern sides descending); reach bands
+  100..150 west and 120..200 east;
+* beyond the near band a base needs a `REFUELLER_PATROL` (kind `0x10`) at one
+  of the first three tanker bases;
+* strike type from the mission code's slot pattern, with a two-aircraft claim
+  floor.
+
+The three later-turn captures still differ: 28/28/16 against 31/14/19. The
+difference is the **WW/escort slot population**: a request's type-1 (WW) slot
+is present in the template but does not always survive to the emitted flight
+in later turns, and the extra flights change stock consumption and therefore
+which base is used later. The request's slot counts come from a dynamic
+mission-list count over generated sub-target groups, which is not modelled.
+That is the open item; it does not affect the reference gate.
 
 ### 5.4 Victory and defeat
 
