@@ -2624,6 +2624,21 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         //! other class); an attempt emits only when a base in reach can
         //! complete a claim. The role follows the area type.
         const bool v1_walk = std::getenv("OPENEF2000_V1_WALK") != nullptr;
+        // The REFUELLER_PATROL missions are placed at the first three bases
+        // holding a tanker type (support_base picks them); other bases may
+        // hold tanker airframes but do not get a patrol, so they must not
+        // pass the long-range gate.
+        std::map<std::string, std::set<const GenBase*>> strike_tanker_bases;
+        if (v1_walk) {
+            for (const char* side : {"NATO", "RUSSIAN"}) {
+                const char* want =
+                    std::string(side) == "RUSSIAN" ? "IL78M" : "R767";
+                for (int n = 0; n < 3; ++n) {
+                    if (const GenBase* b = support_base(want, n))
+                        strike_tanker_bases[side].insert(b);
+                }
+            }
+        }
         std::vector<RoleRequest> role_plan;
         std::vector<const GenArea*> role_target;
         for (const auto& r : kRoles) {
@@ -2742,7 +2757,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 if (v1_walk && strike_request) {
                     base_found = false;
                     const double hi =
-                        std::string(req.side) == "RUSSIAN" ? 233.0 : 155.0;
+                        std::string(req.side) == "RUSSIAN" ? 200.0 : 150.0;
                     const auto types = strike_types(req.side);
                     // Western sides scan the ascending base list; the
                     // eastern list is entered from its tail (base_select
@@ -2766,16 +2781,10 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         // (kind 0x10 in the mission list, FUN_000bb2a0). The
                         // tanker bases are the ones holding R767/IL78M.
                         const double lo =
-                            std::string(req.side) == "RUSSIAN" ? 115.0 : 100.0;
+                            std::string(req.side) == "RUSSIAN" ? 120.0 : 100.0;
                         if (dist > lo) {
-                            const char* tanker =
-                                std::string(req.side) == "RUSSIAN" ? "IL78M"
-                                                                   : "R767";
-                            const int tslot = stock_slot(b, tanker);
-                            const bool has_tanker =
-                                tslot >= 0 &&
-                                b->stock_capacity[static_cast<std::size_t>(tslot)] > 0;
-                            if (!has_tanker) continue;
+                            const auto& tb = strike_tanker_bases[req.side];
+                            if (tb.find(b) == tb.end()) continue;
                         }
                         if (b->x == planned_target->x &&
                             b->y == planned_target->y)
