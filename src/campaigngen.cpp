@@ -2618,8 +2618,41 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         //! attempt counts below replace the fixed kRoles totals; the existing
         //! target lists supply the eligible areas in campaign order.
         const bool v1_plan = std::getenv("OPENEF2000_V1_PLAN") != nullptr;
+        //! V1 walk mode: reproduce the decoded dispatch walk. For each of the
+        //! two belligerents every enemy-held area is offered its quota of
+        //! attempts in campaign order (three for an airfield, one for every
+        //! other class); an attempt emits only when a base in reach can
+        //! complete a claim. The role follows the area type.
+        const bool v1_walk = std::getenv("OPENEF2000_V1_WALK") != nullptr;
+        std::vector<RoleRequest> role_plan;
+        std::vector<const GenArea*> role_target;
+        for (const auto& r : kRoles) {
+            const std::string rr = r.role;
+            if (v1_walk &&
+                (rr == "AF_KILL" || rr == "INTERD" || rr == "SEAD"))
+                continue;
+            role_plan.push_back(r);
+            role_target.push_back(nullptr);  // keep the two vectors aligned
+        }
+        if (v1_walk) {
+            for (const char* side : {"NATO", "RUSSIAN"}) {
+                const std::string enemy = enemy_of(side);
+                for (const auto& area : campaign.areas) {
+                    if (area.side != enemy) continue;
+                    const bool af = is_airfield_type(area.type);
+                    const char* role =
+                        af ? "AF_KILL" : (area.type == 63 ? "SEAD" : "INTERD");
+                    const int count = af ? 3 : 1;
+                    for (int i = 0; i < count; ++i) {
+                        role_plan.push_back({role, side, 1, 4});
+                        role_target.push_back(&area);
+                    }
+                }
+            }
+        }
         stream_dump("plane-start");
-        for (const auto& req : kRoles) {
+        for (std::size_t ri = 0; ri < role_plan.size(); ++ri) {
+            const RoleRequest& req = role_plan[ri];
             auto it = bases_by_side.find(req.side);
             if (it == bases_by_side.end() || it->second.empty()) continue;
             const auto& list = it->second;
@@ -2638,6 +2671,10 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                : static_cast<int>(targets.size());
             }
             for (int n = 0; n < attempts; ++n) {
+                const GenArea* planned_target =
+                    (v1_walk && strike_request && ri < role_target.size())
+                        ? role_target[ri]
+                        : nullptr;
                 std::size_t& cursor = next_base[req.side];
                 const GenBase* base = list[cursor % list.size()];
                 ++cursor;
@@ -2701,7 +2738,34 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         for (int i = 0; i < v1draws; ++i) rng.next();
                     }
                 }
-                if (role == "CAP") {
+                if (v1_walk && strike_request) {
+                    base_found = false;
+                    const double hi =
+                        std::string(req.side) == "RUSSIAN" ? 233.0 : 155.0;
+                    const auto types = strike_types(req.side);
+                    for (const GenBase* b : bases_by_side[req.side]) {
+                        if (b->port || planned_target == nullptr) continue;
+                        const double dx =
+                            static_cast<double>(b->x - planned_target->x);
+                        const double dy =
+                            static_cast<double>(b->y - planned_target->y);
+                        if (std::sqrt(dx * dx + dy * dy) > hi) continue;
+                        if (b->x == planned_target->x &&
+                            b->y == planned_target->y)
+                            continue;
+                        bool can = false;
+                        for (const auto& t : types) {
+                            if (unused_at(b, t) >= 2) {
+                                can = true;
+                                break;
+                            }
+                        }
+                        if (!can) continue;
+                        base = b;
+                        base_found = true;
+                        break;
+                    }
+                } else if (role == "CAP") {
                     if (cap_cursor_all < cap_order.size())
                         base = cap_order[cap_cursor_all++];
                 } else if (role == "INTC") {
@@ -2791,7 +2855,9 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     // (Chebyshev) is skipped in favour of the previous one,
                     // which is how the captured Gardemoen package stays on
                     // Orland instead of jumping to Bodo.
-                    if (role == "AF_KILL" && !list.empty()) {
+                    if (v1_walk) {
+                        target = planned_target;
+                    } else if (role == "AF_KILL" && !list.empty()) {
                         const std::size_t block = ef::airfield_block(
                             afkill_packages[side]++, req.count, list.size());
                         const std::size_t wanted = block;
@@ -2834,7 +2900,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 // role's ranked base order that can reach the area and actually
                 // supply the package (0xcb32c: capacity[type] - committed).
                 if (strike_role && role != "AF_KILL" && !enemy.empty() &&
-                    !list.empty()) {
+                    !list.empty() && !v1_walk) {
                     const double hi = req.side == std::string("RUSSIAN")
                                           ? 200.0
                                           : 145.0;
@@ -2980,7 +3046,8 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 }
                 // A failed attempt emits no mission: the original's
                 // base_select returns null and the quota attempt is spent.
-                if (v1_plan && strike_role && (!base_found || target == nullptr))
+                if ((v1_plan || v1_walk) && strike_role &&
+                    (!base_found || target == nullptr))
                     continue;
                 side = base->side;
 
