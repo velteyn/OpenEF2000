@@ -847,6 +847,9 @@ exists for any of them.
   along the coast and north), and the original walks a forty-by-forty grid of
   map cells, which is consistent with a per-cell nation record. Locating that
   cell map is the remaining input; there is no assignment rule to decode.
+  That cell map has been located as a compressed resource in the data archive
+  (a 6 KB member whose contents carry the area names), so reading it needs the
+  archive's compression scheme decoded first; it is not RNC.
   The group and quota analysis above belongs to that target side. The strike
   tasking itself remains separately verified. The rule that turns groups into tasked packages is still open;
 * therefore the package *totals* per capture. The captures hold 28, 31, 17
