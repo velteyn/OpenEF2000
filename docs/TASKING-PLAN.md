@@ -8162,3 +8162,33 @@ drops patterns containing 0x24/0x2E-class bytes):
   still open (one full w23 run so far).
 * Full neighborhood map: `re/out/evidence/program-map/
   map-composition-afkill.md` with open items in dependency order.
+
+### A223. Support-type lists decoded; per-package pick is a measured negative
+
+ `build_request` (`0xf96f0`) from the reference image, read statically from
+ `re/out/ref-image/ref-raw.elf` and the typed Ghidra export (no emulator):
+
+ * Slot order is strike (role 2, one slot), wild weasel (role 1, count from
+   `FUN_000f966c/3` clamped to 0/1) or SEAD (role 10 when that count is 0,
+   count from `FUN_000f8800`), then escort (role 0, one slot at difficulty 6).
+ * Each role has its own candidate list (`FUN_000f9494` side 0,
+   `FUN_000f9148` side 1); lists are direct indices into the 39-entry aircraft
+   table at `0x130780`, `0x25` (37, the empty entry) terminates.
+ * Role 1 is two ships west and four east; role 0 is four ships; role 2 is the
+   computed `live/count` arm (`ship_selector_v0/v1`), caps 4 west and 6 east.
+ * The side byte comes from the area record `+0xb` in the callers; sides 2..5
+   are the minor nations (side 2 strike list `{JAS39,F16}` explains the old
+   "odd strike row").
+
+ Implemented behind `OPENEF2000_V1_TYPES` / `OPENEF2000_V1_ESCORT_LIST`
+ (`ww_types`, `escort_flight_types`, `type_rank` in `src/campaigngen.cpp`).
+ Measured on the reference capture (seed 1795287667, turn 0): default 28/28
+ packages, 28/28 bases, 25/28 target members, **19/28 composition**; decoded
+ lists with list order 16/28, with table-index order 15/28 (bases 27/28);
+ escort list only 15/28 (packages 27/28).
+
+ So the support flight is not chosen per package: a different escort
+ consumption changes the *strike* types of the later packages (Bodo EFA ->
+ HARRIER_GR6). The original allocates strike, WW and escort together against
+ the base roster; the candidate lists are necessary but not sufficient. That
+ is the survivor/roster item frozen in note 23 (A220/A221). Flags stay off.

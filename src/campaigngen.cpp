@@ -2362,6 +2362,50 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             if (side == "BALTIC") return std::vector<std::string>{"SU27", "MIG29"};
             return std::vector<std::string>{"F15", "F22", "EFA", "F18"};
         };
+        //! Aircraft-table index of a type name (reference image table at
+        //! `0x130780`). The claim walks the base roster in table order, so a
+        //! candidate list is only a membership test; the pick is the lowest
+        //! index the base can still supply.
+        auto type_rank = [](const std::string& name) {
+            static const char* const kTypes[] = {
+                "EFA",         "F14",     "F15",       "F16",
+                "F18",         "F22",     "JAS39",     "HARRIER_GR6",
+                "SEA_HARRIER", "SU27",    "SU33",      "SU35",
+                "MIG21",       "MIG27",   "MIG29",     "MIG31",
+                "F117A",       "F111R",   "TORNADO",   "TU16",
+                "TU26",        "SU34",    "A10",       "SU25",
+                "HERCULES",    "C17",     "ANTONOV",   "IL76",
+                "COBRA",       "CHINOOK", "MI26",      "MI24",
+                "R767",        "IL78M",   "J767",      "E767",
+                "A50"};
+            for (int i = 0; i < 37; ++i)
+                if (name == kTypes[i]) return i;
+            return 100;
+        };
+        //! Decoded support candidate lists, reference build `FUN_000f9494`
+        //! (side 0) and `FUN_000f9148` (side 1). In `build_request`
+        //! (`0xf96f0`) the first loop assigns role 2 (strike), the second
+        //! loop role 1 (wild weasel) and the third loop role 0 (escort).
+        //! Each role has its own list; the bytes are direct aircraft-table
+        //! indices and `0x25` (37) terminates. Side 0 is the NATO default,
+        //! side 1 the Soviet table. Only the lists that the reference
+        //! campaign actually flies are transcribed here.
+        auto ww_types = [](const std::string& side) {
+            if (side == "RUSSIAN")
+                return std::vector<std::string>{"SU35", "SU34", "SU27",
+                                                "MIG27", "MIG29", "SU34"};
+            return std::vector<std::string>{"F16", "F18", "F15", "EFA",
+                                            "HARRIER_GR6", "F14", "TORNADO",
+                                            "F22"};
+        };
+        auto escort_flight_types = [](const std::string& side) {
+            if (side == "RUSSIAN")
+                return std::vector<std::string>{"SU35", "SU33", "SU27", "TU26",
+                                                "SU34", "MIG27", "MIG29",
+                                                "MIG21"};
+            return std::vector<std::string>{"F14", "F22", "F18", "SEA_HARRIER",
+                                            "F15", "F16", "F18", "EFA"};
+        };
         // Escorts fly the multi-role fighter first; CAP and interceptors take
         // the dedicated interceptor when the base has one.
         auto escort_types = [](const std::string& side) {
@@ -3556,6 +3600,78 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                          (int)want_ww, (int)want_esc,
                                          (int)af_ww, (int)af_extra, ww_ships,
                                          escort_ships, type.c_str());
+                        }
+                    }
+                    //! Decoded support slots (`OPENEF2000_V1_TYPES`): each
+                    //! role uses its own candidate list, and the strike's
+                    //! airframes are deducted only when the support flight
+                    //! shares the strike type. The slot sizes come from the
+                    //! same dispatch (`ship_selector_v0/v1`): role 1 is two
+                    //! ships west and four east, role 0 is four ships.
+                    if (std::getenv("OPENEF2000_V1_TYPES") != nullptr ||
+                        std::getenv("OPENEF2000_V1_ESCORT_LIST") != nullptr) {
+                        auto first_with = [&](std::vector<std::string> list,
+                                              int need) {
+                            std::stable_sort(
+                                list.begin(), list.end(),
+                                [&](const std::string& a, const std::string& b) {
+                                    return type_rank(a) < type_rank(b);
+                                });
+                            for (const auto& t : list) {
+                                const int free =
+                                    unused_at(base, t) -
+                                    (t == type ? strike_ships : 0);
+                                if (free >= need) return t;
+                            }
+                            return std::string();
+                        };
+                        const bool dec_ww =
+                            std::getenv("OPENEF2000_V1_TYPES") != nullptr;
+                        const bool dec_esc =
+                            dec_ww ||
+                            std::getenv("OPENEF2000_V1_ESCORT_LIST") != nullptr;
+                        if (dec_ww) {
+                            const std::string w =
+                                first_with(ww_types(req.side), 2);
+                            if (!w.empty()) {
+                                af_ww = true;
+                                af_ww_type = w;
+                                const int free =
+                                    unused_at(base, w) -
+                                    (w == type ? strike_ships : 0);
+                                ww_ships =
+                                    std::clamp(std::min(ww_cap, free), 2, 4);
+                            } else {
+                                af_ww = false;
+                                ww_ships = 0;
+                            }
+                        }
+                        if (dec_esc) {
+                            const std::string e =
+                                first_with(escort_flight_types(req.side), 1);
+                            if (!e.empty()) {
+                                af_escort = e;
+                                int free = unused_at(base, e) -
+                                           (e == type ? strike_ships : 0);
+                                if (af_ww && e == af_ww_type) free -= ww_ships;
+                                escort_ships =
+                                    std::clamp(std::min(4, free), 1, 4);
+                                af_extra = true;
+                            } else {
+                                af_extra = false;
+                                escort_ships = 0;
+                            }
+                        }
+                        if (std::getenv("OPENEF2000_DUMP_AFKILL") != nullptr) {
+                            std::fprintf(stderr,
+                                         "AFKT\t%s\tbase%d\tstrike%s%d\tww%s%d\t"
+                                         "esc%s%d\n",
+                                         req.side, base->index,
+                                         type.c_str(), strike_ships,
+                                         af_ww ? af_ww_type.c_str() : "-",
+                                         af_ww ? ww_ships : 0,
+                                         af_extra ? af_escort.c_str() : "-",
+                                         af_extra ? escort_ships : 0);
                         }
                     }
                     if (std::getenv("OPENEF2000_DUMP_AFKILL") != nullptr) {
