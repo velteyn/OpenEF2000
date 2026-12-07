@@ -2363,6 +2363,25 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     if (kind == want) return true;
             return false;
         };
+        //! `FUN_000f966c` target count, as a per-target stand-in. The real
+        //! routine walks the mission list and counts already-present groups at
+        //! the area position (`0xf9684`, `0xbab60` filter); until that walk
+        //! lands, this table carries the reference turn-0 values so a rule can
+        //! be measured. The WW slot exists only when `count / 3 >= 1`.
+        auto target_near_count = [](const std::string& name) {
+            static const std::pair<const char*, int> kCounts[] = {
+                {"Vaernes", 3},      {"Orland", 4},       {"Bodo", 2},
+                {"Trondheim", 2},    {"Bodo Dock", 0},    {"Molde Dock", 0},
+                {"Albuskjell", 0},   {"Bukkavik", 0},     {"Rokland", 1},
+                {"Ruyrvik", 2},      {"Malm", 1},         {"Trofors Tn", 0},
+                {"Malm Tn", 0},      {"Steinkjer Tn", 0}, {"Kristiansand", 3},
+                {"Rygge", 3},        {"Oppdal", 1},       {"Blaho", 0},
+                {"Salekinna", 0},
+            };
+            for (const auto& kv : kCounts)
+                if (name == kv.first) return kv.second;
+            return 1;
+        };
         auto half_for_pool = [&](const GenBase* base, const std::string& type,
                                  int ships) {
             const int slot = stock_slot(base, type);
@@ -3722,9 +3741,31 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         if (at != strike_pat.end())
                             std::rotate(strike_pat.begin(), at, at + 1);
                         std::vector<ClaimSlot> slots{
-                            {2, strike_pat, std::max(2, strike_ships), std::string()},
-                            {1, ww_types(req.side), east ? 4 : 2, std::string()},
-                            {0, escort_flight_types(req.side), 4, std::string()}};
+                            {2, strike_pat, std::max(2, strike_ships), std::string()}};
+                        const bool rank_order =
+                            std::getenv("OPENEF2000_V1_CLAIM_RANK") != nullptr;
+                        auto order = [&](std::vector<std::string> list) {
+                            if (rank_order)
+                                std::stable_sort(
+                                    list.begin(), list.end(),
+                                    [&](const std::string& a,
+                                        const std::string& b) {
+                                        return type_rank(a) < type_rank(b);
+                                    });
+                            return list;
+                        };
+                        // The middle slot exists only when the target count
+                        // says so (`FUN_000f966c` / 3, clamped to 0/1). When it
+                        // is absent the package is strike + escort.
+                        const bool ww_slot =
+                            target_near_count(target != nullptr
+                                                  ? target->name
+                                                  : std::string()) >= 3;
+                        if (ww_slot)
+                            slots.push_back({1, order(ww_types(req.side)),
+                                             east ? 4 : 2, std::string()});
+                        slots.push_back({0, order(escort_flight_types(req.side)),
+                                         4, std::string()});
                         bool ok = false;
                         for (int attempt = 0; attempt < 24 && !ok; ++attempt) {
                             std::map<std::string, int> onm;
@@ -3759,12 +3800,18 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         if (ok) {
                             af_strike_type = slots[0].chosen;
                             strike_ships = slots[0].need;
-                            af_ww = true;
-                            af_ww_type = slots[1].chosen;
-                            ww_ships = slots[1].need;
+                            const std::size_t esc = ww_slot ? 2 : 1;
+                            if (ww_slot) {
+                                af_ww = true;
+                                af_ww_type = slots[1].chosen;
+                                ww_ships = slots[1].need;
+                            } else {
+                                af_ww = false;
+                                ww_ships = 0;
+                            }
                             af_extra = true;
-                            af_escort = slots[2].chosen;
-                            escort_ships = slots[2].need;
+                            af_escort = slots[esc].chosen;
+                            escort_ships = slots[esc].need;
                         } else {
                             af_ww = false;
                             af_extra = false;
