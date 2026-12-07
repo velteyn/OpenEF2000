@@ -3732,7 +3732,12 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                             std::vector<std::string> pattern;
                             int need;
                             std::string chosen;
+                            bool active = true;
                         };
+                        af_ww = false;
+                        af_extra = false;
+                        ww_ships = 0;
+                        escort_ships = 0;
                         const bool east =
                             req.side == std::string("RUSSIAN");
                         auto strike_pat = strike_types(req.side);
@@ -3740,8 +3745,10 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                             std::find(strike_pat.begin(), strike_pat.end(), type);
                         if (at != strike_pat.end())
                             std::rotate(strike_pat.begin(), at, at + 1);
-                        std::vector<ClaimSlot> slots{
-                            {2, strike_pat, std::max(2, strike_ships), std::string()}};
+                        std::vector<ClaimSlot> slots;
+                        slots.push_back({2, strike_pat,
+                                         std::max(2, strike_ships),
+                                         std::string(), true});
                         const bool rank_order =
                             std::getenv("OPENEF2000_V1_CLAIM_RANK") != nullptr;
                         auto order = [&](std::vector<std::string> list) {
@@ -3763,14 +3770,26 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                                   : std::string()) >= 3;
                         if (ww_slot)
                             slots.push_back({1, order(ww_types(req.side)),
-                                             east ? 4 : 2, std::string()});
+                                             east ? 4 : 2, std::string(), true});
                         slots.push_back({0, order(escort_flight_types(req.side)),
-                                         4, std::string()});
+                                         4, std::string(), true});
+                        // Protected (`FUN_000bb3e8`): role 0 counts as
+                        // protected at difficulty > 4 on the western side.
+                        const bool western = side_code(base->side) == 0;
+                        auto protected_slot = [&](const ClaimSlot& s) {
+                            if (s.kind == 2 || s.kind == 3 || s.kind == 4 ||
+                                s.kind == 6 || s.kind == 7 || s.kind == 8 ||
+                                s.kind == 9 || s.kind == 0xc)
+                                return true;
+                            return s.kind == 0 && western &&
+                                   scenario.difficulty > 4;
+                        };
                         bool ok = false;
-                        for (int attempt = 0; attempt < 24 && !ok; ++attempt) {
+                        for (int attempt = 0; attempt < 32 && !ok; ++attempt) {
                             std::map<std::string, int> onm;
                             ok = true;
                             for (auto& s : slots) {
+                                if (!s.active) continue;
                                 bool found = false;
                                 for (const auto& t : s.pattern) {
                                     if (unused_at(base, t) - onm[t] >= s.need) {
@@ -3786,8 +3805,11 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                 }
                             }
                             if (ok) break;
+                            // Step down the last slot that can lose a ship
+                            // (`FUN_000bb78c` / `0xbb700`).
                             bool stepped = false;
                             for (auto r = slots.rbegin(); r != slots.rend(); ++r) {
+                                if (!r->active) continue;
                                 const int floor = r->kind == 0 ? 1 : 2;
                                 if (r->need > floor) {
                                     --r->need;
@@ -3795,28 +3817,51 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                     break;
                                 }
                             }
-                            if (!stepped) break;
+                            if (stepped) continue;
+                            // Drop (`FUN_000bb530` / `0xbb4e0`): clear the last
+                            // clearable slot, scanning backwards. A protected
+                            // slot is clearable only while more than one
+                            // protected slot is active, so the strike survives.
+                            // Measured: the drop as read here moves packages
+                            // off their targets (27/28 bases), so it stays
+                            // behind its own flag until the eligibility test is
+                            // confirmed live.
+                            if (std::getenv("OPENEF2000_V1_CLAIM_DROP") ==
+                                nullptr)
+                                break;
+                            int protected_active = 0;
+                            for (const auto& s : slots)
+                                if (s.active && protected_slot(s))
+                                    ++protected_active;
+                            bool dropped = false;
+                            for (auto r = slots.rbegin(); r != slots.rend(); ++r) {
+                                if (!r->active) continue;
+                                const bool prot = protected_slot(*r);
+                                if (!prot || protected_active > 1) {
+                                    r->active = false;
+                                    if (prot) --protected_active;
+                                    dropped = true;
+                                    break;
+                                }
+                            }
+                            if (!dropped) break;
                         }
                         if (ok) {
-                            af_strike_type = slots[0].chosen;
-                            strike_ships = slots[0].need;
-                            const std::size_t esc = ww_slot ? 2 : 1;
-                            if (ww_slot) {
-                                af_ww = true;
-                                af_ww_type = slots[1].chosen;
-                                ww_ships = slots[1].need;
-                            } else {
-                                af_ww = false;
-                                ww_ships = 0;
+                            for (const auto& s : slots) {
+                                if (!s.active) continue;
+                                if (s.kind == 2) {
+                                    af_strike_type = s.chosen;
+                                    strike_ships = s.need;
+                                } else if (s.kind == 1) {
+                                    af_ww = true;
+                                    af_ww_type = s.chosen;
+                                    ww_ships = s.need;
+                                } else if (s.kind == 0) {
+                                    af_extra = true;
+                                    af_escort = s.chosen;
+                                    escort_ships = s.need;
+                                }
                             }
-                            af_extra = true;
-                            af_escort = slots[esc].chosen;
-                            escort_ships = slots[esc].need;
-                        } else {
-                            af_ww = false;
-                            af_extra = false;
-                            ww_ships = 0;
-                            escort_ships = 0;
                         }
                         if (std::getenv("OPENEF2000_DUMP_AFKILL") != nullptr) {
                             std::fprintf(stderr,
