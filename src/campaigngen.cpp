@@ -1587,6 +1587,22 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                          a.name.c_str(), a.x, a.y, a.type, a.side.c_str(), a.nation);
         }
     }
+    if (std::getenv("OPENEF2000_DUMP_NEAR") != nullptr) {
+        // Target-count probe: ground groups standing at the area position, the
+        // quantity `FUN_000f9684` (via `FUN_000f966c`) counts for the WW slot.
+        for (const auto& a : campaign.areas) {
+            int total = 0, ground = 0;
+            for (const auto& m : campaign.state_mobiles) {
+                if (!m.pos.has_value()) continue;
+                if (m.pos->x != a.x || m.pos->y != a.y) continue;
+                ++total;
+                if (m.kind == "GB") ++ground;
+            }
+            if (total > 0 || ground > 0)
+                std::fprintf(stderr, "NEARX\t%-16s x%-5d y%-5d total%d ground%d\n",
+                             a.name.c_str(), a.x, a.y, total, ground);
+        }
+    }
     if (std::getenv("OPENEF2000_DUMP_LABELS") != nullptr) {
         for (const auto& a : campaign.areas) {
             if (a.name != "Vaernes" && a.name != "Bodo" &&
@@ -3682,6 +3698,89 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                             std::fprintf(stderr, "%s=%d ", t.c_str(),
                                          unused_at(base, t));
                         std::fprintf(stderr, "\n");
+                    }
+                    //! Decoded joint claim (`OPENEF2000_V1_CLAIM`), reference
+                    //! `claim_package` (`0xbb84c`) plus the `0xbb700` step-down
+                    //! retry: slots are `[strike, WW, escort]`, each scans its
+                    //! pattern list in order for the first type with
+                    //! `free >= required`; the strike's charge is deducted
+                    //! before the WW and the WW's before the escort. A failed
+                    //! slot rejects the package unless a slot can step down
+                    //! (kind 0 while >1, kinds 1/2/10 while >2).
+                    if (std::getenv("OPENEF2000_V1_CLAIM") != nullptr) {
+                        struct ClaimSlot {
+                            int kind;
+                            std::vector<std::string> pattern;
+                            int need;
+                            std::string chosen;
+                        };
+                        const bool east =
+                            req.side == std::string("RUSSIAN");
+                        auto strike_pat = strike_types(req.side);
+                        const auto at =
+                            std::find(strike_pat.begin(), strike_pat.end(), type);
+                        if (at != strike_pat.end())
+                            std::rotate(strike_pat.begin(), at, at + 1);
+                        std::vector<ClaimSlot> slots{
+                            {2, strike_pat, std::max(2, strike_ships), std::string()},
+                            {1, ww_types(req.side), east ? 4 : 2, std::string()},
+                            {0, escort_flight_types(req.side), 4, std::string()}};
+                        bool ok = false;
+                        for (int attempt = 0; attempt < 24 && !ok; ++attempt) {
+                            std::map<std::string, int> onm;
+                            ok = true;
+                            for (auto& s : slots) {
+                                bool found = false;
+                                for (const auto& t : s.pattern) {
+                                    if (unused_at(base, t) - onm[t] >= s.need) {
+                                        s.chosen = t;
+                                        onm[t] += s.need;
+                                        found = true;
+                                        break;
+                                    }
+                                }
+                                if (!found) {
+                                    ok = false;
+                                    break;
+                                }
+                            }
+                            if (ok) break;
+                            bool stepped = false;
+                            for (auto r = slots.rbegin(); r != slots.rend(); ++r) {
+                                const int floor = r->kind == 0 ? 1 : 2;
+                                if (r->need > floor) {
+                                    --r->need;
+                                    stepped = true;
+                                    break;
+                                }
+                            }
+                            if (!stepped) break;
+                        }
+                        if (ok) {
+                            af_strike_type = slots[0].chosen;
+                            strike_ships = slots[0].need;
+                            af_ww = true;
+                            af_ww_type = slots[1].chosen;
+                            ww_ships = slots[1].need;
+                            af_extra = true;
+                            af_escort = slots[2].chosen;
+                            escort_ships = slots[2].need;
+                        } else {
+                            af_ww = false;
+                            af_extra = false;
+                            ww_ships = 0;
+                            escort_ships = 0;
+                        }
+                        if (std::getenv("OPENEF2000_DUMP_AFKILL") != nullptr) {
+                            std::fprintf(stderr,
+                                         "AFKC\t%s\tbase%d\t%s%d\t%s%d\t%s%d\n",
+                                         req.side, base->index, type.c_str(),
+                                         strike_ships,
+                                         af_ww ? af_ww_type.c_str() : "-",
+                                         af_ww ? ww_ships : 0,
+                                         af_extra ? af_escort.c_str() : "-",
+                                         af_extra ? escort_ships : 0);
+                        }
                     }
                 } else if (role == "INTERD") {
                     // V1 stream alignment: 7-draw replica (5 + flip + Y, no CAB;
