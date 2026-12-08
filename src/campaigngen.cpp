@@ -3823,10 +3823,15 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         escort_ships = 0;
                         const bool east =
                             req.side == std::string("RUSSIAN");
+                        // Pure pattern order: `claim_package` scans the
+                        // candidate list from its start, so the base-preferred
+                        // type must not be rotated to the front. The legacy
+                        // rotation stays behind OPENEF2000_V1_TYPESTART.
                         auto strike_pat = strike_types(req.side);
                         const auto at =
                             std::find(strike_pat.begin(), strike_pat.end(), type);
-                        if (at != strike_pat.end())
+                        if (at != strike_pat.end() &&
+                            std::getenv("OPENEF2000_V1_TYPESTART") != nullptr)
                             std::rotate(strike_pat.begin(), at, at + 1);
                         std::vector<ClaimSlot> slots;
                         slots.push_back({2, strike_pat,
