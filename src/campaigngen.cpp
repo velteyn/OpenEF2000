@@ -1747,8 +1747,19 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 if (gm.state != 1 && gm.state != 2) ++live;
                 if (!gm.used && gm.state != 1 && gm.state != 2) ++unused;
             }
-            std::fprintf(stderr, "ADX\t%s\t%d\t%d\tad%d\tlive%d\tunused%d\n",
-                         area.name.c_str(), area.x, area.y, ad, live, unused);
+            std::map<int, int> hist;
+            for (const auto& gm : campaign.mobiles) {
+                if (gm.class_id < 0) continue;
+                if (gm.x != area.x || gm.y != area.y) continue;
+                if (gm.state == 1 || gm.state == 2) continue;
+                ++hist[gm.class_id];
+            }
+            std::fprintf(stderr, "ADX\t%s\t%d\t%d\tad%d\tlive%d\tunused%d\tdistinct%zu",
+                         area.name.c_str(), area.x, area.y, ad, live, unused,
+                         hist.size());
+            for (const auto& kv : hist)
+                std::fprintf(stderr, "\t%d:%d", kv.first, kv.second);
+            std::fprintf(stderr, "\n");
         }
     }
     if (std::getenv("OPENEF2000_DUMP_ELEMENT_KINDS") != nullptr) {
@@ -2411,21 +2422,27 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         //! M_163_VULCAN, PATRIOT_1/2, RAPIER, ROLAND, SA_6, SA_11,
         //! ZSU_23_4), and `count_groups_at_position` counts them at the
         //! target position; `count / 3` clamped to 0..1 is the WW slot.
+        //! AD groups at the area: one group per air-defence class, at most 8
+        //! units each (`0xbab60` classes; the 8-unit cap matches the
+        //! build_area_groups rotation take). `target_count_near` counts group
+        //! members at the position, so this is the number of groups.
         auto air_defence_count = [&](const GenArea* area) {
             static const int kAirDefence[] = {8, 14, 15, 17, 19, 22, 23, 26};
             if (area == nullptr) return 0;
-            int n = 0;
+            std::map<int, int> units;
             for (const auto& gm : campaign.mobiles) {
                 if (gm.class_id < 0) continue;
                 if (gm.x != area->x || gm.y != area->y) continue;
                 if (gm.state == 1 || gm.state == 2) continue;
                 for (int kind : kAirDefence)
                     if (gm.class_id == kind) {
-                        ++n;
+                        ++units[kind];
                         break;
                     }
             }
-            return n;
+            int groups = 0;
+            for (const auto& kv : units) groups += (kv.second + 7) / 8;
+            return groups;
         };
         auto half_for_pool = [&](const GenBase* base, const std::string& type,
                                  int ships) {
@@ -3809,12 +3826,16 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         // The middle slot exists only when the target count
                         // says so (`FUN_000f966c` / 3, clamped to 0/1). When it
                         // is absent the package is strike + escort.
+                        // WW presence is decoded: one WW slot when the
+                        // target has at least three air-defence groups.
+                        // `OPENEF2000_V1_TABLE` keeps the old fitted
+                        // per-target table as a comparison path.
                         const bool ww_slot =
-                            std::getenv("OPENEF2000_V1_AD") != nullptr
-                                ? air_defence_count(target) / 3 >= 1
-                                : target_near_count(
+                            std::getenv("OPENEF2000_V1_TABLE") != nullptr
+                                ? target_near_count(
                                       target != nullptr ? target->name
-                                                        : std::string()) >= 3;
+                                                        : std::string()) >= 3
+                                : air_defence_count(target) / 3 >= 1;
                         if (ww_slot)
                             slots.push_back({1, order(ww_types(req.side)),
                                              east ? 4 : 2, std::string(), true});
