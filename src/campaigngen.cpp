@@ -2907,6 +2907,123 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             const std::string role = req.role;
             const bool strike_request = role == "AF_KILL" || role == "INTERD" ||
                                         role == "SEAD";
+
+            //! One request slot of the decoded claim (`claim_package`,
+            //! `0xbb84c`): kind 2 strike, 1 WW, 0 escort.
+            struct ClaimSlot {
+                int kind = 2;
+                std::vector<std::string> pattern;
+                int need = 2;
+                std::string chosen;
+                bool active = true;
+            };
+            //! Slot construction from the decoded patterns and the WW gate
+            //! (`air_defence_count` groups >= 3).
+            auto make_slots = [&](const std::string& req_side,
+                                  const GenArea* tgt,
+                                  const std::string& start_type,
+                                  int strike_need) {
+                const bool east_ = req_side == std::string("RUSSIAN");
+                auto strike_pat = strike_types(req_side);
+                const auto at_ =
+                    std::find(strike_pat.begin(), strike_pat.end(), start_type);
+                if (at_ != strike_pat.end() &&
+                    std::getenv("OPENEF2000_V1_TYPESTART") != nullptr)
+                    std::rotate(strike_pat.begin(), at_, at_ + 1);
+                std::vector<ClaimSlot> slots_;
+                slots_.push_back({2, strike_pat, std::max(2, strike_need),
+                                  std::string(), true});
+                const bool rank_order_ =
+                    std::getenv("OPENEF2000_V1_CLAIM_RANK") != nullptr;
+                auto order_ = [&](std::vector<std::string> list_) {
+                    if (rank_order_)
+                        std::stable_sort(
+                            list_.begin(), list_.end(),
+                            [&](const std::string& a_, const std::string& b_) {
+                                return type_rank(a_) < type_rank(b_);
+                            });
+                    return list_;
+                };
+                const bool ww_slot_ =
+                    std::getenv("OPENEF2000_V1_TABLE") != nullptr
+                        ? target_near_count(tgt != nullptr ? tgt->name
+                                                           : std::string()) >= 3
+                        : air_defence_count(tgt) / 3 >= 1;
+                if (ww_slot_)
+                    slots_.push_back({1, order_(ww_types(req_side)),
+                                      east_ ? 4 : 2, std::string(), true});
+                slots_.push_back({0, order_(escort_flight_types(req_side)), 4,
+                                  std::string(), true});
+                return slots_;
+            };
+            //! The decoded claim retry (`0xbb84c` + `0xbb700` step-down, drop
+            //! behind its flag), mutating the slots in place.
+            auto claim_on = [&](const GenBase* b, std::vector<ClaimSlot>& slots_,
+                                bool western_, bool allow_drop_) -> bool {
+                auto protected_slot_ = [&](const ClaimSlot& s_) {
+                    if (s_.kind == 2 || s_.kind == 3 || s_.kind == 4 ||
+                        s_.kind == 6 || s_.kind == 7 || s_.kind == 8 ||
+                        s_.kind == 9 || s_.kind == 0xc)
+                        return true;
+                    return s_.kind == 0 && western_ && scenario.difficulty > 4;
+                };
+                bool ok_ = false;
+                for (int attempt_ = 0; attempt_ < 32 && !ok_; ++attempt_) {
+                    std::map<std::string, int> onm_;
+                    ok_ = true;
+                    for (auto& s_ : slots_) {
+                        if (!s_.active) continue;
+                        bool found_ = false;
+                        for (const auto& t_ : s_.pattern) {
+                            if (unused_at(b, t_) - onm_[t_] >= s_.need) {
+                                s_.chosen = t_;
+                                onm_[t_] += s_.need;
+                                found_ = true;
+                                break;
+                            }
+                        }
+                        if (!found_) {
+                            ok_ = false;
+                            break;
+                        }
+                    }
+                    if (ok_) break;
+                    bool stepped_ = false;
+                    for (auto r_ = slots_.rbegin(); r_ != slots_.rend(); ++r_) {
+                        if (!r_->active) continue;
+                        const int floor_ = r_->kind == 0 ? 1 : 2;
+                        if (r_->need > floor_) {
+                            --r_->need;
+                            stepped_ = true;
+                            break;
+                        }
+                    }
+                    if (stepped_) continue;
+                    if (!allow_drop_) break;
+                    int protected_active_ = 0;
+                    for (const auto& s_ : slots_)
+                        if (s_.active && protected_slot_(s_))
+                            ++protected_active_;
+                    bool dropped_ = false;
+                    for (auto r_ = slots_.rbegin(); r_ != slots_.rend(); ++r_) {
+                        if (!r_->active) continue;
+                        const bool prot_ = protected_slot_(*r_);
+                        if (!prot_ || protected_active_ > 1) {
+                            r_->active = false;
+                            if (prot_) --protected_active_;
+                            dropped_ = true;
+                            break;
+                        }
+                    }
+                    if (!dropped_) break;
+                }
+                return ok_;
+            };
+            //! Result of the in-walk claim (`base_select` semantics): the
+            //! slots are claimed against the first candidate that fits, and
+            //! the late claim block reuses them instead of re-claiming.
+            std::vector<ClaimSlot> walk_slots;
+            bool walk_claimed = false;
             int attempts = req.count;
             if (v1_plan && strike_request) {
                 const std::string enemy = enemy_of(req.side);
@@ -3355,18 +3472,46 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     }
                     std::size_t& index =
                         target_index[std::string(req.side) + "/" + role];
+                    const bool basesel =
+                        std::getenv("OPENEF2000_V1_BASESEL") != nullptr;
                     while (index < work->size()) {
                         const GenArea* area = (*work)[index++];
                         const GenBase* pick = nullptr;
+                        std::vector<ClaimSlot> slots;
+                        if (basesel) {
+                            const int cap = req.side == std::string("RUSSIAN")
+                                                ? 6
+                                                : 4;
+                            slots = make_slots(
+                                req.side, area,
+                                strike_types(req.side).front(), cap);
+                        }
                         for (const GenBase* b : scan) {
                             if (b->port) continue;
                             const double dx = static_cast<double>(b->x - area->x);
                             const double dy = static_cast<double>(b->y - area->y);
                             if (std::sqrt(dx * dx + dy * dy) > hi) continue;
-                            if (!can_supply(b, area)) continue;
                             if (!allegiance_allows(side_code(req.side),
                                                    side_code(b->side)))
                                 continue;
+                            if (b->x == area->x && b->y == area->y) continue;
+                            if (basesel) {
+                                // `base_select` (0xbbc70): the same, mutating
+                                // request is claimed against each candidate in
+                                // list order; the first success wins.
+                                if (!claim_on(
+                                        b, slots,
+                                        side_code(req.side) == 0,
+                                        std::getenv(
+                                            "OPENEF2000_V1_CLAIM_DROP") !=
+                                            nullptr))
+                                    continue;
+                                walk_slots = slots;
+                                walk_claimed = true;
+                                pick = b;
+                                break;
+                            }
+                            if (!can_supply(b, area)) continue;
                             pick = b;
                             break;
                         }
@@ -3810,135 +3955,22 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     //! slot rejects the package unless a slot can step down
                     //! (kind 0 while >1, kinds 1/2/10 while >2).
                     if (std::getenv("OPENEF2000_V1_CLAIM") != nullptr) {
-                        struct ClaimSlot {
-                            int kind;
-                            std::vector<std::string> pattern;
-                            int need;
-                            std::string chosen;
-                            bool active = true;
-                        };
                         af_ww = false;
                         af_extra = false;
                         ww_ships = 0;
                         escort_ships = 0;
-                        const bool east =
-                            req.side == std::string("RUSSIAN");
-                        // Pure pattern order: `claim_package` scans the
-                        // candidate list from its start, so the base-preferred
-                        // type must not be rotated to the front. The legacy
-                        // rotation stays behind OPENEF2000_V1_TYPESTART.
-                        auto strike_pat = strike_types(req.side);
-                        const auto at =
-                            std::find(strike_pat.begin(), strike_pat.end(), type);
-                        if (at != strike_pat.end() &&
-                            std::getenv("OPENEF2000_V1_TYPESTART") != nullptr)
-                            std::rotate(strike_pat.begin(), at, at + 1);
                         std::vector<ClaimSlot> slots;
-                        slots.push_back({2, strike_pat,
-                                         std::max(2, strike_ships),
-                                         std::string(), true});
-                        const bool rank_order =
-                            std::getenv("OPENEF2000_V1_CLAIM_RANK") != nullptr;
-                        auto order = [&](std::vector<std::string> list) {
-                            if (rank_order)
-                                std::stable_sort(
-                                    list.begin(), list.end(),
-                                    [&](const std::string& a,
-                                        const std::string& b) {
-                                        return type_rank(a) < type_rank(b);
-                                    });
-                            return list;
-                        };
-                        // The middle slot exists only when the target count
-                        // says so (`FUN_000f966c` / 3, clamped to 0/1). When it
-                        // is absent the package is strike + escort.
-                        // WW presence is decoded: one WW slot when the
-                        // target has at least three air-defence groups.
-                        // `OPENEF2000_V1_TABLE` keeps the old fitted
-                        // per-target table as a comparison path.
-                        const bool ww_slot =
-                            std::getenv("OPENEF2000_V1_TABLE") != nullptr
-                                ? target_near_count(
-                                      target != nullptr ? target->name
-                                                        : std::string()) >= 3
-                                : air_defence_count(target) / 3 >= 1;
-                        if (ww_slot)
-                            slots.push_back({1, order(ww_types(req.side)),
-                                             east ? 4 : 2, std::string(), true});
-                        slots.push_back({0, order(escort_flight_types(req.side)),
-                                         4, std::string(), true});
-                        // Protected (`FUN_000bb3e8`): role 0 counts as
-                        // protected at difficulty > 4 on the western side.
-                        const bool western = side_code(base->side) == 0;
-                        auto protected_slot = [&](const ClaimSlot& s) {
-                            if (s.kind == 2 || s.kind == 3 || s.kind == 4 ||
-                                s.kind == 6 || s.kind == 7 || s.kind == 8 ||
-                                s.kind == 9 || s.kind == 0xc)
-                                return true;
-                            return s.kind == 0 && western &&
-                                   scenario.difficulty > 4;
-                        };
                         bool ok = false;
-                        for (int attempt = 0; attempt < 32 && !ok; ++attempt) {
-                            std::map<std::string, int> onm;
+                        if (walk_claimed) {
+                            slots = walk_slots;
                             ok = true;
-                            for (auto& s : slots) {
-                                if (!s.active) continue;
-                                bool found = false;
-                                for (const auto& t : s.pattern) {
-                                    if (unused_at(base, t) - onm[t] >= s.need) {
-                                        s.chosen = t;
-                                        onm[t] += s.need;
-                                        found = true;
-                                        break;
-                                    }
-                                }
-                                if (!found) {
-                                    ok = false;
-                                    break;
-                                }
-                            }
-                            if (ok) break;
-                            // Step down the last slot that can lose a ship
-                            // (`FUN_000bb78c` / `0xbb700`).
-                            bool stepped = false;
-                            for (auto r = slots.rbegin(); r != slots.rend(); ++r) {
-                                if (!r->active) continue;
-                                const int floor = r->kind == 0 ? 1 : 2;
-                                if (r->need > floor) {
-                                    --r->need;
-                                    stepped = true;
-                                    break;
-                                }
-                            }
-                            if (stepped) continue;
-                            // Drop (`FUN_000bb530` / `0xbb4e0`): clear the last
-                            // clearable slot, scanning backwards. A protected
-                            // slot is clearable only while more than one
-                            // protected slot is active, so the strike survives.
-                            // Measured: the drop as read here moves packages
-                            // off their targets (27/28 bases), so it stays
-                            // behind its own flag until the eligibility test is
-                            // confirmed live.
-                            if (std::getenv("OPENEF2000_V1_CLAIM_DROP") ==
-                                nullptr)
-                                break;
-                            int protected_active = 0;
-                            for (const auto& s : slots)
-                                if (s.active && protected_slot(s))
-                                    ++protected_active;
-                            bool dropped = false;
-                            for (auto r = slots.rbegin(); r != slots.rend(); ++r) {
-                                if (!r->active) continue;
-                                const bool prot = protected_slot(*r);
-                                if (!prot || protected_active > 1) {
-                                    r->active = false;
-                                    if (prot) --protected_active;
-                                    dropped = true;
-                                    break;
-                                }
-                            }
-                            if (!dropped) break;
+                        } else {
+                            slots = make_slots(req.side, target, type,
+                                               strike_ships);
+                            ok = claim_on(
+                                base, slots, side_code(req.side) == 0,
+                                std::getenv("OPENEF2000_V1_CLAIM_DROP") !=
+                                    nullptr);
                         }
                         if (ok) {
                             for (const auto& s : slots) {
