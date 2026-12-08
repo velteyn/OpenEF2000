@@ -2444,6 +2444,21 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             for (const auto& kv : units) groups += (kv.second + 7) / 8;
             return groups;
         };
+        //! `allegiance_allows` (0xca4e0, renamed from the wrong
+        //! force_table_has_type): the campaign allegiance matrix, row = the
+        //! requesting force, column = 1 + the other force; a base is only a
+        //! candidate when the value is > 0 (signed). +100 = own/allied,
+        //! -100 = belligerent, 0 = unrelated; force ids 9/0xa are refused.
+        auto allegiance_allows = [&](int force_a, int force_b) {
+            if (force_a < 0 || force_b < 0) return force_a == force_b;
+            if (force_a >= static_cast<int>(scenario.allegiances.size()))
+                return force_a == force_b;
+            const auto& row = scenario.allegiances[force_a];
+            const int col = 1 + force_b;
+            if (col < 0 || col >= static_cast<int>(row.size()))
+                return force_a == force_b;
+            return row[col] > 0;
+        };
         auto half_for_pool = [&](const GenBase* base, const std::string& type,
                                  int ships) {
             const int slot = stock_slot(base, type);
@@ -3138,7 +3153,10 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                             return false;
                         };
                         while (cursor < order.size() &&
-                               !has_strike(order[cursor]))
+                               (!has_strike(order[cursor]) ||
+                                !allegiance_allows(
+                                    side_code(req.side),
+                                    side_code(order[cursor]->side))))
                             ++cursor;
                         if (cursor < order.size())
                             base = order[cursor];
@@ -3346,6 +3364,9 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                             const double dy = static_cast<double>(b->y - area->y);
                             if (std::sqrt(dx * dx + dy * dy) > hi) continue;
                             if (!can_supply(b, area)) continue;
+                            if (!allegiance_allows(side_code(req.side),
+                                                   side_code(b->side)))
+                                continue;
                             pick = b;
                             break;
                         }
