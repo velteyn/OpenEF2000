@@ -2952,8 +2952,19 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 if (ww_slot_)
                     slots_.push_back({1, order_(ww_types(req_side)),
                                       east_ ? 4 : 2, std::string(), true});
-                slots_.push_back({0, order_(escort_flight_types(req_side)), 4,
-                                  std::string(), true});
+                // Third group (escort): at the runtime difficulty (< 5) the
+                // western side takes rng() % 2, other sides take one
+                // (`build_request` 0xf9903 arm). The fitted `serial % 4 == 3`
+                // remains only on the default claim path.
+                bool want_escort_ = true;
+                if (std::getenv("OPENEF2000_V1_ESCORTDRAW") != nullptr &&
+                    side_code(req_side) == 0) {
+                    const std::uint32_t draw_ = rng.next();
+                    want_escort_ = ((draw_ >> 16) & 1u) != 0;
+                }
+                if (want_escort_)
+                    slots_.push_back({0, order_(escort_flight_types(req_side)),
+                                      4, std::string(), true});
                 return slots_;
             };
             //! The decoded claim retry (`0xbb84c` + `0xbb700` step-down, drop
