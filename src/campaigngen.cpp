@@ -2988,9 +2988,18 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         }
                     }
                     if (ok_) break;
+                    // `slot_step_down` (0xbb700): at difficulty > 4 the
+                    // western side (request[0] == 0) may not step role 0 or
+                    // role 2 (verified under Unicorn).
+                    const bool step_guard_ =
+                        std::getenv("OPENEF2000_V1_STEPGUARD") != nullptr &&
+                        western_ && scenario.difficulty > 4;
                     bool stepped_ = false;
                     for (auto r_ = slots_.rbegin(); r_ != slots_.rend(); ++r_) {
                         if (!r_->active) continue;
+                        if (step_guard_ &&
+                            (r_->kind == 0 || r_->kind == 2))
+                            continue;
                         const int floor_ = r_->kind == 0 ? 1 : 2;
                         if (r_->need > floor_) {
                             --r_->need;
