@@ -1727,6 +1727,30 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                          avail[rot[0]], avail[rot[1]], target_count);
         }
     }
+    if (std::getenv("OPENEF2000_DUMP_AD") != nullptr) {
+        // `FUN_000bab60` is the air-defence ground-unit set: 0xbab60's byte
+        // values 8/14/15/17/19/22/23/26 are exactly kGroundTypes indices
+        // M_163_VULCAN, PATRIOT_1, PATRIOT_2, RAPIER, ROLAND, SA_6, SA_11,
+        // ZSU_23_4_SHILKA. `count_groups_at_position` counts these at the
+        // target position; `count / 3` (clamped 0..1) is the WW slot.
+        static const int kAirDefence[] = {8, 14, 15, 17, 19, 22, 23, 26};
+        for (const auto& area : campaign.areas) {
+            int ad = 0, live = 0, unused = 0;
+            for (const auto& gm : campaign.mobiles) {
+                if (gm.class_id < 0) continue;
+                if (gm.x != area.x || gm.y != area.y) continue;
+                bool is_ad = false;
+                for (int kind : kAirDefence)
+                    if (gm.class_id == kind) { is_ad = true; break; }
+                if (!is_ad) continue;
+                ++ad;
+                if (gm.state != 1 && gm.state != 2) ++live;
+                if (!gm.used && gm.state != 1 && gm.state != 2) ++unused;
+            }
+            std::fprintf(stderr, "ADX\t%s\t%d\t%d\tad%d\tlive%d\tunused%d\n",
+                         area.name.c_str(), area.x, area.y, ad, live, unused);
+        }
+    }
     if (std::getenv("OPENEF2000_DUMP_ELEMENT_KINDS") != nullptr) {
         // Diagnostic: the element kinds of every installation, in the order the
         // package uses them. SEAD selection already reads this list; the
@@ -2381,6 +2405,27 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             for (const auto& kv : kCounts)
                 if (name == kv.first) return kv.second;
             return 1;
+        };
+        //! Decoded WW presence input: `FUN_000bab60` is the air-defence
+        //! ground-unit set (kGroundTypes 8/14/15/17/19/22/23/26 =
+        //! M_163_VULCAN, PATRIOT_1/2, RAPIER, ROLAND, SA_6, SA_11,
+        //! ZSU_23_4), and `count_groups_at_position` counts them at the
+        //! target position; `count / 3` clamped to 0..1 is the WW slot.
+        auto air_defence_count = [&](const GenArea* area) {
+            static const int kAirDefence[] = {8, 14, 15, 17, 19, 22, 23, 26};
+            if (area == nullptr) return 0;
+            int n = 0;
+            for (const auto& gm : campaign.mobiles) {
+                if (gm.class_id < 0) continue;
+                if (gm.x != area->x || gm.y != area->y) continue;
+                if (gm.state == 1 || gm.state == 2) continue;
+                for (int kind : kAirDefence)
+                    if (gm.class_id == kind) {
+                        ++n;
+                        break;
+                    }
+            }
+            return n;
         };
         auto half_for_pool = [&](const GenBase* base, const std::string& type,
                                  int ships) {
@@ -3765,9 +3810,11 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         // says so (`FUN_000f966c` / 3, clamped to 0/1). When it
                         // is absent the package is strike + escort.
                         const bool ww_slot =
-                            target_near_count(target != nullptr
-                                                  ? target->name
-                                                  : std::string()) >= 3;
+                            std::getenv("OPENEF2000_V1_AD") != nullptr
+                                ? air_defence_count(target) / 3 >= 1
+                                : target_near_count(
+                                      target != nullptr ? target->name
+                                                        : std::string()) >= 3;
                         if (ww_slot)
                             slots.push_back({1, order(ww_types(req.side)),
                                              east ? 4 : 2, std::string(), true});
