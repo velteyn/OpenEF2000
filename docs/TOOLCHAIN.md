@@ -311,3 +311,32 @@ Dump switches:
    is the current target.
 5. If REA cannot open the image, call `open_binary` again. If the testbench
    environment is missing, recreate it from the private `AGENTS.md`.
+
+## Day-one checklist for a binary reconstruction
+
+The expensive failures in this project were not in reading code; they were in
+the harness. Before decoding behaviour, spend the time on these:
+
+1. **Pin the toolchain.** One stable path and a recorded version. Ghidra
+   projects are version-locked, so an older install cannot open a newer project.
+2. **Verify the disassembler.** Print the program's language and compiler spec,
+   then spot-check a few known functions against an independent disassembler:
+   instruction bytes, switch tables, and epilogues (`ret` vs `ret n` gives the
+   calling convention and who cleans stack arguments).
+3. **Prove the oracle.** Decide how the target will reproduce a known artefact
+   and diff it. If it cannot, that is the project's critical path, not the
+   decompiler.
+4. **Build the comparator before the decoder.** A read-only, deterministic diff
+   of your output against the capture (field by field, then composition) pays
+   back more than any single probe.
+5. **Evidence rules.** Every claim carries an address or a measurement;
+   decompiled C is a hypothesis; statistics only validate a rule, never find
+   it; a prototype is a claim (a wrong prototype is worse than none).
+6. **Probe hygiene.** Every probe asserts its own effect (did the artefact
+   change?), breakpoints must be selector/symbol robust, and a fresh run is not
+   a replay - confirm which one you are comparing.
+7. **Timebox tooling.** Stop when the loop works. A correct compiler spec,
+   prototypes and a batch export are enough to make an image greppable.
+8. **Working loop.** decode -> instrument -> measure -> document -> gate. Keep
+   new behaviour behind a flag whose default reproduces the known baseline, and
+   put the measured numbers in the commit message.
