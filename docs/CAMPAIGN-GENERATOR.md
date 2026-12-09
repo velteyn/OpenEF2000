@@ -927,74 +927,105 @@ it.
 
 ### 5.3g Tasking flow (decoded map)
 
-Solid boxes are decoded and verified against the captures; dashed boxes are
-the open items. The numbers are the reference-build addresses used
-throughout this document.
+Solid parts are decoded and verified against the captures; the `open` note is
+the remaining unknown. Addresses are the reference-build ones used throughout
+this document.
 
 #### Generation phases
 
-```mermaid
-flowchart TD
-    IN["CONFLICT.CG + previous CAMPAIGN.CG"] --> GRP["target groups + base records"]
-    GRP --> TT["task_target_groups: pick and restock hostile airfields"]
-    TT --> PH["campaign_tasking_phases (0xba620)"]
-    PH --> P1["task_phase_1: per-airfield support"]
-    PH --> P2["task_support_patrols (kinds 0x0f / 0x10 / 0x11)"]
-    PH --> P3["task_phase_2 / task_phase_19: per-base package quota"]
-    PH --> P4["task_kinds_per_side: CAP and patrol flights"]
-    PH --> P5["task_origins_per_side: kinds 0x0e / 0x16"]
-    PH --> P6["task_each_side -> strike walk"]
-    P6 --> OUT["CAMPAIGN.CG + MISSION.CFG"]
-    P6 -.-> OPEN["open: the exact list order and target subset the walk receives"]
-    classDef open stroke-dasharray: 5 5,color:#888
-    class OPEN open
+```text
+CONFLICT.CG + previous CAMPAIGN.CG
+             |
+             v
++-------------------------------------------+
+| target groups + base records              |
+| task_target_groups: pick/restock fields   |
++-------------------------------------------+
+             |
+             v
++-------------------------------------------+
+| campaign_tasking_phases (0xba620)         |
+|   1 task_phase_1            per-airfield  |
+|   2 task_support_patrols    0x0f/0x10/0x11|
+|   3 task_phase_2 / 19       per-base quota|
+|   4 task_kinds_per_side     CAP/patrol    |
+|   5 task_origins_per_side   0x0e/0x16     |
+|   6 task_each_side -------> strike walk   |
++-------------------------------------------+
+             |
+             v
+CAMPAIGN.CG + MISSION.CFG
+
+open: the exact list order and target subset the walk receives.
 ```
 
 #### One attempt of the strike walk
 
-```mermaid
-flowchart TD
-    S["for each attacking side"] --> A["for each area in the walk list"]
-    A --> H{"owner_is_hostile(side, area.side)?"}
-    H -- no --> A
-    H -- yes --> G{"target_accept_gate: not wrecked and live elements > 0"}
-    G -- no --> A
-    G -- yes --> Q["attempts = force+0x18[attempt_quota_kind(class)]<br/>3 for an airfield, 1 otherwise"]
-    Q --> R["build_request: mission code from the area class<br/>one strike slot + middle + escort"]
-    R --> B["base_select: first base in list order"]
-    B --> F{"airfield, roster > 4, allegiance,<br/>active slot element, in range, position != target?"}
-    F -- no --> N["next base"]
-    N --> B
-    F -- yes --> C{"base_type_available:<br/>capacity -> free rows -> claim"}
-    C -- "step down / drop slot" --> C
-    C -- fail --> N
-    C -- pass --> E["emit_package: one FLIGHT per surviving slot<br/>mission id++"]
-    E --> A
+```text
+for each attacking side
+  for each area in the walk list
+    |
+    +-- owner_is_hostile(side, area.side)? -------- no --> next area
+    |
+    +-- target_accept_gate (not wrecked, live>0)? -- no --> next area
+    |
+    +-- attempts = force+0x18[attempt_quota_kind(class)]
+    |              3 for an airfield, 1 otherwise
+    |
+    +-- for each attempt:
+          build_request(area, side, group-list, 0, code=0)
+            mission code = mission_code_for_class(class)
+            slots = STRIKE + MIDDLE? + ESCORT?
+            type order = type_pattern_side0/1(code, role, side)
+                  |
+                  v
+          base_select: first base in list order that passes
+            airfield, roster>4, allegiance, active slot,
+            in range, position != target
+                  |
+                  yes
+                  v
+          base_type_available
+            capacity_check ------ fail --+
+            free timetable rows - fail --+ step down the last slot,
+            claim_package ------- fail --+ then drop a support slot
+                  |
+                  pass
+                  v
+          emit_package: one FLIGHT per surviving slot; mission id++
 ```
 
-Two details behind the diamond:
+```text
+in range : 100..150 west / 120..200 east
+           beyond the near band (100 west, 120 east) the base
+           needs a live REFUELLER_PATROL (mission kind 0x10)
 
-* **in range** is `base_in_range`: 100..150 cells for the western sides,
-  120..200 for the eastern ones. Beyond the near band (100 west, 120 east)
-  the base must have a live `REFUELLER_PATROL` (mission kind `0x10`).
-* **claim** scans each slot's type pattern and accepts the first type with
-  `need <= capacity - committed` and enough ready mobiles at the base. On a
-  miss it steps the last slot down (floor 2 for the strike, WW and SEAD
-  roles) and then drops the unclaimable middle/escort slots. The dropped
-  slots are never committed, which is why a strike mission can start as
-  strike + WW + escort and still fly one `FLIGHT`.
+claim    : per slot, first type with
+           need <= capacity - committed AND enough ready mobiles
+           step floors: roles 1/2/10 -> 2, role 3 never,
+           other -> 1, role 0xc -> 3
+           protected roles (not droppable while another protected
+           slot remains): 2, 3, 4, 0xc, 6, 7, 8, 9
+```
 
 #### Request shape
 
-```mermaid
-flowchart LR
-    subgraph REQ["strike request for one area attempt"]
-        ST["strike slot<br/>size clamp(live, 2, 4) west<br/>clamp(live, 2, 6) east"]
-        MID["middle slot<br/>size 2 west / 4 east"]
-        ESC["escort slot<br/>size 4"]
-    end
-    REQ --> DROP["claim steps down, then drops what cannot be filled"]
-    DROP --> FLY["one FLIGHT per surviving slot"]
+```text
+                strike request (one area attempt)
++-------------+---------------------+--------------+
+| STRIKE      | MIDDLE (optional)   | ESCORT       |
+| role 2      | role 1 / 10         | role 0       |
+| 4 west      | 2 west              | 4            |
+| 6 east      | 4 east              |              |
+| floor 2     | floor 2             | floor 2      |
++-------------+---------------------+--------------+
+      type order by mission code
+                    |
+                    v
+claim: step down the last slot, then drop unclaimable support slots
+                    |
+                    v
+emit: one FLIGHT per surviving slot (capture: exactly one)
 ```
 
 The middle slot appears only when `target_count_near / 3` (air-defence
