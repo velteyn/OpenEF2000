@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Build a reproducible inventory of the EF2000 archive.
 
-Writes re/out/inventory.json and re/out/inventory.md.  It classifies
+Writes inventory.json and inventory.md under the given output directory. It
+classifies
 executables by container (MZ / LE / DOS4GW bound) and hashes every file
 larger than --min-size.  Read-only.
 """

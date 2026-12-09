@@ -10,10 +10,16 @@ sources:
   in-process control server; a new campaign was started from the Campaign
   Level dialog and the generated files were captured. Four generations were
   compared.
-* **Static analysis.** The shipped v2.0 executable was reconstructed and
-  analysed with Ghidra. Function addresses below refer to that reconstructed
-  image (image base `0x10000`). The code is not reproduced here; only the
-  observed structure and rules are recorded.
+* **Static analysis.** The shipped executable was reconstructed and analysed
+  with Ghidra. Function addresses below refer to that reconstructed image
+  (image base `0x10000`). The code is not reproduced here; only the observed
+  structure and rules are recorded.
+
+  **Address caveat.** The numbers were taken from the v2.0 build. The capture
+  and the current work use the older DOS build, whose addresses differ
+  throughout; the *rules* are shared and are the specification, the numeric
+  addresses are not portable between builds. Where a rule was re-verified on
+  the DOS build, the text says so.
 
 No claim in this document is based on a filename or a string alone. Items
 marked *inferred* still need a second evidence source.
@@ -855,30 +861,40 @@ exists for any of them.
   tasking itself remains separately verified. The rule that turns groups into tasked packages is still open;
 * therefore the package *totals* per capture. The new-turn strike totals are
   28, 31, 14 and 19 (the earlier 17 and 27 counted previous-turn missions in
-  the cumulative mission files). The reference is reproduced exactly; the
-  later turns differ in the WW/escort slot population, see 5.3f.
+  the cumulative mission files). The reference is reproduced exactly under the
+  chain gate; the later turns differ in the eligible area set and the base
+  ledger, see 5.3f.
 
-### 5.3f Strike tasking walk: reference-exact, later turns open
+### 5.3f Strike tasking walk
 
-`OPENEF2000_V1_WALK` reproduces the reference capture completely: **28/28
-strike packages, 28/28 bases and 28/28 target members**. The walk is:
+The walk that produces the strike packages is:
 
-* NATO and RUSSIAN only; every enemy-held area in campaign order;
-* three attempts for an airfield (class `'1'`), one for every other class;
-* base scan in index order (eastern sides descending); reach bands
-  100..150 west and 120..200 east;
-* beyond the near band a base needs a `REFUELLER_PATROL` (kind `0x10`) at one
-  of the first three tanker bases;
-* strike type from the mission code's slot pattern, with a two-aircraft claim
-  floor.
+* NATO and RUSSIAN only; **every enemy-held area** in campaign order;
+* three attempts for an airfield, one for every other class. The attempt
+  quota is the 24-value block of the `NUM_ALLEGIANCES` row (3 at kind 0, 1
+  elsewhere, both sides), i.e. static scenario data, not a per-area guess;
+* each attempt builds a request from the area class, then scans bases in
+  index order (eastern sides descending). A package is emitted only when a
+  base is within reach and completes the claim; a failed attempt is spent;
+* reach bands: 100..147 cells for the western sides, 120..210 for the
+  eastern ones. Beyond the near band (100 west, 120 east) the base needs a
+  live `REFUELLER_PATROL` (mission kind `0x10`) of its own;
+* an area's installation class is the **first byte of the model `.ssd`
+  target-area header** - the four bytes immediately before the `TARGPOS` run
+  - with the element count in the following word. The numeric class in the
+  `.trg` row only selects the model; it is not the tasking class.
 
-The three later-turn captures still differ: 28/28/16 against 31/14/19. The
-difference is the **WW/escort slot population**: a request's type-1 (WW) slot
-is present in the template but does not always survive to the emitted flight
-in later turns, and the extra flights change stock consumption and therefore
-which base is used later. The request's slot counts come from a dynamic
-mission-list count over generated sub-target groups, which is not modelled.
-That is the open item; it does not affect the reference gate.
+With the development gate `V1_LADDER`+`V1_STREAM`+`V1_CHAIN` this reproduces
+the reference capture exactly: **28/28 strike packages, 28/28 bases, 28/28
+target members and 28/28 exact composition**. The older `V1_WALK` experiment
+over-emits (29 packages) and is not the reference configuration.
+
+Later turns still differ, in two places: the walk offers every enemy area
+while the original's eligible set is narrower, and the base/claim ledger
+leaves reserves at some bases instead of draining the first one. New-turn
+strike totals in the four captures are **28, 31, 14 and 19**; reproducing
+them is the open item. `V1_DISPATCH` is a literal implementation of the
+tasking driver and is the vehicle for closing it.
 
 ### 5.4 Victory and defeat
 

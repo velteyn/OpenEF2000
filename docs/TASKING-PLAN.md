@@ -4,8 +4,8 @@ Execution checklist for the campaign-generator endgame. `ROADMAP.md` covers
 the product arc; this file covers the generator work, in order, with
 capture-measured acceptance criteria.
 
-Reference capture: `re/out/evidence/campaign-captures/fixedclock-1`
-(seed `829929601`, difficulty 6, header `0 0 0 2 16 336`).
+Reference capture: a fixed-clock run at difficulty 6 with header
+`0 0 0 2 16 336` (seed `829929601`).
 
 ## A. Tasking parity
 
@@ -2868,7 +2868,7 @@ does not observe its hook — so the offset method replaces it.
 What this settles:
 
 * any address, structure or decompilation can now be trusted **provided it is
-  derived from the reference build** (the image in `re/out/ef2000-v2/` is the
+  derived from the reference build** (the analysis image in the private workspace is the
   3Dfx build and remains aux, per A59);
 * the next step for the value and element-count questions is to build a
   reference-build image and open that in REA, instead of reading aux
@@ -2878,7 +2878,7 @@ What this settles:
 
 ### A61. A reference-build image exists, and its code uses offsets, not absolute addresses
 
-Built the analysis artifact the reference build needs (`re/out/ref-old/`):
+Built the analysis artifact the reference build needs:
 
 1. boot the reference install, `MEMDUMPBIN 0000:0 4000000 REFDUMP.BIN`
    (bare filename — an absolute path is silently ignored; the file lands in
@@ -6193,7 +6193,7 @@ the area being walked.
 The stack page is not readable from outside (`page_not_present` at `SS:ESP`), so
 the caller's return address cannot be recovered; the record pair (EAX/EBP) is
 the available evidence. One hit was captured in a full generation
-(`re/out/evidence/ww-hits-20261128.json`), so the site is real but rare - the
+(the private hit dump), so the site is real but rare - the
 loop filter, not the package builder, decides how often.
 
 Next: read the area node fields the loop tests (the code at `13 - eax` and the
@@ -7537,7 +7537,7 @@ which records flow through the table - one more static slice, no emulator.
 
 Per the agreed method (hackme to locate, graph to expand, map to build from),
 the composition subsystem is now mapped in three text schematics under
-`DiD/re/out/evidence/program-map/`:
+the private program map:
 
 * `map-overview.txt` - whole subsystem centered on the pipeline, with inputs,
   the ship-rule side branch, the pattern/appender/writer downstream, the five
@@ -8145,7 +8145,7 @@ validation, BB60C fallback. Then gate (>19/28, >25/28) + holdouts.
 
 Per the locate->expand discipline, mapped the neighborhood of every located
 ledger address with r2 graphs (`agfj` for F96F0/BBB10/BB84C/BCC41, stored
-under `re/out/evidence/program-map/`) plus E8-caller scans and
+in the private program-map evidence) plus E8-caller scans and
 disassembly-based writer/reader tables (raw-byte scan only - `re` silently
 drops patterns containing 0x24/0x2E-class bytes):
 
@@ -8160,13 +8160,13 @@ drops patterns containing 0x24/0x2E-class bytes):
 * w23 inits compute to round scenario values (5000/3000/1000/1000/5000/
   4000/2000) with exact per-mission ship decrement - cross-run constancy
   still open (one full w23 run so far).
-* Full neighborhood map: `re/out/evidence/program-map/
-  map-composition-afkill.md` with open items in dependency order.
+* Full neighborhood map: the private program-map evidence file
+  `map-composition-afkill.md`, with open items in dependency order.
 
 ### A223. Support-type lists decoded; per-package pick is a measured negative
 
  `build_request` (`0xf96f0`) from the reference image, read statically from
- `re/out/ref-image/ref-raw.elf` and the typed Ghidra export (no emulator):
+ the reference image and the typed analysis export (no emulator):
 
  * Slot order is strike (role 2, one slot), wild weasel (role 1, count from
    `FUN_000f966c/3` clamped to 0/1) or SEAD (role 10 when that count is 0,

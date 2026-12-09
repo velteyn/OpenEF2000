@@ -4,6 +4,23 @@ Working checklist for the current campaign-generator push. `TODO.md` tracks
 long-term gaps; this file is updated as each step lands, in the spirit of the
 `todowrite` task list that OpenCode v2 removed.
 
+## Current focus — tasking driver port
+
+- [x] Port `dispatch_target_tasking` literally behind `V1_DISPATCH`: area walk
+      in state order, hostile-owner test (strictly negative allegiance),
+      accept gate, per-area quota (3 airfields / 1 other), mission code from
+      the class, base scan with reach/tanker band and the claim.
+- [x] Read the tasking class from the model `.ssd` target-area header (the
+      four bytes before `TARGPOS`) instead of approximating it by type; this
+      also fixed neutrals being treated as hostile.
+- [x] Apply the active-base gate (`base+0x50`, live slot elements).
+- [ ] Identify the **eligible area set** the phases pass to the driver. The
+      driver still walks every enemy area and over-emits; the candidate is
+      `build_request`'s zero-target path (`target_count_near` /
+      `special_target_count`).
+- [ ] Delete the fitted role table once the driver reproduces the reference
+      from real inputs.
+
 ## Current focus — `TIMESLOT` / `TAKE_OFF` schedule
 
 - [x] Measure the gap: the capture uses a real `day hour minute` schedule

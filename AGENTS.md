@@ -128,6 +128,39 @@ If a finding is not yet solid, record it as an open question with what is known
 and what would settle it. An honest *todo* is useful; an undocumented
 assumption is not.
 
+### Derive by decoding, never by fitting
+
+A change is only correct when it implements the original behaviour faithfully:
+
+1. **Decode the original completely** - inputs, outputs, loops, list order and
+   record fields. Partial understanding is not a decode.
+2. **Port that code as written.** No fitted constants, no role tables, no
+   hand-tuned orders, no thresholds derived from a capture.
+
+Tests check that those two steps were done correctly; they are not the source
+of truth. A mismatch means one of two things, and neither is "adjust the
+number until it matches":
+
+* the part was never ported - decode it and port it;
+* a fully ported function still differs - the port is buggy; fix the offset,
+  loop bound or type width against the decoded code.
+
+A fitted value that happens to reproduce one capture hides the defect and
+cannot reproduce the next state. Keep measurements as acceptance tests, never
+as tuning targets.
+
+### Cheapest evidence first
+
+Before reaching into a running system, ask where the data comes from. The
+file, the archive entry, the shipped table or the decoded loader will usually
+answer without an emulator. A live probe is the exception, for values that are
+provably generated at runtime with no file or table origin - and then use the
+channel that fits the data.
+
+Static evidence is repeatable and cheap; a live probe costs a boot, can reset
+the state and has to be redone. Read the boarding list, not the cargo hold of
+the flying plane.
+
 ## 5. Working in this repository
 
 ### Build and test

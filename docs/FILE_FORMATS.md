@@ -779,6 +779,45 @@ otherwise BEDFORD_1 (0)
 A site record is 21 bytes and the site's mission offsets are the 16-bit values
 at `+7` (x), `+9` (y) and `+0xb` (z); `+0` is the kind and `+5` the health.
 
+## F13 — Installation model data (`.ssd`)
+
+A model's `.ssd` carries the target-element positions as a run of 20-byte
+`TARGPOS` records:
+
+```
+char   name[8];   // "TARGPOS"
+uint16 pad;
+uint16 kind;      // 51 = target element, 0xFFFF = defence point
+int32  x;
+int16  y;
+int16  z;
+```
+
+The first record of the run is preceded by a 4-byte **target-area header**:
+
+```
+uint8  class;     // tasking class of the installation
+uint8  pad;
+uint16 count;     // element count carried into the area record
+```
+
+The tasking class is a character, not the numeric class in the `.trg` row
+(which only selects the model). Measured values:
+
+| Class | Installation | Mission code | Role |
+|---:|---|---:|---|
+| `0x31` `'1'` | airfield (`trond`, `orland`, `bodo`, `airfld_1`) | 6 | airfield denial |
+| `0x00` | early warning (`early1`) | 7 | SEAD |
+| `0x49` `'I'` | port (`armydok`, `suplydok`) | 10 | interdiction |
+| `0x26` | rig / POL (`rig_1`) | 10 | interdiction |
+| `0x13` | bridge / tunnel (`bridge1`, `tun_rl1`) | 10 | interdiction |
+| `0x1d` | town / political (`v_suptwn`) | 10 | interdiction |
+
+Verified on the six models named above: every class maps to the role the
+capture shows, and the element counts match the label runs (`trond` 31,
+`armydok` 21, `early1` 13). Confidence: high for these models; other classes
+in the `.trg` table (40..207) are not yet sampled.
+
 ## Unverified and open questions
 
 | Item | Status |

@@ -69,7 +69,7 @@ done
 
 # ------------------------------------------------------ private-path markers --
 # Absolute local paths and private workspace names must never appear.
-markers='/home/|EF20003DFX2|EF2000OLD|_ef2000\.elf'
+markers='/home/|EF20003DFX2|EF2000OLD|_ef2000\.elf|re/out/|(^|[^A-Za-z])DiD/'
 for f in "${files[@]}"; do
     case "$f" in
         # This script names the markers it searches for.

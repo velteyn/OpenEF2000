@@ -334,7 +334,7 @@ OpenEF2000.
 
 A capture of the original generator is the oracle for every campaign-parity
 claim, so it is worth being able to make one from scratch. The private
-workspace keeps the outputs under `re/out/evidence/campaign-captures/` with a
+workspace keeps the capture outputs together with a
 seed/provenance note; the files never enter this repository.
 
 1. Run DOSBox-X against an install directory with a **sound card configured**

@@ -5,6 +5,23 @@ land; anything blocked is marked.
 
 ## 1. Supershape label table (`.ssd`)
 
+The first `TARGPOS` run is preceded by a 4-byte **target-area header**:
+
+```
+uint8  class;      // tasking class: 0x31 '1' airfield, 0x49 'I' port,
+                   // 0x00 early warning (mission code 7), 0x26 rig/POL,
+                   // 0x13 bridge/tunnel, 0x1d town
+uint8  pad;
+uint16 count;      // element count written into the area record
+```
+
+Verified on `trond.ssd` (`31 00 1f 00`, 31 elements), `armydok.ssd`
+(`49 00 15 00`), `early1.ssd` (`00 00 0d 00`), `rig_1.ssd` (`26 00 01 00`),
+`bridge1.ssd` (`13 00 06 00`) and `v_suptwn.ssd` (`1d 00 12 00`). The class
+selects the mission code through the same table the tasking uses (airfield ->
+airfield denial, early warning -> SEAD, the rest -> interdiction); the `.trg`
+number only selects the model. **The generator reads this header now.**
+
 The installation models carry a 20-byte label table after their bytecode:
 
 ```
@@ -108,6 +125,15 @@ table unlocks:
       outbound, 1/15 egress). Candidate set and geometry are exact.
 
 ## 3. Package composition
+
+- [ ] **Eligible area set for tasking** — the tasking driver is implemented
+      literally (`V1_DISPATCH`: area walk, per-area quota, class from the model
+      `.ssd` header, base reach/claim, active-slot gate) but it still offers
+      every enemy area, so it emits 106 packages where the capture has 28.
+      The missing input is the set and order the phases hand to the driver.
+      Next: `target_count_near` / `special_target_count` in `build_request` —
+      if both are zero the request carries no strike slot and the area may be
+      skipped entirely.
 
 - [x] **CAP per-airfield allocation** — quota from the highest airfield down,
       eight while four remain for each lower airfield. Exact on all four sides.
