@@ -998,6 +998,26 @@ CAMPAIGN.CG + MISSION.CFG
 open: the exact list order and target subset the walk receives.
 ```
 
+The phases use the same request/claim chain as the strike walk, and each one
+commits its airframes through `claim_package` before the next phase runs:
+
+* `task_phase_1` - one 2-ship role-3 flight per active airfield base.
+* `task_support_patrols` (`0x0f` / `0x10` / `0x11`) - a support slot (one
+  ship, role 7 / 6 / 8) plus a 4-ship role-0 slot, on bases that still hold
+  the tanker / AWACS / JSTARS type; tankers also need `base+0x4e == 2`.
+* `task_phase_2` - per-base CAP quota: the remaining role-3 pattern capacity
+  (`pattern_surplus_for_base`) divided by `base+0x4e` (2, 1, 4 or 6),
+  clamped to 0..4 (0..8 under one flag), emitted as two flights of 2 (or 4)
+  ships per package.
+* `task_phase_19` - 3-slot packages at hostile airfields.
+* `task_kinds_per_side` - codes `5` / `0x13` / `0x12` for mission kinds
+  `0x0f` / `0x10` / `0x11`.
+* `task_origins_per_side` - codes `9` / `0x17` for kinds `0x0e` / `0x16`,
+  records whose position lies in 15..384 on both axes.
+
+So the strike walk is the last consumer, not the first: it starts from the
+pools these phases have already reduced.
+
 #### One attempt of the strike walk
 
 ```text
