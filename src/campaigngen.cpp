@@ -3072,6 +3072,22 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             std::vector<ClaimSlot> walk_slots;
             bool walk_claimed = false;
             int attempts = req.count;
+            //! `task_support_patrols` emits one patrol per eligible base, so a
+            //! side with fewer live tanker bases than the fitted quota flies
+            //! fewer patrols (dropped: NATO has Rygge+Molde only, because
+            //! Gardemoen's R767 is DEAD). The cap is the quota, the floor is
+            //! the eligible base count.
+            if (std::getenv("OPENEF2000_V1_PATROL_COUNT") != nullptr &&
+                role == "REFUELLER_PATROL") {
+                const std::string want =
+                    req.side == std::string("RUSSIAN") ? "IL78M" : "R767";
+                const auto it = type_base_list.find(want);
+                int eligible = 0;
+                if (it != type_base_list.end())
+                    for (const GenBase* b : it->second)
+                        if (b->side == req.side) ++eligible;
+                if (eligible < attempts) attempts = eligible;
+            }
             if (v1_plan && strike_request) {
                 const std::string enemy = enemy_of(req.side);
                 const auto& targets =
