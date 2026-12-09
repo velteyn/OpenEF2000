@@ -3050,6 +3050,23 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         };
         //! The decoded claim retry (`0xbb84c` + `0xbb700` step-down, drop
         //! behind its flag), mutating the slots in place.
+        //! `claim_instances_ok` (`0xbb7e8`): availability is the count of the
+        //! *actual* mobiles of the type that sit at the base, are unused and
+        //! are not dead/crippled - not the stock ledger's capacity. Then the
+        //! packages this walk already committed are subtracted.
+        auto ready_at = [&](const GenBase* b, const std::string& t) {
+            const int slot = stock_slot(b, t);
+            if (slot < 0) return 0;
+            int n = 0;
+            for (const auto& gm : campaign.mobiles) {
+                if (gm.class_id >= 0 || gm.base != b->index) continue;
+                if (gm.used || gm.state == 1 || gm.state == 2) continue;
+                if (gm.source >= campaign.state_mobiles.size()) continue;
+                if (campaign.state_mobiles[gm.source].type != t) continue;
+                ++n;
+            }
+            return n - b->stock_committed[slot];
+        };
         auto claim_on = [&](const GenBase* b, std::vector<ClaimSlot>& slots_,
                             bool western_, bool allow_drop_) -> bool {
             auto protected_slot_ = [&](const ClaimSlot& s_) {
@@ -3067,7 +3084,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     if (!s_.active) continue;
                     bool found_ = false;
                     for (const auto& t_ : s_.pattern) {
-                        if (unused_at(b, t_) - onm_[t_] >= s_.need) {
+                        if (ready_at(b, t_) - onm_[t_] >= s_.need) {
                             s_.chosen = t_;
                             onm_[t_] += s_.need;
                             found_ = true;
