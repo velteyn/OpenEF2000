@@ -916,11 +916,102 @@ and then F117A once the EFA pool falls below the requested size, and
 airfield denial flies EFA then TORNADO (Rygge) or HARRIER_GR6 (Molde).
 
 Later turns still differ: the walk offers every enemy area while the
-original's eligible set is narrower, and the claim's reserve/drop behaviour
-is not yet settled. New-turn strike totals in the four captures are **28, 17,
-16 and 15** (reference, turn 0, dropped, dropped 2); reproducing them is the
-open item. `V1_DISPATCH` is a literal implementation of the tasking driver
-and is the vehicle for closing it.
+original's eligible set is narrower. The claim chain itself is decoded
+(capacity, free timetable rows, per-slot pattern scan, step-down and slot
+drop), so what remains open is **which base the original picks per target**
+and the order of the lists the phases hand to the walk. New-turn strike
+totals in the four captures are **28, 17, 16 and 15** (reference, turn 0,
+dropped, dropped 2); reproducing them is the open item. `V1_DISPATCH` is a
+literal implementation of the tasking driver and is the vehicle for closing
+it.
+
+### 5.3g Tasking flow (decoded map)
+
+Solid boxes are decoded and verified against the captures; dashed boxes are
+the open items. The numbers are the reference-build addresses used
+throughout this document.
+
+#### Generation phases
+
+```mermaid
+flowchart TD
+    IN["CONFLICT.CG + previous CAMPAIGN.CG"] --> GRP["target groups + base records"]
+    GRP --> TT["task_target_groups: pick and restock hostile airfields"]
+    TT --> PH["campaign_tasking_phases (0xba620)"]
+    PH --> P1["task_phase_1: per-airfield support"]
+    PH --> P2["task_support_patrols (kinds 0x0f / 0x10 / 0x11)"]
+    PH --> P3["task_phase_2 / task_phase_19: per-base package quota"]
+    PH --> P4["task_kinds_per_side: CAP and patrol flights"]
+    PH --> P5["task_origins_per_side: kinds 0x0e / 0x16"]
+    PH --> P6["task_each_side -> strike walk"]
+    P6 --> OUT["CAMPAIGN.CG + MISSION.CFG"]
+    P6 -.-> OPEN["open: the exact list order and target subset the walk receives"]
+    classDef open stroke-dasharray: 5 5,color:#888
+    class OPEN open
+```
+
+#### One attempt of the strike walk
+
+```mermaid
+flowchart TD
+    S["for each attacking side"] --> A["for each area in the walk list"]
+    A --> H{"owner_is_hostile(side, area.side)?"}
+    H -- no --> A
+    H -- yes --> G{"target_accept_gate: not wrecked and live elements > 0"}
+    G -- no --> A
+    G -- yes --> Q["attempts = force+0x18[attempt_quota_kind(class)]<br/>3 for an airfield, 1 otherwise"]
+    Q --> R["build_request: mission code from the area class<br/>one strike slot + middle + escort"]
+    R --> B["base_select: first base in list order"]
+    B --> F{"airfield, roster > 4, allegiance,<br/>active slot element, in range, position != target?"}
+    F -- no --> N["next base"]
+    N --> B
+    F -- yes --> C{"base_type_available:<br/>capacity -> free rows -> claim"}
+    C -- "step down / drop slot" --> C
+    C -- fail --> N
+    C -- pass --> E["emit_package: one FLIGHT per surviving slot<br/>mission id++"]
+    E --> A
+```
+
+Two details behind the diamond:
+
+* **in range** is `base_in_range`: 100..150 cells for the western sides,
+  120..200 for the eastern ones. Beyond the near band (100 west, 120 east)
+  the base must have a live `REFUELLER_PATROL` (mission kind `0x10`).
+* **claim** scans each slot's type pattern and accepts the first type with
+  `need <= capacity - committed` and enough ready mobiles at the base. On a
+  miss it steps the last slot down (floor 2 for the strike, WW and SEAD
+  roles) and then drops the unclaimable middle/escort slots. The dropped
+  slots are never committed, which is why a strike mission can start as
+  strike + WW + escort and still fly one `FLIGHT`.
+
+#### Request shape
+
+```mermaid
+flowchart LR
+    subgraph REQ["strike request for one area attempt"]
+        ST["strike slot<br/>size clamp(live, 2, 4) west<br/>clamp(live, 2, 6) east"]
+        MID["middle slot<br/>size 2 west / 4 east"]
+        ESC["escort slot<br/>size 4"]
+    end
+    REQ --> DROP["claim steps down, then drops what cannot be filled"]
+    DROP --> FLY["one FLIGHT per surviving slot"]
+```
+
+The middle slot appears only when `target_count_near / 3` (air-defence
+groups at the target) or a live SEAD element asks for it. The escort slot is
+requested once (the western side may draw it at low difficulty); the claim
+drops it again when it cannot be filled. The strike type order comes from
+the mission code (see the table above).
+
+#### Certain and open
+
+| Certain | Open |
+|---|---|
+| per-area attempt quota (3 airfield / 1 other) | the exact list order and target subset the phases hand the walk |
+| class -> mission code, strike type patterns | why the capture bases most interdiction at Gardemoen while index order would try Rygge and Molde first |
+| ship counts: 4 west / 6 east, floor 2 | whether the base list is index order or reordered per target |
+| reach bands and the refueller gate | `target_count_near`'s source list (only sizes the middle slot) |
+| wreck test, ownership test, claim step/drop | corridor/waypoint RNG alignment |
 
 ### 5.4 Victory and defeat
 
