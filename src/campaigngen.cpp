@@ -3060,7 +3060,12 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             int n = 0;
             for (const auto& gm : campaign.mobiles) {
                 if (gm.class_id >= 0 || gm.base != b->index) continue;
-                if (gm.used || gm.state == 1 || gm.state == 2) continue;
+                // `claim_instances_ok` requires mobile +0xd == 0 (status OK),
+                // +9 == 0 (unused) and +0xe == the request side. Dead,
+                // crippled, disabled and damaged airframes are all
+                // unavailable, not just the first two.
+                if (gm.used || gm.state != 0) continue;
+                if (gm.side_code != side_code(b->side)) continue;
                 if (gm.source >= campaign.state_mobiles.size()) continue;
                 if (campaign.state_mobiles[gm.source].type != t) continue;
                 ++n;
@@ -3346,6 +3351,8 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         if (std::getenv("OPENEF2000_V1_DISPATCH") != nullptr) {
             const bool dump_dispatch =
                 std::getenv("OPENEF2000_DUMP_DISPATCH") != nullptr;
+            const bool dump_bases =
+                std::getenv("OPENEF2000_DUMP_BASES") != nullptr;
             int packages = 0;
             std::map<std::pair<int, int>, const GenArea*> area_at;
             for (const auto& a : campaign.areas)
@@ -3502,14 +3509,36 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                 const auto& tb = strike_tanker_bases[side];
                                 if (tb.find(b) == tb.end()) continue;
                             }
+                            if (dump_bases && code == 10 &&
+                                emitted_here == 0) {
+                                std::fprintf(stderr,
+                                             "BEVAL\t%s\t%s\t%s\td%d\t",
+                                             side.c_str(), area.name.c_str(),
+                                             b->name.c_str(),
+                                             (int)(dist + 0.5));
+                                for (const auto& t_ :
+                                     strike_pattern_types(side, code))
+                                    std::fprintf(stderr, "%s=%d ",
+                                                 t_.c_str(),
+                                                 ready_at(b, t_));
+                                std::fprintf(stderr, "\n");
+                            }
                             auto slots_ = make_request_slots(
                                 side, area, code,
                                 air_defence_count(&area));
                             if (slots_.empty()) continue;
-                            if (claim_on(b, slots_, side_c == 0,
-                                         std::getenv(
-                                             "OPENEF2000_V1_DISPATCH_DROP") !=
-                                             nullptr)) {
+                            const bool claimed_ = claim_on(
+                                b, slots_, side_c == 0,
+                                std::getenv(
+                                    "OPENEF2000_V1_DISPATCH_DROP") !=
+                                    nullptr);
+                            if (dump_bases && code == 10 &&
+                                emitted_here == 0)
+                                std::fprintf(stderr, "BCLAIM\t%s\t%s\t%d\n",
+                                             area.name.c_str(),
+                                             b->name.c_str(),
+                                             (int)claimed_);
+                            if (claimed_) {
                                 pick = b;
                                 pick_type = slots_.empty() ||
                                                      slots_.front().chosen.empty()
@@ -3535,12 +3564,15 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         if (dump_dispatch)
                             std::fprintf(stderr,
                                          "DISPATCH\t%s\t%s\t%s\t%d\t%d\t%d\t"
-                                         "%s\t%s\t%d\t%d\t%d\t%d\n",
+                                         "%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\n",
                                          side.c_str(), role,
                                          area.name.c_str(), cls, code, quota,
                                          pick->name.c_str(),
-                                         pick_type.c_str(), area.x, area.y,
-                                         pick->x, pick->y);
+                                         pick_type.c_str(),
+                                         pick_slots.empty()
+                                             ? 0
+                                             : pick_slots.front().need,
+                                         area.x, area.y, pick->x, pick->y);
                     }
                     if (dump_dispatch)
                         std::fprintf(stderr,
