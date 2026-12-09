@@ -3227,10 +3227,36 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             std::map<std::pair<int, int>, const GenArea*> area_at;
             for (const auto& a : campaign.areas)
                 area_at.emplace(std::make_pair(a.x, a.y), &a);
+            // `order_areas_by_class` (0xe4278) sorts the area list by the
+            // class priority table at 0x13547e (24 entries): '1' airfields,
+            // '9' EWR, 'I' ports, 'V', '&' rigs, 0x0b, 0x13 bridges,
+            // '+' towns, ..., 0x1d, 0x00, then the rest in table order.
+            static const int kClassPriority[24] = {
+                0x31, 0x39, 0x49, 0x56, 0x26, 0x0b, 0x13, 0x05,
+                0x2b, 0x44, 0x45, 0x46, 0x47, 0x4f, 0x1d, 0x00,
+                0x57, 0x58, 0x59, 0x65, 0x66, 0x67, 0x68, 0x69};
+            auto class_of = [](const GenArea& a) {
+                return a.class_char >= 0 ? a.class_char : a.type;
+            };
+            auto class_priority = [&](const GenArea& a) {
+                const int c = class_of(a);
+                for (int i = 0; i < 24; ++i)
+                    if (kClassPriority[i] == c) return i;
+                return 24;
+            };
+            std::vector<const GenArea*> ordered_areas;
+            ordered_areas.reserve(campaign.areas.size());
+            for (const auto& a : campaign.areas) ordered_areas.push_back(&a);
+            std::stable_sort(ordered_areas.begin(), ordered_areas.end(),
+                             [&](const GenArea* a, const GenArea* b) {
+                                 return class_priority(*a) <
+                                        class_priority(*b);
+                             });
             for (const char* side_name : {"NATO", "RUSSIAN"}) {
                 const std::string side = side_name;
                 const int side_c = side_code(side);
-                for (const auto& area : campaign.areas) {
+                for (const GenArea* ap : ordered_areas) {
+                    const GenArea& area = *ap;
                     if (area.side == side) continue;
                     // `owner_is_hostile` 0xca468: table[owner] < 0 only.
                     if (!owner_hostile(side_c, side_code(area.side))) continue;
@@ -3303,7 +3329,16 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                             if (pick != nullptr) break;
                         }
                         if (pick == nullptr) continue;  // attempt spent
-                        (void)pick_slots;
+                        // `emit_package` claims: the slots' airframes are
+                        // committed to the base, so the next area sees the
+                        // reduced pool (the walk is a ledger, not a list).
+                        for (const auto& sl : pick_slots) {
+                            if (!sl.active || sl.chosen.empty()) continue;
+                            const int slot = stock_slot(pick, sl.chosen);
+                            if (slot >= 0 && pick->index >= 0)
+                                campaign.bases[pick->index]
+                                    .stock_committed[slot] += sl.need;
+                        }
                         ++packages;
                         if (dump_dispatch)
                             std::fprintf(stderr,
