@@ -886,6 +886,12 @@ The walk that produces the strike packages is:
   SEAD roles) and then **drops** the unclaimable support slots. That is why
   a strike mission can start as strike+WW+escort and still fly one `FLIGHT`:
   the dropped slots are never committed;
+* the walk is **phase 6**, so the earlier CAP and support phases have already
+  committed their airframes. A probe that runs the walk first sees deeper
+  pools and picks different bases (the reference state keeps 16 EFA at Rygge
+  until CAP uses four, after which the capture bases the first interdiction
+  at Gardemoen). That ordering, not the claim, is the current measurement
+  gap;
 * an area's installation class is the **first byte of the model `.ssd`
   target-area header** - the four bytes immediately before the `TARGPOS` run
   - with the element count in the following word. The numeric class in the
