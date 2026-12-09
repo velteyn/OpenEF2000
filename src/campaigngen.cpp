@@ -3382,6 +3382,126 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                  return class_priority(*a) <
                                         class_priority(*b);
                              });
+            //! The decoded phase chain that runs before the strike walk. Each
+            //! step is the same request/claim/commit path, so the pools the
+            //! walk sees are the pools these phases leave behind.
+            //! `build_request_for_kind` (`0xf9d0c`): slot count from
+            //! `mission_type_flight_count` (`0xf9c70`), role from
+            //! `role_for_mission_code` (`0xf9cac`).
+            auto pattern_for_role = [&](const std::string& side, int code,
+                                        int role) {
+                if (role == 2) return strike_pattern_types(side, code);
+                if (role == 0 || role == 3) return escort_flight_types(side);
+                if (role == 1) return ww_types(side);
+                if (side == "RUSSIAN") {
+                    if (role == 6) return std::vector<std::string>{"IL78M"};
+                    if (role == 7) return std::vector<std::string>{"A50"};
+                    if (role == 8)
+                        return std::vector<std::string>{"TU16", "SU25"};
+                } else {
+                    if (role == 6) return std::vector<std::string>{"R767"};
+                    if (role == 7) return std::vector<std::string>{"E767"};
+                    if (role == 8) return std::vector<std::string>{"J767"};
+                }
+                return std::vector<std::string>{};
+            };
+            auto kind_slots = [&](const std::string& side, int code,
+                                  int override_need) {
+                std::vector<ClaimSlot> out;
+                const int n = (code == 0x0f || code == 0x10 ||
+                               code == 0x11)
+                                  ? 2
+                                  : (code == 0x19 ? 3 : 1);
+                for (int i = 0; i < n; ++i) {
+                    int role = 3;
+                    if (code == 0x0f) role = i == 0 ? 7 : 0;
+                    else if (code == 0x10) role = i == 0 ? 6 : 0;
+                    else if (code == 0x11) role = i == 0 ? 8 : 0;
+                    int need = role == 0 ? 4 : (role == 3 ? 2 : 1);
+                    if (override_need > 0) need = override_need;
+                    out.push_back({role, pattern_for_role(side, code, role),
+                                   need, std::string(), true});
+                }
+                return out;
+            };
+            auto claim_commit = [&](const GenBase* b,
+                                    std::vector<ClaimSlot>& slots) {
+                if (!claim_on(b, slots, side_code(b->side) == 0, true))
+                    return false;
+                for (const auto& sl : slots) {
+                    if (!sl.active || sl.chosen.empty()) continue;
+                    const int s = stock_slot(b, sl.chosen);
+                    if (s >= 0)
+                        campaign.bases[b->index].stock_committed[s] += sl.need;
+                }
+                return true;
+            };
+            auto support_free = [&](const GenBase* b,
+                                    std::initializer_list<const char*> names) {
+                int n = 0;
+                for (const char* nm : names) {
+                    const int s = stock_slot(b, nm);
+                    if (s >= 0)
+                        n += b->stock_capacity[s] - b->stock_committed[s];
+                }
+                return n;
+            };
+            if (std::getenv("OPENEF2000_V1_PHASES") != nullptr) {
+                auto base_active = [&](const GenBase* b) {
+                    const auto sa = area_at.find({b->x, b->y});
+                    return sa != area_at.end() && sa->second != nullptr &&
+                           slot_element_count(*sa->second) != 0;
+                };
+                std::vector<const GenBase*> fields;
+                for (const auto& b : campaign.bases)
+                    if (!b.port && base_roster(&b) > 4 && base_active(&b))
+                        fields.push_back(&b);
+                // 1. task_phase_1: one 2-ship role-3 flight per base.
+                for (const GenBase* b : fields) {
+                    auto slots = kind_slots(b->side, 1, 0);
+                    claim_commit(b, slots);
+                }
+                // 2. task_support_patrols(0x0f): AWACS + role-0 escort.
+                for (const GenBase* b : fields)
+                    if (support_free(b, {"E767", "A50"}) > 0) {
+                        auto slots = kind_slots(b->side, 0x0f, 0);
+                        claim_commit(b, slots);
+                    }
+                // 3. task_phase_2: per-base CAP quota. The reference counter
+                // high word is 0 -> phase_2; base+0x4e is 2 -> dividend 4;
+                // the 0x123be5 flag is 0 -> clamp 0..4 and 2-ship flights.
+                // Each package probes 4 ships and then emits two 2-ship
+                // flights, so one 4-ship claim is the commit.
+                for (const GenBase* b : fields) {
+                    int surplus = 0;
+                    for (const auto& t : pattern_for_role(b->side, 2, 3)) {
+                        const int s = stock_slot(b, t);
+                        if (s >= 0)
+                            surplus += b->stock_capacity[s] -
+                                       b->stock_committed[s];
+                    }
+                    int quota = std::clamp(surplus / 4, 0, 4);
+                    if (b->side == "NATO" && quota > 3) quota = 2;
+                    for (int p = 0; p < quota; ++p) {
+                        auto slots = kind_slots(b->side, 2, 4);
+                        if (!claim_commit(b, slots)) break;
+                    }
+                }
+                // 4/5. task_support_patrols(0x10) then (0x11).
+                for (int kind : {0x10, 0x11}) {
+                    for (const GenBase* b : fields) {
+                        bool have = false;
+                        if (kind == 0x10)
+                            have = support_free(b, {"R767", "IL78M"}) > 0;
+                        else
+                            have = b->side == "NATO" &&
+                                   support_free(b, {"J767"}) > 0;
+                        if (!have) continue;
+                        auto slots = kind_slots(b->side, kind, 0);
+                        claim_commit(b, slots);
+                    }
+                }
+            }
             //! `build_request` (`0xf96f0`) slot assembly for the target-tasking
             //! walk. The walker passes `code = 0`, so the request takes the
             //! general arm: the mission code comes from the area class, the
