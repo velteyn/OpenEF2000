@@ -3260,11 +3260,33 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         // base with two pattern aircraft still accepts it.
                         const int need = 2;
                         bool can = false;
-                        for (const auto& t : pattern) {
-                            if (unused_at(b, t) >= need) {
-                                can = true;
-                                planned_type = t;
-                                break;
+                        const bool claim_walk =
+                            std::getenv("OPENEF2000_V1_CLAIMWALK") != nullptr;
+                        if (claim_walk) {
+                            //! Test the decoded claim at the base candidate:
+                            //! build the package's whole slot set (strike, WW,
+                            //! escort) starting from each pattern type and take
+                            //! the first that claims. The old test looked only
+                            //! at the strike slot and ignored the escort.
+                            for (const auto& t : pattern) {
+                                auto slots_ = make_slots(req.side, planned_target,
+                                                         t, 4);
+                                if (claim_on(b, slots_,
+                                             side_code(req.side) == 0, false)) {
+                                    can = true;
+                                    planned_type = t;
+                                    walk_slots = slots_;
+                                    walk_claimed = true;
+                                    break;
+                                }
+                            }
+                        } else {
+                            for (const auto& t : pattern) {
+                                if (unused_at(b, t) >= need) {
+                                    can = true;
+                                    planned_type = t;
+                                    break;
+                                }
                             }
                         }
                         claim_log(can ? "ok" : "nostock", b, dist);
