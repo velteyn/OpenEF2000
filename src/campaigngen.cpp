@@ -3446,6 +3446,18 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 }
                 return n;
             };
+            //! Support-patrol missions created by the phases above. The
+            //! mission-list phases (`task_kinds_per_side` 0xbe14c and
+            //! `task_origins_per_side` 0xbe388) task these records; the
+            //! member position is the base position because `emit_package`
+            //! is called with area = 0.
+            struct PatrolRec {
+                int kind = 0;
+                std::string side;
+                int x = 0;
+                int y = 0;
+            };
+            std::vector<PatrolRec> patrols;
             if (std::getenv("OPENEF2000_V1_PHASES") != nullptr) {
                 auto base_active = [&](const GenBase* b) {
                     const auto sa = area_at.find({b->x, b->y});
@@ -3465,7 +3477,8 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 for (const GenBase* b : fields)
                     if (support_free(b, {"E767", "A50"}) > 0) {
                         auto slots = kind_slots(b->side, 0x0f, 0);
-                        claim_commit(b, slots);
+                        if (claim_commit(b, slots))
+                            patrols.push_back({0x0f, b->side, b->x, b->y});
                     }
                 // 3. task_phase_2: per-base CAP quota. The reference counter
                 // high word is 0 -> phase_2; base+0x4e is 2 -> dividend 4;
@@ -3498,9 +3511,78 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                    support_free(b, {"J767"}) > 0;
                         if (!have) continue;
                         auto slots = kind_slots(b->side, kind, 0);
-                        claim_commit(b, slots);
+                        if (claim_commit(b, slots))
+                            patrols.push_back({kind, b->side, b->x, b->y});
                     }
                 }
+                // 6. task_kinds_per_side (0xbe14c) -> task_areas_for_kind
+                // (0xbe210): for each side and kind 0x0f/0x10/0x11, one
+                // 2-ship role-3 flight (codes 5 / 0x13 / 0x12) against every
+                // hostile patrol of that kind. base_select uses the patrol
+                // member position, which is the base position here.
+                auto kill_at = [&](const std::string& attacker, int code,
+                                   int px, int py) {
+                    const int side_c = side_code(attacker);
+                    for (const GenBase* b : bases_by_side[attacker]) {
+                        if (b->port || base_roster(b) <= 4) continue;
+                        const auto sa = area_at.find({b->x, b->y});
+                        if (sa == area_at.end() || sa->second == nullptr ||
+                            slot_element_count(*sa->second) == 0)
+                            continue;
+                        if (!allegiance_allows(side_c,
+                                               side_code(b->side)))
+                            continue;
+                        if (b->x == px && b->y == py) continue;
+                        const double dist = std::sqrt(
+                            static_cast<double>(b->x - px) * (b->x - px) +
+                            static_cast<double>(b->y - py) * (b->y - py));
+                        const double lo = side_c == 0 ? 100.0 : 120.0;
+                        const double hi = side_c == 0 ? 150.0 : 200.0;
+                        if (dist > hi) continue;
+                        if (dist > lo) {
+                            const auto tb =
+                                strike_tanker_bases.find(attacker);
+                            if (tb == strike_tanker_bases.end() ||
+                                tb->second.find(b) == tb->second.end())
+                                continue;
+                        }
+                        auto slots = kind_slots(attacker, code, 0);
+                        if (claim_commit(b, slots)) {
+                            if (dump_dispatch)
+                                std::fprintf(stderr,
+                                             "KILL\t%s\t0x%02x\t%d\t%d\t"
+                                             "%s\n",
+                                             attacker.c_str(), code, px, py,
+                                             b->name.c_str());
+                            return true;
+                        }
+                    }
+                    return false;
+                };
+                // `task_areas_for_kind` carries a single `sVar3` success
+                // counter and a `bVar4` flag across the record walk: the
+                // first hostile record of the kind is attempted once, and a
+                // failed base_select stops the whole (side, kind) call. So
+                // at most one kill mission per (side, kind), taken from the
+                // first matching patrol.
+                for (const char* attacker : {"NATO", "RUSSIAN"})
+                    for (int kind : {0x0f, 0x10, 0x11}) {
+                        // `side_kind_enabled` (`0xca7cc`) case 0x11
+                        // returns `side == 0`: only NATO tasks JSTARS.
+                        if (kind == 0x11 && side_code(attacker) != 0)
+                            continue;
+                        const int code = kind == 0x0f
+                                             ? 5
+                                             : (kind == 0x10 ? 0x13 : 0x12);
+                        for (const auto& p : patrols) {
+                            if (p.kind != kind) continue;
+                            if (!owner_hostile(side_code(attacker),
+                                               side_code(p.side)))
+                                continue;
+                            kill_at(attacker, code, p.x, p.y);
+                            break;
+                        }
+                    }
             }
             //! `build_request` (`0xf96f0`) slot assembly for the target-tasking
             //! walk. The walker passes `code = 0`, so the request takes the
