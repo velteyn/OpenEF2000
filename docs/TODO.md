@@ -134,9 +134,12 @@ table unlocks:
       28/16/15/17). The missing input is the list and order the phase layer
       hands to the driver. `target_count_near` / `special_target_count` are
       **not** the gate; they only decide how many middle slots the request
-      carries. Next: `campaign_tasking_phases` (`0xba620`) -> `task_phase_1` /
-      `task_phase_2` / `task_phase_19` / `task_origins_per_side` /
-      `strike_tasking` and the list each walks.
+      carries. The claim chain is now decoded (capacity, free timetable rows,
+      `claim_instances_ok` over actual ready mobiles, then step/drop); the
+      port still lacks the ready-mobile and row checks, which is where the
+      over-selection concentrates. Next: port `claim_instances_ok` and the
+      per-base timetable rows into the dispatch walk, then compare the
+      surviving area set.
 - [x] **Strike request shape** — one strike slot per request, sized by
       `ship_selector_dispatch` (`clamp(live elements,2,4)` west, cap 6 east);
       the middle and escort slots reserve airframes at the claim but every

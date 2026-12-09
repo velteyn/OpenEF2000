@@ -3473,8 +3473,13 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                     (b->x - area.x) +
                                 static_cast<double>(b->y - area.y) *
                                     (b->y - area.y));
+                            // `base_in_range` (0xbb2f4): the two doubles are
+                            // 100/150 for the western sides and 120/200 for
+                            // the eastern ones (the code==0x19 request uses
+                            // 200/500). Beyond the near band the base needs a
+                            // live REFUELLER_PATROL.
                             const double lo = side_c == 0 ? 100.0 : 120.0;
-                            const double hi = side_c == 0 ? 147.0 : 210.0;
+                            const double hi = side_c == 0 ? 150.0 : 200.0;
                             if (dist > hi) continue;
                             if (dist > lo) {
                                 const auto& tb = strike_tanker_bases[side];

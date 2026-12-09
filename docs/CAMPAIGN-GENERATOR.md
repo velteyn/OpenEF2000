@@ -876,9 +876,16 @@ The walk that produces the strike packages is:
 * each attempt builds a request from the area class, then scans bases in
   index order (eastern sides descending). A package is emitted only when a
   base is within reach and completes the claim; a failed attempt is spent;
-* reach bands: 100..147 cells for the western sides, 120..210 for the
-  eastern ones. Beyond the near band (100 west, 120 east) the base needs a
-  live `REFUELLER_PATROL` (mission kind `0x10`) of its own;
+* reach bands: 100..150 cells for the western sides, 120..200 for the
+  eastern ones (200..500 when the request's mission code is `0x19`). Beyond
+  the near band (100 west, 120 east) the base needs a live
+  `REFUELLER_PATROL` (mission kind `0x10`) of its own;
+* the claim reduces the request before it can fail: total-ship capacity,
+  two free timetable rows per surviving slot, then the per-slot type scan.
+  Each failed check steps the last slot down (floor 2 for the strike, WW and
+  SEAD roles) and then **drops** the unclaimable support slots. That is why
+  a strike mission can start as strike+WW+escort and still fly one `FLIGHT`:
+  the dropped slots are never committed;
 * an area's installation class is the **first byte of the model `.ssd`
   target-area header** - the four bytes immediately before the `TARGPOS` run
   - with the element count in the following word. The numeric class in the
