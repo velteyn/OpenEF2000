@@ -889,12 +889,31 @@ the reference capture exactly: **28/28 strike packages, 28/28 bases, 28/28
 target members and 28/28 exact composition**. The older `V1_WALK` experiment
 over-emits (29 packages) and is not the reference configuration.
 
-Later turns still differ, in two places: the walk offers every enemy area
-while the original's eligible set is narrower, and the base/claim ledger
-leaves reserves at some bases instead of draining the first one. New-turn
-strike totals in the four captures are **28, 31, 14 and 19**; reproducing
-them is the open item. `V1_DISPATCH` is a literal implementation of the
-tasking driver and is the vehicle for closing it.
+The request itself is now decoded down to the strike type order. A strike
+request carries **one strike slot** sized by the ship selector
+(`clamp(live elements, 2, 4)` west, cap 6 east); the middle and escort slots
+reserve airframes at the claim, while every captured strike mission flies
+exactly one `FLIGHT` of 2, 4 or 6 ships. The slot's type pattern is static
+(an eight-byte array, `0x25` terminates). For NATO the strike patterns by
+mission code are:
+
+| code | role | type order |
+|---:|---|---|
+| 6 airfield | AF_KILL | EFA, TORNADO, F15, F18, HARRIER_GR6, F117A, F16, F14 |
+| 7 | SEAD | EFA, F15, TORNADO, F18, F22, F16, HARRIER_GR6, F14 |
+| 10 interdiction | INTERD | EFA, TORNADO, F117A, F15, F16, HARRIER_GR6, F18 |
+| 0, 3, 4, 8 | - | empty (not taskable on the strike role) |
+
+The capture follows that order exactly: NATO interdiction flies EFA first
+and then F117A once the EFA pool falls below the requested size, and
+airfield denial flies EFA then TORNADO (Rygge) or HARRIER_GR6 (Molde).
+
+Later turns still differ: the walk offers every enemy area while the
+original's eligible set is narrower, and the claim's reserve/drop behaviour
+is not yet settled. New-turn strike totals in the four captures are **28, 17,
+16 and 15** (reference, turn 0, dropped, dropped 2); reproducing them is the
+open item. `V1_DISPATCH` is a literal implementation of the tasking driver
+and is the vehicle for closing it.
 
 ### 5.4 Victory and defeat
 

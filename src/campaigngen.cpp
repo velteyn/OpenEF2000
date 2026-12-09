@@ -2576,6 +2576,61 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             return std::vector<std::string>{"F14", "F22", "F18", "SEA_HARRIER",
                                             "F15", "F16", "F18", "EFA"};
         };
+        //! Role 2 (strike) type pattern from `type_pattern_side0` (`0xf9494`)
+        //! and `type_pattern_side1` (`0xf9148`), keyed by the request's mission
+        //! code. Bytes are aircraft-table ids (0x25 = 37 terminates; the
+        //! arrays are eight bytes, so an eight-entry list fills every slot).
+        //! Codes 0, 3, 4 and 8 return an empty pattern, which is how the
+        //! original leaves those classes un-taskable on the strike role.
+        auto strike_pattern_types = [](const std::string& side, int code) {
+            static const char* const kName[] = {
+                "EFA",         "F14",     "F15",     "F16",      "F18",
+                "F22",         "JAS39",   "HARRIER_GR6", "SEA_HARRIER",
+                "SU27",        "SU33",    "SU35",    "MIG21",    "MIG27",
+                "MIG29",       "MIG31",   "F117A",   "F111R",    "TORNADO",
+                "TU16",        "TU26",    "SU34",    "A10",      "SU25",
+                "HERCULES",    "C17",     "ANTONOV", "IL76",     "COBRA",
+                "CHINOOK",     "MI26",    "MI24",    "R767",     "IL78M",
+                "J767",        "E767",    "A50"};
+            auto list = [&](std::initializer_list<int> ids) {
+                std::vector<std::string> out;
+                for (int id : ids)
+                    if (id >= 0 && id < 37) out.emplace_back(kName[id]);
+                return out;
+            };
+            if (side == "RUSSIAN") {
+                switch (code) {
+                    case 1:
+                    case 2:
+                    case 5:
+                        return list({0x0b, 10, 9, 0x0c, 0x13, 0x0e, 0x15});
+                    case 6:
+                        return list({0x0b, 10, 0x0d, 0x14, 9, 0x0d, 0x0e,
+                                     0x15});
+                    case 7:
+                        return list({0x0b, 9, 10, 0x15, 0x0d, 0x0e, 0x0c});
+                    case 9:
+                        return list({0x0b, 10, 0x14, 9, 0x15, 0x0d, 0x0e,
+                                     0x0c});
+                    case 10:
+                        return list({0x0b, 0x14, 0x15, 9, 0x0d, 0x0e, 0x13});
+                    case 0x0b:
+                        return list({0x17, 0x0e, 0x0b, 0x15, 9, 0x0d, 0x0e,
+                                     10});
+                    default:
+                        return list(
+                            {0x0b, 10, 9, 0x0c, 0x15, 0x0d, 0x0e, 0x13});
+                }
+            }
+            if (code == 1 || code == 2 || code == 5)
+                return list({0, 5, 3, 1, 8, 2, 0x12, 4});
+            if (code == 6) return list({0, 0x12, 2, 4, 7, 0x10, 3, 1});
+            if (code == 7) return list({0, 2, 0x12, 4, 5, 3, 7, 1});
+            if (code == 9) return list({0, 8, 1, 4, 0x12, 2, 5, 3});
+            if (code == 10) return list({0, 0x12, 0x10, 2, 3, 7, 4});
+            if (code == 0x0b) return list({0, 0x16, 3, 7, 4, 2, 0x12});
+            return std::vector<std::string>{};
+        };
         // Escorts fly the multi-role fighter first; CAP and interceptors take
         // the dedicated interceptor when the base has one.
         auto escort_types = [](const std::string& side) {
@@ -3087,7 +3142,9 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     if (c < 5) return c == 0 ? 7 : 0;
                     if (c == 5) return 10;
                     if (c < 0xb) return 0;
-                    return c == 0x13 ? 10 : 0;
+                    // 0x0b and 0x13 both fall through to the default code 10
+                    // in `0xf8640`; the intermediate classes return code 0.
+                    return (c == 0x0b || c == 0x13) ? 10 : 0;
                 }
                 if (c == 0x1d) return 10;
                 if (c < 0x2b) return c == 0x26 ? 10 : 0;
@@ -3321,12 +3378,13 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         ? static_cast<int>(a.elements.size())
                         : live_element_count(a);
                 std::vector<ClaimSlot> slots_;
+                auto strike_pat_ = strike_pattern_types(req_side, code);
+                if (strike_pat_.empty()) return slots_;
                 const int strike_need_ =
                     east_ ? ship_selector_v1(2, code, 1, live_)
                           : ship_selector_v0(2, code, 1, live_);
-                slots_.push_back({2, strike_types(req_side),
-                                  std::max(2, strike_need_), std::string(),
-                                  true});
+                slots_.push_back({2, strike_pat_, std::max(2, strike_need_),
+                                  std::string(), true});
                 const int stack_ = std::clamp(target_count / 3, 0, 1);
                 const int special_ =
                     stack_ == 0 ? special_target_count(a) : 0;
@@ -3352,6 +3410,8 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     slots_.push_back({0, escort_flight_types(req_side),
                                       std::max(2, esc_need_), std::string(),
                                       true});
+                if (std::getenv("OPENEF2000_V1_REQ1") != nullptr)
+                    slots_.resize(1);  // measurement: strike-only request
                 return slots_;
             };
             if (dump_dispatch) {
@@ -3361,6 +3421,13 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                      "BASE\t%s\t%d\t%s\t%d\t%d\troster%d\n",
                                      s_.c_str(), b_->index, b_->name.c_str(),
                                      b_->x, b_->y, base_roster(b_));
+                for (const auto& [s_, set_] : strike_tanker_bases) {
+                    std::fprintf(stderr, "TANKER\t%s", s_.c_str());
+                    for (const GenBase* b_ : set_)
+                        std::fprintf(stderr, "\t%d:%s", b_->index,
+                                     b_->name.c_str());
+                    std::fprintf(stderr, "\n");
+                }
             }
             for (const char* side_name : {"NATO", "RUSSIAN"}) {
                 const std::string side = side_name;
@@ -3416,7 +3483,11 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                             auto slots_ = make_request_slots(
                                 side, area, code,
                                 air_defence_count(&area));
-                            if (claim_on(b, slots_, side_c == 0, false)) {
+                            if (slots_.empty()) continue;
+                            if (claim_on(b, slots_, side_c == 0,
+                                         std::getenv(
+                                             "OPENEF2000_V1_DISPATCH_DROP") !=
+                                             nullptr)) {
                                 pick = b;
                                 pick_type = slots_.empty() ||
                                                      slots_.front().chosen.empty()
@@ -3442,11 +3513,12 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         if (dump_dispatch)
                             std::fprintf(stderr,
                                          "DISPATCH\t%s\t%s\t%s\t%d\t%d\t%d\t"
-                                         "%s\t%s\n",
+                                         "%s\t%s\t%d\t%d\t%d\t%d\n",
                                          side.c_str(), role,
                                          area.name.c_str(), cls, code, quota,
                                          pick->name.c_str(),
-                                         pick_type.c_str());
+                                         pick_type.c_str(), area.x, area.y,
+                                         pick->x, pick->y);
                     }
                     if (dump_dispatch)
                         std::fprintf(stderr,

@@ -22,6 +22,10 @@ long-term gaps; this file is updated as each step lands, in the spirit of the
 - [x] Decode the request slot assembly and the runtime difficulty byte; the
       strike size is `clamp(live,2,4)` west / cap 6 east, and every captured
       strike mission flies one FLIGHT.
+- [x] Decode the strike type patterns statically (`0xf9494`/`0xf9148`) and
+      port the role-2 tables per mission code; the capture's EFA -> F117A
+      (interdiction) and EFA -> TORNADO / HARRIER_GR6 (airfield) progression
+      follows them exactly.
 - [ ] Identify the **eligible area set** the phases pass to the driver. The
       driver still walks every enemy area and over-selects; `target_count_near`
       / `special_target_count` only size the middle slot, so the next target is
