@@ -128,12 +128,19 @@ table unlocks:
 
 - [ ] **Eligible area set for tasking** — the tasking driver is implemented
       literally (`V1_DISPATCH`: area walk, per-area quota, class from the model
-      `.ssd` header, base reach/claim, active-slot gate) but it still offers
-      every enemy area, so it emits 106 packages where the capture has 28.
-      The missing input is the set and order the phases hand to the driver.
-      Next: `target_count_near` / `special_target_count` in `build_request` —
-      if both are zero the request carries no strike slot and the area may be
-      skipped entirely.
+      `.ssd` header, base reach/claim, active-slot gate, decoded request slot
+      assembly and wreck test) but it still offers every enemy area, so the
+      totals over-select on the later states (22/20/25/25 against the captures'
+      28/16/15/17). The missing input is the list and order the phase layer
+      hands to the driver. `target_count_near` / `special_target_count` are
+      **not** the gate; they only decide how many middle slots the request
+      carries. Next: `campaign_tasking_phases` (`0xba620`) -> `task_phase_1` /
+      `task_phase_2` / `task_phase_19` / `task_origins_per_side` /
+      `strike_tasking` and the list each walks.
+- [x] **Strike request shape** — one strike slot per request, sized by
+      `ship_selector_dispatch` (`clamp(live elements,2,4)` west, cap 6 east);
+      the middle and escort slots reserve airframes at the claim but every
+      captured strike mission flies exactly one FLIGHT.
 
 - [x] **CAP per-airfield allocation** — quota from the highest airfield down,
       eight while four remain for each lower airfield. Exact on all four sides.

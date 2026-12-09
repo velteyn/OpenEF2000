@@ -14,10 +14,19 @@ long-term gaps; this file is updated as each step lands, in the spirit of the
       four bytes before `TARGPOS`) instead of approximating it by type; this
       also fixed neutrals being treated as hostile.
 - [x] Apply the active-base gate (`base+0x50`, live slot elements).
+- [x] Fix the wreck test (`target_wrecked`, `0xba800`): the `'I'` branch
+      divides by the whole element list, every element needs a nonzero
+      strength, and only the listed classes are judged. The port had been
+      marking every dock wrecked, which silently removed all NATO port
+      targets.
+- [x] Decode the request slot assembly and the runtime difficulty byte; the
+      strike size is `clamp(live,2,4)` west / cap 6 east, and every captured
+      strike mission flies one FLIGHT.
 - [ ] Identify the **eligible area set** the phases pass to the driver. The
-      driver still walks every enemy area and over-emits; the candidate is
-      `build_request`'s zero-target path (`target_count_near` /
-      `special_target_count`).
+      driver still walks every enemy area and over-selects; `target_count_near`
+      / `special_target_count` only size the middle slot, so the next target is
+      the phase layer (`campaign_tasking_phases` -> `task_phase_1/2/19`,
+      `task_origins_per_side`, `strike_tasking`).
 - [ ] Delete the fitted role table once the driver reproduces the reference
       from real inputs.
 

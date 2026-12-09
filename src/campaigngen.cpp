@@ -373,6 +373,15 @@ int element_strength(int kind) {
     return kStrength[kind];
 }
 
+//! `sead_kind_ok` (`0xbab0c`): the target-element classes that make an area a
+//! SEAD target (SAM and radar sites). `special_target_count` (`0xf8800`) counts
+//! the live elements in this set and returns 0 or 1; that value is one of the
+//! two inputs that place the middle request slot in `build_request`.
+bool sead_kind_ok(int kind) {
+    return (kind >= 0x3a && kind <= 0x41) || kind == 1 || kind == 2 ||
+           kind == 3 || (kind >= 0x5f && kind <= 0x64);
+}
+
 //! Ship-count selectors, code-reversed from the reference image (variant 0 at
 //! file `0xF8860`, variant 1 at file `0xF893C`, bodies verified by
 //! independent byte reads; SEAD arms `XOR EAX,EAX` on both; dispatcher at
@@ -2915,7 +2924,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         // hold tanker airframes but do not get a patrol, so they must not
         // pass the long-range gate.
         std::map<std::string, std::set<const GenBase*>> strike_tanker_bases;
-        if (v1_walk) {
+        if (v1_walk || std::getenv("OPENEF2000_V1_DISPATCH") != nullptr) {
             for (const char* side : {"NATO", "RUSSIAN"}) {
                 const char* want =
                     std::string(side) == "RUSSIAN" ? "IL78M" : "R767";
@@ -3137,46 +3146,69 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         //! arrays. Returns true when the installation can no longer be tasked.
         auto target_wrecked = [&](const GenArea& a) -> bool {
             const int cls = a.class_char >= 0 ? a.class_char : a.type;
-            int intact_slot = 0, facilities = 0, facilities_bad = 0;
-            int others = 0, others_bad = 0;
-            for (std::size_t i = 0; i < a.model_kinds.size(); ++i) {
-                const int kind = a.model_kinds[i];
-                const int health =
-                    i < a.model_values.size() ? a.model_values[i] : 100;
-                const bool slot = kind == 0x37 || kind == 0x35;   // '7' '5'
-                const bool berth = kind == 0x4b || kind == 0x4d;  // 'K' 'M'
-                const bool facil = kind == 0x36 || kind == 0x32 ||
-                                   kind == 0x34 || kind == 0x33;  // '6' '2' '4' '3'
-                if (cls == 0x31) {
-                    if (slot && health >= 100) ++intact_slot;
-                    else if (facil) {
+            // Only these classes run the wreck test; every other class leaves
+            // `0xba800` early with "not wrecked".
+            const bool tested =
+                cls == 0 || cls == 5 || cls == 0x0b || cls == 0x13 ||
+                cls == 0x1d || cls == 0x26 || cls == 0x2b || cls == 0x31 ||
+                cls == 0x39 || cls == 0x49 || cls == 0x4f || cls == 0x56;
+            if (!tested) return false;
+            const std::size_t n = a.model_kinds.size();
+            auto health_at = [&](std::size_t i) {
+                return i < a.model_values.size() ? a.model_values[i] : 100;
+            };
+            if (cls == 0x31) {
+                int intact_slot = 0, facilities = 0, facilities_bad = 0;
+                for (std::size_t i = 0; i < n; ++i) {
+                    const int kind = a.model_kinds[i];
+                    const int health = health_at(i);
+                    // '7'/'5' intact apron, '6'/'2'/'4'/'3' facilities.
+                    if ((kind == 0x37 || kind == 0x35) && health >= 100)
+                        ++intact_slot;
+                    else if (kind == 0x36 || kind == 0x32 || kind == 0x34 ||
+                             kind == 0x33) {
                         ++facilities;
                         if (health < 0x1a) ++facilities_bad;
                     }
-                } else if (cls == 0x49) {
-                    if (berth && health >= 100) ++intact_slot;
-                    else if (kind != 0xff && kind != 0xfe) {
-                        ++others;
-                        if (health < 0x1a) ++others_bad;
-                    }
-                } else {
-                    if (kind != 0xff && kind != 0xfe) {
-                        ++others;
-                        if (health < 0x1a) ++others_bad;
-                    }
                 }
-            }
-            if (cls == 0x31)
                 return !(facilities != 0 &&
                          (intact_slot != 0 ||
                           static_cast<double>(facilities_bad) / facilities <
                               0.65));
-            if (cls == 0x49)
-                return !(intact_slot == 0 && others != 0 &&
-                         static_cast<double>(others_bad) / others >= 0.5);
-            return !(others != 0 &&
-                     static_cast<double>(others_bad) / others <= 0.4);
+            }
+            if (cls == 0x49) {
+                // 'K'/'M' berths; the ratio's denominator is the whole
+                // element list, not only the non-berth entries.
+                int intact_berth = 0, bad = 0;
+                for (std::size_t i = 0; i < n; ++i) {
+                    const int kind = a.model_kinds[i];
+                    const int health = health_at(i);
+                    if ((kind == 0x4b || kind == 0x4d) && health >= 100) {
+                        ++intact_berth;
+                    } else if (kind != 0xff && kind != 0xfe &&
+                               element_strength(kind) != 0 &&
+                               health < 0x1a) {
+                        ++bad;
+                    }
+                }
+                if (n == 0) return false;
+                return intact_berth == 0 &&
+                       static_cast<double>(bad) / n >= 0.5;
+            }
+            int real = 0, low = 0;
+            for (std::size_t i = 0; i < n; ++i) {
+                const int kind = a.model_kinds[i];
+                const int health = health_at(i);
+                if (kind == 0xff || kind == 0xfe) continue;
+                if (element_strength(kind) == 0) continue;
+                ++real;
+                if (health < 0x1a) ++low;
+            }
+            if (real == 0) return true;
+            return static_cast<double>(low) / real > 0.4;
         };
+        //! `element_is_live` (`0xbcb44`): health above 50, a nonzero strength
+        //! and a real element class (0xFF/0xFE are never live).
         auto live_element_count = [&](const GenArea& a) {
             int n = 0;
             for (std::size_t i = 0; i < a.model_kinds.size(); ++i) {
@@ -3184,9 +3216,26 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 const int health =
                     i < a.model_values.size() ? a.model_values[i] : 100;
                 if (kind == 0xff || kind == 0xfe) continue;
-                if (health > 0x32) ++n;
+                if (health <= 0x32) continue;
+                if (element_strength(kind) == 0) continue;
+                ++n;
             }
             return n;
+        };
+        //! `special_target_count` (`0xf8800`): 1 when the area still has a
+        //! live SEAD-class element, otherwise 0.
+        auto special_target_count = [&](const GenArea& a) {
+            for (std::size_t i = 0; i < a.model_kinds.size(); ++i) {
+                const int kind = a.model_kinds[i];
+                const int health =
+                    i < a.model_values.size() ? a.model_values[i] : 100;
+                if (kind == 0xff || kind == 0xfe) continue;
+                if (health <= 0x32) continue;
+                if (element_strength(kind) == 0) continue;
+                if (!sead_kind_ok(kind)) continue;
+                return 1;
+            }
+            return 0;
         };
         auto target_accept_gate = [&](const GenArea& a) {
             return !target_wrecked(a) && live_element_count(a) != 0;
@@ -3252,6 +3301,67 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                  return class_priority(*a) <
                                         class_priority(*b);
                              });
+            //! `build_request` (`0xf96f0`) slot assembly for the target-tasking
+            //! walk. The walker passes `code = 0`, so the request takes the
+            //! general arm: the mission code comes from the area class, the
+            //! strike count is one (`strike_slots_for_side` always yields 1),
+            //! the middle slot is `sStack_1c + local_30` (0..2) and the escort
+            //! is `uVar2`. Each slot's ship count is
+            //! `ship_selector_dispatch`: role 2 = clamp(live elements,2,cap)
+            //! (4 west / 6 east), roles 1 and 0 = 2 west / 4 east and 4.
+            //! The claim reserves those airframes at the base even when only
+            //! the strike member reaches MISSION.CFG (every captured strike
+            //! mission flies exactly one FLIGHT).
+            auto make_request_slots = [&](const std::string& req_side,
+                                          const GenArea& a, int code,
+                                          int target_count) {
+                const bool east_ = req_side == std::string("RUSSIAN");
+                const int live_ =
+                    a.model_kinds.empty()
+                        ? static_cast<int>(a.elements.size())
+                        : live_element_count(a);
+                std::vector<ClaimSlot> slots_;
+                const int strike_need_ =
+                    east_ ? ship_selector_v1(2, code, 1, live_)
+                          : ship_selector_v0(2, code, 1, live_);
+                slots_.push_back({2, strike_types(req_side),
+                                  std::max(2, strike_need_), std::string(),
+                                  true});
+                const int stack_ = std::clamp(target_count / 3, 0, 1);
+                const int special_ =
+                    stack_ == 0 ? special_target_count(a) : 0;
+                const int mid_need_ =
+                    east_ ? ship_selector_v1(1, code, 0, 0)
+                          : ship_selector_v0(1, code, 0, 0);
+                for (int i = 0; i < stack_ + special_; ++i)
+                    slots_.push_back({stack_ == 0 ? 10 : 1,
+                                      ww_types(req_side),
+                                      std::max(2, mid_need_), std::string(),
+                                      true});
+                // At difficulty < 5 (the reference image carries 2 at
+                // `0x123be6`) the west draws the escort count; the east takes
+                // one while the middle stays under four slots.
+                int escort_n_ = 1;
+                if (scenario.difficulty < 5 &&
+                    req_side != std::string("RUSSIAN"))
+                    escort_n_ = (rng.next() >> 16) & 1u;
+                const int esc_need_ =
+                    east_ ? ship_selector_v1(0, code, 0, 0)
+                          : ship_selector_v0(0, code, 0, 0);
+                if (escort_n_ > 0)
+                    slots_.push_back({0, escort_flight_types(req_side),
+                                      std::max(2, esc_need_), std::string(),
+                                      true});
+                return slots_;
+            };
+            if (dump_dispatch) {
+                for (const auto& [s_, l_] : bases_by_side)
+                    for (const GenBase* b_ : l_)
+                        std::fprintf(stderr,
+                                     "BASE\t%s\t%d\t%s\t%d\t%d\troster%d\n",
+                                     s_.c_str(), b_->index, b_->name.c_str(),
+                                     b_->x, b_->y, base_roster(b_));
+            }
             for (const char* side_name : {"NATO", "RUSSIAN"}) {
                 const std::string side = side_name;
                 const int side_c = side_code(side);
@@ -3270,12 +3380,12 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                        : code == 7  ? "SEAD"
                                        : code == 10 ? "INTERD"
                                                     : "OTHER";
+                    int emitted_here = 0;
                     for (int attempt = 0; attempt < quota; ++attempt) {
                         const GenBase* pick = nullptr;
                         std::string pick_type;
                         std::vector<ClaimSlot> pick_slots;
                         const auto& bases = bases_by_side[side];
-                        const auto types = strike_types(side);
                         for (const GenBase* b : bases) {
                             if (b->port) continue;      // base[0xc] == '1'
                             if (base_roster(b) <= 4) continue;  // base+0x32 > 4
@@ -3303,30 +3413,18 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                 const auto& tb = strike_tanker_bases[side];
                                 if (tb.find(b) == tb.end()) continue;
                             }
-                            const auto patterns =
-                                code == 6   ? std::vector<std::string>{
-                                                  "F16", "F18", "F15", "EFA",
-                                                  "HARRIER_GR6", "F14",
-                                                  "TORNADO", "F22"}
-                                : code == 7 ? std::vector<std::string>{
-                                                  "EFA", "F15", "TORNADO",
-                                                  "F18", "F22", "F16",
-                                                  "HARRIER_GR6", "F14"}
-                                            : std::vector<std::string>{
-                                                  "EFA", "TORNADO", "F117A",
-                                                  "F15", "F16", "HARRIER_GR6",
-                                                  "F18"};
-                            for (const auto& t : patterns) {
-                                auto slots_ =
-                                    make_slots(side, &area, t, 4);
-                                if (claim_on(b, slots_, side_c == 0, false)) {
-                                    pick = b;
-                                    pick_type = t;
-                                    pick_slots = slots_;
-                                    break;
-                                }
+                            auto slots_ = make_request_slots(
+                                side, area, code,
+                                air_defence_count(&area));
+                            if (claim_on(b, slots_, side_c == 0, false)) {
+                                pick = b;
+                                pick_type = slots_.empty() ||
+                                                     slots_.front().chosen.empty()
+                                                 ? std::string()
+                                                 : slots_.front().chosen;
+                                pick_slots = slots_;
+                                break;
                             }
-                            if (pick != nullptr) break;
                         }
                         if (pick == nullptr) continue;  // attempt spent
                         // `emit_package` claims: the slots' airframes are
@@ -3340,14 +3438,26 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                     .stock_committed[slot] += sl.need;
                         }
                         ++packages;
+                        ++emitted_here;
                         if (dump_dispatch)
                             std::fprintf(stderr,
-                                         "DISPATCH\t%s\t%s\t%d\t%d\t%d\t%s\t%s\n",
-                                         side.c_str(), area.name.c_str(),
-                                         cls, code, quota,
+                                         "DISPATCH\t%s\t%s\t%s\t%d\t%d\t%d\t"
+                                         "%s\t%s\n",
+                                         side.c_str(), role,
+                                         area.name.c_str(), cls, code, quota,
                                          pick->name.c_str(),
                                          pick_type.c_str());
                     }
+                    if (dump_dispatch)
+                        std::fprintf(stderr,
+                                     "AREA\t%s\t%s\t%d\t%s\tlive%d\tad%d\t"
+                                     "spec%d\temit%d\n",
+                                     side.c_str(), area.name.c_str(), cls,
+                                     area.side.c_str(),
+                                     live_element_count(area),
+                                     air_defence_count(&area),
+                                     special_target_count(area),
+                                     emitted_here);
                 }
             }
             if (dump_dispatch)
