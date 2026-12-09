@@ -3191,6 +3191,29 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         auto target_accept_gate = [&](const GenArea& a) {
             return !target_wrecked(a) && live_element_count(a) != 0;
         };
+        //! `area_has_slot_element` (`0xbabc0` -> `count_slot_elements`
+        //! `0xbad2c`): a base is active (`base+0x50 == 1`) only while the area
+        //! still has a live slot element of the class's label ('7' airfield,
+        //! 'K'/'L'/'M'/'J'/'N' port, `slot_element_label_for_class` others).
+        auto slot_element_count = [&](const GenArea& a) {
+            const int cls = a.class_char >= 0 ? a.class_char : a.type;
+            auto live = [&](int want) {
+                int n = 0;
+                for (std::size_t i = 0; i < a.model_kinds.size(); ++i) {
+                    if (a.model_kinds[i] != want) continue;
+                    const int health =
+                        i < a.model_values.size() ? a.model_values[i] : 100;
+                    if (health >= 0x32) ++n;
+                }
+                return n;
+            };
+            if (cls == 0x31) return live(0x37);            // '7'
+            if (cls == 0x49)                              // 'I'
+                return live(0x4b) + live(0x4c) + live(0x4d) +
+                       live(0x4a) + live(0x4e);
+            if (cls == 0x0b || cls == 0x56) return live(0x0c);
+            return 0;
+        };
         //! `base_select` roster gate: base+0x32 (active airframes) > 4.
         auto base_roster = [&](const GenBase* b) {
             int n = 0;
@@ -3201,6 +3224,9 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             const bool dump_dispatch =
                 std::getenv("OPENEF2000_DUMP_DISPATCH") != nullptr;
             int packages = 0;
+            std::map<std::pair<int, int>, const GenArea*> area_at;
+            for (const auto& a : campaign.areas)
+                area_at.emplace(std::make_pair(a.x, a.y), &a);
             for (const char* side_name : {"NATO", "RUSSIAN"}) {
                 const std::string side = side_name;
                 const int side_c = side_code(side);
@@ -3227,6 +3253,12 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         for (const GenBase* b : bases) {
                             if (b->port) continue;      // base[0xc] == '1'
                             if (base_roster(b) <= 4) continue;  // base+0x32 > 4
+                            // base+0x50 == 1: the area still has a live slot
+                            // element (build_base_record recomputes it).
+                            const auto sa = area_at.find({b->x, b->y});
+                            if (sa == area_at.end() || sa->second == nullptr ||
+                                slot_element_count(*sa->second) == 0)
+                                continue;
                             if (!allegiance_allows(side_c, side_code(b->side)))
                                 continue;
                             if (b->x == area.x && b->y == area.y) continue;
