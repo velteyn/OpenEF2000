@@ -931,6 +931,39 @@ Solid parts are decoded and verified against the captures; the `open` note is
 the remaining unknown. Addresses are the reference-build ones used throughout
 this document.
 
+#### Panoramic
+
+The whole path in one view: the scenario and the previous state feed the
+build stage, the phase layer fills the mission set, and the writer emits
+the two campaign files. The strike walk is the last phase and is expanded
+below.
+
+```text
++------------------+     +---------------------+     +-------------------------+     +-----------------------+
+| INPUT            |     | GENERATE            |     | TASK                    |     | WRITE                 |
+|                  |     |                     |     |                         |     |                       |
+| CONFLICT.CG      |     | target groups       |     | campaign_tasking_phases |     | CAMPAIGN.CG           |
+|  areas, mobiles, |     | base records        |     |  1 phase_1              |     |  area values, owner,  |
+|  allegiances     |     | task_target_groups  |     |  2 support patrols      |     |  mobiles, allegiances |
+|                  | --> |  pick/restock fields| --> |  3 phase_2/19 quota     | --> |                       |
+| previous         |     | subtargets          |     |  4 kinds_per_side       |     | MISSION.CFG           |
+| CAMPAIGN.CG      |     +---------------------+     |  5 origins_per_side     |     |  MISSION/GROUP/FLIGHT |
+|  (state)         |                                 |  6 task_each_side       |     |  WAYPOINT/TIMESLOT    |
++------------------+                                 +-------------------------+     |  TARGET_AREA          |
+                                                                                     +-----------------------+
+
+                                                                  |
+                                                                  v
+                                                                  +---------------------------+
+                                                                  | STRIKE WALK               |
+                                                                  |                           |
+                                                                  | detail below: hostile     |
+                                                                  | area + quota -> request   |
+                                                                  | slots -> base_select      |
+                                                                  | -> claim -> emit          |
+                                                                  +---------------------------+
+```
+
 #### Generation phases
 
 ```text
