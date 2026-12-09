@@ -30,6 +30,19 @@ std::int16_t read_i16(const std::uint8_t* p) {
 
 }  // namespace
 
+SsdTargetInfo parse_ssd_target_info(std::span<const std::uint8_t> data) {
+    SsdTargetInfo out;
+    for (std::size_t start = 4; start + 7 <= data.size(); ++start) {
+        if (std::memcmp(data.data() + start, "TARGPOS", 7) != 0) continue;
+        out.found = true;
+        out.class_char = data[start - 4];
+        out.count = static_cast<int>(static_cast<std::uint16_t>(data[start - 2]) |
+                                     (static_cast<std::uint16_t>(data[start - 1]) << 8));
+        return out;
+    }
+    return out;
+}
+
 std::vector<SsLabel> parse_ssd_labels(std::span<const std::uint8_t> data) {
     // Prefer the explicit `TARGPOS` run: the generic printable-name scan can
     // start two bytes late and misalign the first record.

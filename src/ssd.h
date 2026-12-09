@@ -47,6 +47,17 @@ inline constexpr std::uint16_t kSsDefencePoint = 0xFFFF;
 //! the file carries no table.
 std::vector<SsLabel> parse_ssd_labels(std::span<const std::uint8_t> data);
 
+//! Header that immediately precedes the `TARGPOS` run: the installation's
+//! tasking class character and its element count (the original's
+//! `TARGET_AREA_DATA` entry, read by `set_area_class_and_count` 0x3b9f8).
+struct SsdTargetInfo {
+    bool found = false;
+    int class_char = -1;
+    int count = 0;
+};
+
+SsdTargetInfo parse_ssd_target_info(std::span<const std::uint8_t> data);
+
 //! Rotates a model-space offset by a heading in {0, 90, 180, 270} degrees,
 //! matching how the generator places ring and target points.
 void rotate_by_heading(int heading, int* x, int* y);

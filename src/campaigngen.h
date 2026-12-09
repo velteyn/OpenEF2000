@@ -107,6 +107,11 @@ struct GenArea {
     //! absent). Used only by the `0xca2e0` target veto.
     std::vector<int> model_kinds;
     std::vector<int> model_values;
+    //! Tasking class character and element count from the model's `.ssd`
+    //! `TARGET_AREA_DATA` header (the four bytes before the `TARGPOS` run).
+    //! -1 when the model carries no header.
+    int class_char = -1;
+    int class_count = 0;
     bool has_cv = false;
 };
 

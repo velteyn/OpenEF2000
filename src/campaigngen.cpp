@@ -896,7 +896,8 @@ namespace {
 
 //! Reads the label tables for the given models from the shipped archives.
 std::map<std::string, std::vector<SsLabel>> load_model_labels(
-    const std::string& data_dir, const std::vector<std::string>& models) {
+    const std::string& data_dir, const std::vector<std::string>& models,
+    std::map<std::string, SsdTargetInfo>* info_out = nullptr) {
     std::map<std::string, std::vector<SsLabel>> out;
     if (data_dir.empty() || models.empty()) return out;
     namespace fs = std::filesystem;
@@ -934,6 +935,8 @@ std::map<std::string, std::vector<SsLabel>> load_model_labels(
                 std::fprintf(stderr, "\n");
             }
             out[model] = parse_ssd_labels(*bytes);
+            if (info_out != nullptr)
+                (*info_out)[model] = parse_ssd_target_info(*bytes);
         }
     }
     return out;
@@ -1247,13 +1250,20 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         if (std::find(models.begin(), models.end(), area.model) == models.end())
             models.push_back(area.model);
     }
-    const auto model_labels = load_model_labels(settings.data_dir, models);
+    std::map<std::string, SsdTargetInfo> model_info;
+    const auto model_labels =
+        load_model_labels(settings.data_dir, models, &model_info);
 
     // Target elements: the non-marker entries of the model, rotated by the
     // area heading. A mission carries two, four or six of them.
     for (auto& area : campaign.areas) {
         const auto it = model_labels.find(area.model);
         if (it == model_labels.end()) continue;
+        const auto mi = model_info.find(area.model);
+        if (mi != model_info.end() && mi->second.found) {
+            area.class_char = mi->second.class_char;
+            area.class_count = mi->second.count;
+        }
         // Every label kind, plus the health carried from the previous state,
         // feed the 0xca2e0 veto. `ALL` areas (and a missing state) are 100.
         const ScenarioArea* prev_area = previous ? previous->find_area(area.name)
@@ -2472,6 +2482,22 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         //! requesting force, column = 1 + the other force; a base is only a
         //! candidate when the value is > 0 (signed). +100 = own/allied,
         //! -100 = belligerent, 0 = unrelated; force ids 9/0xa are refused.
+        //! Raw allegiance value (`0xca4e0` table): > 0 friendly, < 0 hostile,
+        //! 0 neutral. `owner_is_hostile` (0xca468) tests strictly < 0, so a
+        //! neutral owner is not a target.
+        auto allegiance_value = [&](int force_a, int force_b) -> int {
+            if (force_a < 0 || force_b < 0) return force_a == force_b ? 100 : 0;
+            if (force_a >= static_cast<int>(scenario.allegiances.size()))
+                return force_a == force_b ? 100 : 0;
+            const auto& row = scenario.allegiances[force_a];
+            const int col = 1 + force_b;
+            if (col < 0 || col >= static_cast<int>(row.size()))
+                return force_a == force_b ? 100 : 0;
+            return row[col];
+        };
+        auto owner_hostile = [&](int force_a, int force_b) {
+            return allegiance_value(force_a, force_b) < 0;
+        };
         auto allegiance_allows = [&](int force_a, int force_b) {
             if (force_a < 0 || force_b < 0) return force_a == force_b;
             if (force_a >= static_cast<int>(scenario.allegiances.size()))
@@ -3110,6 +3136,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         //! `target_wrecked` (0xba800) ported over the model label/health
         //! arrays. Returns true when the installation can no longer be tasked.
         auto target_wrecked = [&](const GenArea& a) -> bool {
+            const int cls = a.class_char >= 0 ? a.class_char : a.type;
             int intact_slot = 0, facilities = 0, facilities_bad = 0;
             int others = 0, others_bad = 0;
             for (std::size_t i = 0; i < a.model_kinds.size(); ++i) {
@@ -3120,13 +3147,13 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 const bool berth = kind == 0x4b || kind == 0x4d;  // 'K' 'M'
                 const bool facil = kind == 0x36 || kind == 0x32 ||
                                    kind == 0x34 || kind == 0x33;  // '6' '2' '4' '3'
-                if (a.type == 0x31) {
+                if (cls == 0x31) {
                     if (slot && health >= 100) ++intact_slot;
                     else if (facil) {
                         ++facilities;
                         if (health < 0x1a) ++facilities_bad;
                     }
-                } else if (a.type == 0x49) {
+                } else if (cls == 0x49) {
                     if (berth && health >= 100) ++intact_slot;
                     else if (kind != 0xff && kind != 0xfe) {
                         ++others;
@@ -3139,12 +3166,12 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     }
                 }
             }
-            if (a.type == 0x31)
+            if (cls == 0x31)
                 return !(facilities != 0 &&
                          (intact_slot != 0 ||
                           static_cast<double>(facilities_bad) / facilities <
                               0.65));
-            if (a.type == 0x49)
+            if (cls == 0x49)
                 return !(intact_slot == 0 && others != 0 &&
                          static_cast<double>(others_bad) / others >= 0.5);
             return !(others != 0 &&
@@ -3179,14 +3206,14 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 const int side_c = side_code(side);
                 for (const auto& area : campaign.areas) {
                     if (area.side == side) continue;
-                    // `owner_is_hostile` 0xca468: table[owner] < 0, i.e. the
-                    // area is hostile to the requesting side.
-                    if (allegiance_allows(side_c, side_code(area.side)))
-                        continue;
+                    // `owner_is_hostile` 0xca468: table[owner] < 0 only.
+                    if (!owner_hostile(side_c, side_code(area.side))) continue;
                     if (!target_accept_gate(area)) continue;
-                    const int kind = attempt_quota_kind(area.type);
+                    const int cls =
+                        area.class_char >= 0 ? area.class_char : area.type;
+                    const int kind = attempt_quota_kind(cls);
                     const int quota = kind == 0 ? 3 : 1;
-                    const int code = mission_code_for_class(area.type);
+                    const int code = mission_code_for_class(cls);
                     const char* role = code == 6    ? "AF_KILL"
                                        : code == 7  ? "SEAD"
                                        : code == 10 ? "INTERD"
@@ -3250,7 +3277,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                             std::fprintf(stderr,
                                          "DISPATCH\t%s\t%s\t%d\t%d\t%d\t%s\t%s\n",
                                          side.c_str(), area.name.c_str(),
-                                         area.type, code, quota,
+                                         cls, code, quota,
                                          pick->name.c_str(),
                                          pick_type.c_str());
                     }
