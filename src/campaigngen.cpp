@@ -2880,6 +2880,10 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         //! other class); an attempt emits only when a base in reach can
         //! complete a claim. The role follows the area type.
         const bool v1_walk = std::getenv("OPENEF2000_V1_WALK") != nullptr;
+        //! Claim probe: per-candidate base gate and per-type stock, then the
+        //! chosen (base, type, ships) per package. Dump-gated, no effect.
+        const bool dump_claim =
+            std::getenv("OPENEF2000_DUMP_CLAIM") != nullptr;
         // The REFUELLER_PATROL missions are placed at the first three bases
         // holding a tanker type (support_base picks them); other bases may
         // hold tanker airframes but do not get a patrol, so they must not
@@ -3158,6 +3162,40 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     const auto& base_list = bases_by_side[req.side];
                     const bool eastern_scan =
                         std::string(req.side) == "RUSSIAN";
+                    // Claim pattern types. The decoded slot patterns offer
+                    // Su-35 then Su-34 for an eastern strike; the captured
+                    // western strike packages fly EFA/TORNADO/HARRIER/F117A.
+                    const bool east = std::string(req.side) == "RUSSIAN";
+                    std::vector<std::string> pattern;
+                    if (east) {
+                        pattern = role == "SEAD"
+                                      ? std::vector<std::string>{"SU35"}
+                                      : std::vector<std::string>{"SU35", "SU34"};
+                    } else if (role == "AF_KILL") {
+                        pattern = {"F16", "F18", "F15", "EFA",
+                                   "HARRIER_GR6", "F14", "TORNADO", "F22"};
+                    } else if (role == "SEAD") {
+                        pattern = {"EFA", "F15", "TORNADO", "F18",
+                                   "F22", "F16", "HARRIER_GR6", "F14"};
+                    } else {
+                        pattern = {"EFA", "TORNADO", "F117A", "F15",
+                                   "F16", "HARRIER_GR6", "F18"};
+                    }
+                    auto claim_log = [&](const char* gate, const GenBase* b,
+                                         double dist) {
+                        if (!dump_claim) return;
+                        std::fprintf(stderr,
+                                     "CLAIMC\t%s\t%s\t%s\t%s\t%.1f",
+                                     req.side, role.c_str(),
+                                     planned_target != nullptr
+                                         ? planned_target->name.c_str()
+                                         : "-",
+                                     b->name.c_str(), dist);
+                        for (const auto& t : pattern)
+                            std::fprintf(stderr, " %s=%d", t.c_str(),
+                                         unused_at(b, t));
+                        std::fprintf(stderr, "\t%s\n", gate);
+                    };
                     for (std::size_t bi = 0; bi < base_list.size(); ++bi) {
                         const GenBase* b = eastern_scan
                                                ? base_list[base_list.size() - 1 - bi]
@@ -3171,6 +3209,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         const bool walk_dbg =
                             std::getenv("OPENEF2000_DUMP_WALK") != nullptr;
                         if (dist > hi) {
+                            claim_log("far", b, dist);
                             if (walk_dbg)
                                 std::fprintf(stderr, "WALKX %s -> %s d=%.1f far\n",
                                              planned_target->name.c_str(),
@@ -3186,6 +3225,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         if (dist > lo) {
                             const auto& tb = strike_tanker_bases[req.side];
                             if (tb.find(b) == tb.end()) {
+                                claim_log("notanker", b, dist);
                                 if (walk_dbg)
                                     std::fprintf(stderr, "WALKX %s -> %s d=%.1f notanker\n",
                                                  planned_target->name.c_str(),
@@ -3194,35 +3234,9 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                             }
                         }
                         if (b->x == planned_target->x &&
-                            b->y == planned_target->y)
+                            b->y == planned_target->y) {
+                            claim_log("samepos", b, dist);
                             continue;
-                        // Claim pattern types. The decoded slot patterns
-                        // offer Su-35 then Su-34 for an eastern strike; the
-                        // captured western strike packages fly EFA/TORNADO/
-                        // HARRIER/F117A. A base with none of the pattern
-                        // types cannot complete the chain and is rejected.
-                        const bool east =
-                            std::string(req.side) == "RUSSIAN";
-                        // Decoded type-2 (strike) pattern of build_type_pattern
-                        // for the mission code: 6 AF_KILL, 7 SEAD, 0x0a INTERD.
-                        std::vector<std::string> pattern;
-                        if (east) {
-                            pattern = role == "SEAD"
-                                          ? std::vector<std::string>{"SU35"}
-                                          : std::vector<std::string>{"SU35", "SU34"};
-                        } else if (role == "AF_KILL") {
-                            // Captured AF_KILL flies EFA, TORNADO and
-                            // HARRIER_GR6; HARRIER is only in the type-1
-                            // pattern, so the airfield strike slot is the
-                            // type-1 list (or the union).
-                            pattern = {"F16", "F18", "F15", "EFA",
-                                       "HARRIER_GR6", "F14", "TORNADO", "F22"};
-                        } else if (role == "SEAD") {
-                            pattern = {"EFA", "F15", "TORNADO", "F18",
-                                       "F22", "F16", "HARRIER_GR6", "F14"};
-                        } else {
-                            pattern = {"EFA", "TORNADO", "F117A", "F15",
-                                       "F16", "HARRIER_GR6", "F18"};
                         }
                         // Strike slot required = clamp(attackable, 2, 4);
                         // the claim steps it down to 2, so 2 is the floor.
@@ -3237,6 +3251,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                 break;
                             }
                         }
+                        claim_log(can ? "ok" : "nostock", b, dist);
                         if (!can) {
                             if (walk_dbg) {
                                 std::fprintf(stderr, "WALKX %s -> %s d=%.1f nostock",
@@ -3643,6 +3658,13 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     }
                 }
                 const std::string escort = choose_flight_type(base, "ESCORT");
+                if (dump_claim && strike_role)
+                    std::fprintf(stderr, "CLAIMP\t%s\t%s\t%s\t%s\t%s\t%d\t%s\n",
+                                 req.side, role.c_str(),
+                                 target != nullptr ? target->name.c_str() : "-",
+                                 base != nullptr ? base->name.c_str() : "-",
+                                 type.c_str(), strike_ships,
+                                 escort.c_str());
 
                 // V1: commit the flown (halved) size for small pools so the
                 // ledger matches the capture's tail (TORNADO 2-ship strikes
