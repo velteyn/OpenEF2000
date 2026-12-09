@@ -981,6 +981,18 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
     //! Use the installation model's own defence-point labels as the site set
     //! (count and positions) instead of the fixed per-class ring.
     const bool v1_sites = std::getenv("OPENEF2000_V1_SITES") != nullptr;
+    //! Airframe roster predicate. `build_base_record` (0xbaeb0) counts a mobile
+    //! only when `base_entry_active` (0xbae84) passes, i.e. its state byte is
+    //! exactly 0 (`OK`). The default path also counts RESERVED/DAMAGED mobiles
+    //! (state 7, 4, ...). `V1_ROSTER_OK` switches to the decoded predicate; it
+    //! is off because it also changes the support-patrol base assignment and
+    //! breaks the reference gate (28 packages, 1 missing / 1 extra) until that
+    //! tasking is decoded.
+    const bool v1_roster_ok =
+        std::getenv("OPENEF2000_V1_ROSTER_OK") != nullptr;
+    auto airframe_live = [v1_roster_ok](const GenMobile& gm) {
+        return v1_roster_ok ? gm.state == 0 : (gm.state != 1 && gm.state != 2);
+    };
     //! Stream-position probe for Phase-2 alignment: state + draw count at
     //! phase boundaries and per strike package. Dump-gated, never affects
     //! the stream. Compare against the anchored reference (CALL0
@@ -1347,10 +1359,21 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
     //    Ground mobiles feed the air-defence pool, air mobiles the flight
     //    tasking and ships the convoys. Phase-2 stream alignment
     //    (V1_STREAM): turn 0 rebuilds from the scenario, ignoring previous
-    //    mobiles (world_status[3] is the turn).
-    const bool v1_turn0_rebuild = v1_stream && settings.world_status[3] == 0;
+    //    mobiles (world_status[3] is the turn). `V1_KEEP_ROSTER` splits the
+    //    two: a supplied previous state keeps its air and ship mobiles (the
+    //    original loads the previous roster, and rebuilding from CONFLICT.CG
+    //    hands the holdouts a fresh air order of battle - live tankers
+    //    everywhere, 11 INTERD areas where the capture has 2), while the
+    //    ground rebuild still runs. Reference 28/28 packages, bases, members
+    //    and composition preserved.
+    const bool v1_keep_roster =
+        std::getenv("OPENEF2000_V1_KEEP_ROSTER") != nullptr;
+    const bool v1_turn0_rebuild =
+        v1_stream && settings.world_status[3] == 0;
+    const bool have_previous =
+        previous != nullptr && !previous->mobiles.empty();
     std::vector<ScenarioMobile> state_mobiles =
-        (previous != nullptr && !previous->mobiles.empty() && !v1_turn0_rebuild)
+        (have_previous && (!v1_turn0_rebuild || v1_keep_roster))
             ? previous->mobiles
             : scenario.mobiles;
     // Ground order of battle. A fresh campaign regenerates every ground unit
@@ -2025,7 +2048,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             std::map<int, std::set<std::string>> base_types;
             for (const auto& gm : campaign.mobiles) {
                 if (gm.class_id >= 0 || gm.used) continue;
-                if (gm.state == 1 || gm.state == 2) continue;
+                if (!airframe_live(gm)) continue;
                 if (gm.base < 0 || gm.source >= campaign.state_mobiles.size())
                     continue;
                 base_types[gm.base].insert(campaign.state_mobiles[gm.source].type);
