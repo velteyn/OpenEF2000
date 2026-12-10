@@ -3440,7 +3440,8 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 return out;
             };
             auto claim_commit = [&](const GenBase* b,
-                                    std::vector<ClaimSlot>& slots) {
+                                    std::vector<ClaimSlot>& slots,
+                                    const char* phase) {
                 if (!claim_on(b, slots, side_code(b->side) == 0, true))
                     return false;
                 for (const auto& sl : slots) {
@@ -3448,6 +3449,11 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     const int s = stock_slot(b, sl.chosen);
                     if (s >= 0)
                         campaign.bases[b->index].stock_committed[s] += sl.need;
+                    if (std::getenv("OPENEF2000_DUMP_PHASES") != nullptr)
+                        std::fprintf(stderr,
+                                     "PHASE\t%s\t%s\t%s\t%d\t%s\t%d\n",
+                                     phase, b->side.c_str(), b->name.c_str(),
+                                     sl.kind, sl.chosen.c_str(), sl.need);
                 }
                 return true;
             };
@@ -3486,13 +3492,13 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 // 1. task_phase_1: one 2-ship role-3 flight per base.
                 for (const GenBase* b : fields) {
                     auto slots = kind_slots(b->side, 1, 0);
-                    claim_commit(b, slots);
+                    claim_commit(b, slots, "INTC");
                 }
                 // 2. task_support_patrols(0x0f): AWACS + role-0 escort.
                 for (const GenBase* b : fields)
                     if (support_free(b, {"E767", "A50"}) > 0) {
                         auto slots = kind_slots(b->side, 0x0f, 0);
-                        if (claim_commit(b, slots))
+                        if (claim_commit(b, slots, "AWACS"))
                             patrols.push_back({0x0f, b->side, b->x, b->y});
                     }
                 // 3. task_phase_2: per-base CAP quota. The reference counter
@@ -3517,7 +3523,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     if (b->side == "NATO" && quota > 3) quota = 2;
                     for (int p = 0; p < quota; ++p) {
                         auto slots = kind_slots(b->side, 2, 4);
-                        if (!claim_commit(b, slots)) break;
+                        if (!claim_commit(b, slots, "CAP")) break;
                     }
                 }
                 // 4/5. task_support_patrols(0x10) then (0x11).
@@ -3531,7 +3537,9 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                    support_free(b, {"J767"}) > 0;
                         if (!have) continue;
                         auto slots = kind_slots(b->side, kind, 0);
-                        if (claim_commit(b, slots))
+                        if (claim_commit(b, slots,
+                                         kind == 0x10 ? "TANKER"
+                                                      : "JSTARS"))
                             patrols.push_back({kind, b->side, b->x, b->y});
                     }
                 }
@@ -3567,7 +3575,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                 continue;
                         }
                         auto slots = kind_slots(attacker, code, 0);
-                        if (claim_commit(b, slots)) {
+                        if (claim_commit(b, slots, "KILL")) {
                             if (dump_dispatch)
                                 std::fprintf(stderr,
                                              "KILL\t%s\t0x%02x\t%d\t%d\t"
