@@ -823,7 +823,10 @@ the top, and how the generating window enters the campaign flow.
   the original code that are not reconstructed yet. Quick Combat's difficulty,
   mission selection and Accept are implemented; its Summary text (mission
   data) and the mission loader are not.
-* No campaign/mission generator.
+* The campaign generator and the mission-file writer are implemented. Their
+  remaining gaps are the faithful tasking stream (emission interleaved with the
+  strike walk), attrition/production between turns, and the victory/defeat
+  target-class sets.
 * No flight model, avionics, audio or network.
 * Map labels can overlap; no zoom/pan yet.
 * Mission index is the file order, not the in-game mission number.
@@ -833,4 +836,5 @@ the top, and how the generating window enters the campaign flow.
 1. Reconstruct the GUI routine layer so the menus navigate.
 2. Draw the mission planner map with its radar and SAM coverage overlays.
 3. Put the meshes into the 3D world with terrain instead of one at a time.
-4. Reimplement the operational mission generator against `MISSION.CFG`.
+4. Close the faithful tasking stream (interleave package emission with the
+   strike walk) and re-measure the holdouts.
