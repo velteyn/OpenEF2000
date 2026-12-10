@@ -106,11 +106,19 @@ generated difficulty; the dialog's runtime value wins and is written back
 (e.g. an input file set to 0 regenerated as 6). The save file is an output of
 the setting, not its source.
 
-*Inferred:* the difficulty scales mission-package sizes. The package policy
-uses the campaign day: days 0..3 produce a small package (2), later days a
-large one (25); the day parity selects an additional branch. The direct
-mapping from the 0..9 difficulty byte to those thresholds is not yet pinned
-down because our runtime runs all used the Pro setting.
+The tasking code does not read the file's `DIFFICULTY` line. It compares a
+**runtime difficulty global**. Below 5 the western side draws a coin for the
+escort group; above 4 the claim refuses to step down a western strike or
+escort slot. The global's image initialiser is 2, and a settings-apply routine
+can copy it from the scenario-settings record (byte +2 of the packed value); a
+live run read 2 at every claim call while the save said 6. The file value is
+the dialog's saved setting, not the tasking input.
+
+*Inferred:* the difficulty also scales mission-package sizes; the exact
+mapping from the 0..9 dialog value to the tasking thresholds is not pinned
+down. The phase-selection branch is **not** a day parity: it compares the
+tasking phase counter (CAP when its high word is under four or even, ferry
+otherwise).
 
 ### 3.2 World clock
 
@@ -623,6 +631,17 @@ the pass path (each verified zero by state-chaining across its entry
 and exit). Failed template searches (each extra fetch) add exactly one
 draw: the fetch's coin flip.
 
+*Emission draw sites (decoded 2026-12-10):* the mission builder takes one
+draw for a mission parameter (10 or 120) before any flight is built. Each
+flight adds two draws for its target-point jitter and, when its group is a
+strike/WW/SEAD/anti-ship group, one profile draw; an escort group skips the
+profile. When the area resolves to a route record, four more draws choose two
+route entries and one point inside each entry, and a second profile draw per
+flight follows. The entry helper draws once and reduces modulo the record's
+entry count; the point helper draws once and reduces modulo that entry's point
+count. These sites do not yet explain the measured 7/8 split for a
+single-flight package, so 7/8 remains a measured budget, not a derived rule.
+
 *RNG seeding (refines §3.3):* the seed is written once at generation
 start from the DOS clock; two instrumented runs captured the write
 directly (first generation breakpoint after difficulty select). No
@@ -873,9 +892,15 @@ The walk that produces the strike packages is:
 * three attempts for an airfield, one for every other class. The attempt
   quota is the 24-value block of the `NUM_ALLEGIANCES` row (3 at kind 0, 1
   elsewhere, both sides), i.e. static scenario data, not a per-area guess;
-* each attempt builds a request from the area class, then scans bases in
-  index order (eastern sides descending). A package is emitted only when a
-  base is within reach and completes the claim; a failed attempt is spent;
+* each attempt builds **one request**, before the base scan, then tries the
+  bases in index order (eastern sides descending) against that same request;
+  a failed candidate's step-down and drop carry to the next candidate. A
+  package is emitted only when a base is within reach and completes the
+  claim; a failed attempt is spent. The request is built even for a class
+  whose strike pattern is empty, so the escort coin below is still drawn;
+* at a runtime difficulty below 5 the western side draws a coin for the
+  escort group; a successful base selection then consumes one draw before the
+  package is emitted, and the package builder's own draws follow;
 * reach bands: 100..150 cells for the western sides, 120..200 for the
   eastern ones (200..500 when the request's mission code is `0x19`). Beyond
   the near band (100 west, 120 east) the base needs a live

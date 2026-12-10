@@ -122,7 +122,11 @@ table unlocks:
       non-shortest choices.
 - [ ] **Exact corridor parity** — the two draws fall at a different point in
       our RNG stream, so the chosen corridor matches only by chance (5/15
-      outbound, 1/15 egress). Candidate set and geometry are exact.
+      outbound, 1/15 egress). Candidate set and geometry are exact. The
+      selection rule itself is decoded: one draw indexes the route record's
+      entry list (modulo the entry count), then one draw picks a point inside
+      that entry (modulo its point count), once per chosen entry. The gap is
+      the stream position, not the choice.
 
 ## 3. Package composition
 
