@@ -3508,7 +3508,12 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                             surplus += b->stock_capacity[s] -
                                        b->stock_committed[s];
                     }
-                    int quota = std::clamp(surplus / 4, 0, 4);
+                    // Two divisions: `pattern_surplus_for_base` is divided
+                    // by `base+0x4e` (case 2 -> /4) and then the `0x123be5`
+                    // flag branch divides by 4 again (0..4 clamp), i.e.
+                    // surplus/16 here. The first version used only /4 and
+                    // consumed four times the CAP flights.
+                    int quota = std::clamp((surplus / 4) / 4, 0, 4);
                     if (b->side == "NATO" && quota > 3) quota = 2;
                     for (int p = 0; p < quota; ++p) {
                         auto slots = kind_slots(b->side, 2, 4);
@@ -3726,8 +3731,8 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                 const auto& tb = strike_tanker_bases[side];
                                 if (tb.find(b) == tb.end()) continue;
                             }
-                            if (dump_bases && code == 10 &&
-                                emitted_here == 0) {
+                            if (dump_bases &&
+                                (code == 6 || code == 7 || code == 10)) {
                                 std::fprintf(stderr,
                                              "BEVAL\t%s\t%s\t%s\td%d\t",
                                              side.c_str(), area.name.c_str(),
@@ -3749,8 +3754,8 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                 std::getenv(
                                     "OPENEF2000_V1_DISPATCH_DROP") !=
                                     nullptr);
-                            if (dump_bases && code == 10 &&
-                                emitted_here == 0)
+                            if (dump_bases &&
+                                (code == 6 || code == 7 || code == 10))
                                 std::fprintf(stderr, "BCLAIM\t%s\t%s\t%d\n",
                                              area.name.c_str(),
                                              b->name.c_str(),
