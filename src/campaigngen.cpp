@@ -1569,8 +1569,23 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
     }
     for (const auto& gm : campaign.mobiles) {
         if (gm.class_id >= 0 || gm.base < 0) continue;
-        if (gm.state == 1 || gm.state == 2) continue;
-        if (gm.source >= state_mobiles.size()) continue;
+        // `build_base_record` (`0xbaeb0`) admits only entries that pass
+        // `base_entry_active` (`0xbae84`, status byte exactly 0 = OK) and
+        // `base_entry_class_ok` (`0xbae40`; an airfield takes class 0 air and
+        // class 2 ground, a port class 1 ship and 2, class 0x0b ground only).
+        // This ledger is the air stock, so only PL entries count. The decoded
+        // filter is behind V1_STOCK_OK because the reference-exact path was
+        // fitted against the old over-count (RESERVED and non-OK entries).
+        const bool stock_ok =
+            std::getenv("OPENEF2000_V1_STOCK_OK") != nullptr;
+        if (stock_ok) {
+            if (gm.state != 0) continue;
+            if (gm.source >= state_mobiles.size()) continue;
+            if (state_mobiles[gm.source].kind != "PL") continue;
+        } else {
+            if (gm.state == 1 || gm.state == 2) continue;
+            if (gm.source >= state_mobiles.size()) continue;
+        }
         if (gm.base >= static_cast<int>(campaign.bases.size())) continue;
         GenBase& base = campaign.bases[gm.base];
         const std::string& type = state_mobiles[gm.source].type;
