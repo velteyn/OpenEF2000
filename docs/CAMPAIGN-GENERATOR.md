@@ -631,16 +631,18 @@ the pass path (each verified zero by state-chaining across its entry
 and exit). Failed template searches (each extra fetch) add exactly one
 draw: the fetch's coin flip.
 
-*Emission draw sites (decoded 2026-12-10):* the mission builder takes one
-draw for a mission parameter (10 or 120) before any flight is built. Each
-flight adds two draws for its target-point jitter and, when its group is a
-strike/WW/SEAD/anti-ship group, one profile draw; an escort group skips the
-profile. When the area resolves to a route record, four more draws choose two
-route entries and one point inside each entry, and a second profile draw per
-flight follows. The entry helper draws once and reduces modulo the record's
-entry count; the point helper draws once and reduces modulo that entry's point
-count. These sites do not yet explain the measured 7/8 split for a
-single-flight package, so 7/8 remains a measured budget, not a derived rule.
+*Emission draw sites (decoded 2026-12-10):* the builder is two exclusive
+arms. With no route record it takes one mission draw (for a parameter that is
+10 or 120) plus, per flight, two target-point jitter draws and one profile
+draw when the group's role is strike/WW/SEAD/anti-ship **and** its first
+target element class is 2. With a route record it takes the mission draw, four
+draws that choose two route entries and one point inside each entry, and the
+same profile draw per qualifying flight; the entry and point helpers each draw
+once and reduce modulo the entry or point count. For the captured
+single-flight strikes the record is present and the profile draw is absent, so
+the builder block is exactly the measured five; the remaining 7/8 are the
+claim coin (0/1), the template flip and the package draw, which sit outside
+this builder.
 
 *RNG seeding (refines §3.3):* the seed is written once at generation
 start from the DOS clock; two instrumented runs captured the write
