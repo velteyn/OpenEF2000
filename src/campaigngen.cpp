@@ -1561,6 +1561,8 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
     // installation class. The code table itself is not in the shipped
     // artefacts, so the slot is the type's rank in the base's own airframe
     // list, sorted by name. The array length still follows the class.
+    const bool v1_reset =
+        std::getenv("OPENEF2000_V1_RESET") != nullptr;
     for (auto& base : campaign.bases) {
         const std::size_t slots = base.port ? 18u : 39u;
         base.stock_capacity.assign(slots, 0);
@@ -1578,7 +1580,14 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
         // fitted against the old over-count (RESERVED and non-OK entries).
         const bool stock_ok =
             std::getenv("OPENEF2000_V1_STOCK_OK") != nullptr;
-        if (stock_ok) {
+        if (v1_reset) {
+            // `FUN_000aefbc` overwrites the availability byte for every
+            // airfield/port area before the roster build (friendly mobiles at
+            // the position -> OK up to 49, the rest -> RESERVED). The text
+            // status is therefore not the input to the roster: count every
+            // assigned air/ship mobile.
+            if (gm.source >= state_mobiles.size()) continue;
+        } else if (stock_ok) {
             if (gm.state != 0) continue;
             if (gm.source >= state_mobiles.size()) continue;
             if (state_mobiles[gm.source].kind != "PL") continue;
@@ -3076,10 +3085,10 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             for (const auto& gm : campaign.mobiles) {
                 if (gm.class_id >= 0 || gm.base != b->index) continue;
                 // `claim_instances_ok` requires mobile +0xd == 0 (status OK),
-                // +9 == 0 (unused) and +0xe == the request side. Dead,
-                // crippled, disabled and damaged airframes are all
-                // unavailable, not just the first two.
-                if (gm.used || gm.state != 0) continue;
+                // +9 == 0 (unused) and +0xe == the request side. With
+                // V1_RESET the generator has re-marked +0xd from position and
+                // side (FUN_000aefbc), so only the unused flag applies.
+                if (gm.used || (!v1_reset && gm.state != 0)) continue;
                 if (gm.side_code != side_code(b->side)) continue;
                 if (gm.source >= campaign.state_mobiles.size()) continue;
                 if (campaign.state_mobiles[gm.source].type != t) continue;
