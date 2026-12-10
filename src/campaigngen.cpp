@@ -1065,52 +1065,86 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
     const auto& order_source =
         (previous != nullptr && previous->areas.size() > 1) ? previous->areas
                                                             : scenario.areas;
-    std::map<std::string, const ScenarioArea*> listed;
-    for (const auto& area : order_source) {
-        if (table_by_name.find(area.name) == table_by_name.end()) continue;
-        GenArea out_area;
-        out_area.name = area.name;
-        const TargetSite* row = table_by_name[area.name];
-        out_area.model = row->model;
-        out_area.x = row->x;
-        out_area.y = row->y;
-        out_area.heading = row->altitude;
-        out_area.type = row->type;
-        out_area.side = area.side;
-        out_area.airfield1 = area.airfield1;
-        out_area.airfield2 = area.airfield2;
-        out_area.value = area.value;
-        campaign.areas.push_back(std::move(out_area));
-        listed.emplace(area.name, &area);
-    }
-    for (std::size_t i = 0; i < table.size(); ++i) {
-        if (listed.count(table[i].name) != 0) continue;
-        GenArea out_area;
-        out_area.name = table[i].name;
-        out_area.model = table[i].model;
-        out_area.x = table[i].x;
-        out_area.y = table[i].y;
-        out_area.heading = table[i].altitude;
-        out_area.type = table[i].type;
-        out_area.airfield1 = 30;
-        out_area.airfield2 = 30;
-        std::size_t insert_at = 0;
-        bool anchored = false;
-        for (std::size_t j = i; j-- > 0;) {
-            for (std::size_t k = 0; k < campaign.areas.size(); ++k) {
-                if (campaign.areas[k].name == table[j].name) {
-                    insert_at = k + 1;
-                    anchored = true;
-                    break;
-                }
-            }
-            if (anchored) break;
-        }
-        campaign.areas.insert(campaign.areas.begin() + insert_at,
-                              std::move(out_area));
-        listed.emplace(table[i].name, scenario.find_area(table[i].name));
-    }
+    std::map<std::string, const ScenarioArea*> value_by_name;
+    const auto& value_source =
+        (previous != nullptr && previous->areas.size() > 1) ? previous->areas
+                                                            : scenario.areas;
+    for (const auto& area : value_source)
+        value_by_name.emplace(area.name, &area);
 
+    if (std::getenv("OPENEF2000_V1_TRGORDER") != nullptr) {
+        // `load_level_by_name(norway.trg)` builds the area list in `.trg`
+        // order and `FUN_0000fe3c` applies the SSNAME values by name. The
+        // port previously ordered the list by the state file, i.e. by the
+        // sorted output, which changes the intra-class order.
+        for (const auto& row : table) {
+            GenArea out_area;
+            out_area.name = row.name;
+            out_area.model = row.model;
+            out_area.x = row.x;
+            out_area.y = row.y;
+            out_area.heading = row.altitude;
+            out_area.type = row.type;
+            auto it = value_by_name.find(row.name);
+            if (it != value_by_name.end()) {
+                out_area.side = it->second->side;
+                out_area.airfield1 = it->second->airfield1;
+                out_area.airfield2 = it->second->airfield2;
+                out_area.value = it->second->value;
+            } else {
+                out_area.airfield1 = 30;
+                out_area.airfield2 = 30;
+            }
+            campaign.areas.push_back(std::move(out_area));
+        }
+    } else {
+        std::map<std::string, const ScenarioArea*> listed;
+        for (const auto& area : order_source) {
+            if (table_by_name.find(area.name) == table_by_name.end()) continue;
+            GenArea out_area;
+            out_area.name = area.name;
+            const TargetSite* row = table_by_name[area.name];
+            out_area.model = row->model;
+            out_area.x = row->x;
+            out_area.y = row->y;
+            out_area.heading = row->altitude;
+            out_area.type = row->type;
+            out_area.side = area.side;
+            out_area.airfield1 = area.airfield1;
+            out_area.airfield2 = area.airfield2;
+            out_area.value = area.value;
+            campaign.areas.push_back(std::move(out_area));
+            listed.emplace(area.name, &area);
+        }
+        for (std::size_t i = 0; i < table.size(); ++i) {
+            if (listed.count(table[i].name) != 0) continue;
+            GenArea out_area;
+            out_area.name = table[i].name;
+            out_area.model = table[i].model;
+            out_area.x = table[i].x;
+            out_area.y = table[i].y;
+            out_area.heading = table[i].altitude;
+            out_area.type = table[i].type;
+            out_area.airfield1 = 30;
+            out_area.airfield2 = 30;
+            std::size_t insert_at = 0;
+            bool anchored = false;
+            for (std::size_t j = i; j-- > 0;) {
+                for (std::size_t k = 0; k < campaign.areas.size(); ++k) {
+                    if (campaign.areas[k].name == table[j].name) {
+                        insert_at = k + 1;
+                        anchored = true;
+                        break;
+                    }
+                }
+                if (anchored) break;
+            }
+            campaign.areas.insert(campaign.areas.begin() + insert_at,
+                                  std::move(out_area));
+            listed.emplace(table[i].name, scenario.find_area(table[i].name));
+        }
+
+    }
     // 2. Target values. One draw per area, in output order: the upper half of
     //    the state selects the thousands digit (0..4). The low part of the
     //    value is the installation's own worth, 1000 minus its damage count,
