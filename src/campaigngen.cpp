@@ -327,6 +327,17 @@ const char* const kGroundTypes[] = {
     "T80",       "WARRIOR",   "ZSU_23_4_SHILKA"};
 constexpr int kGroundTypeCount = 27;
 
+//! `difficulty` (`0x123be6`) as the tasking code reads it. This is a runtime
+//! global, not the campaign save's `DIFFICULTY` line: `apply_scenario_settings`
+//! (`0x34f60`) copies it from `scenario_settings` byte +2, the image
+//! initialiser is 2, and the live probe (`probe_stepdown_live.py`, break at
+//! `request_step_down`) read **2** at every generation call while the save
+//! said 6. `build_request` (`0xf96f0`) branches on `< 5` for the western
+//! escort draw and `slot_step_down` (`0xbb700`) on `> 4` for the
+//! role-0/role-2 guard. Both must use this value, never
+//! `CampaignSettings::difficulty`.
+constexpr int kRuntimeDifficulty = 2;
+
 //! Anti-air classes in the order the air-defence loop cycles them.
 //! Slot cycle indexed by the loop counter: slot 0 uses entry 1, slot 1 entry
 //! 2, and so on, wrapping at four.
@@ -3097,7 +3108,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
             // remains only on the default claim path.
             bool want_escort_ = true;
             if (std::getenv("OPENEF2000_V1_ESCORTDRAW") != nullptr &&
-                side_code(req_side) == 0) {
+                kRuntimeDifficulty < 5 && side_code(req_side) == 0) {
                 const std::uint32_t draw_ = rng.next();
                 want_escort_ = ((draw_ >> 16) & 1u) != 0;
             }
@@ -3137,7 +3148,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                     s_.kind == 6 || s_.kind == 7 || s_.kind == 8 ||
                     s_.kind == 9 || s_.kind == 0xc)
                     return true;
-                return s_.kind == 0 && western_ && scenario.difficulty > 4;
+                return s_.kind == 0 && western_ && kRuntimeDifficulty > 4;
             };
             bool ok_ = false;
             for (int attempt_ = 0; attempt_ < 32 && !ok_; ++attempt_) {
@@ -3165,7 +3176,7 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                 // role 2 (verified under Unicorn).
                 const bool step_guard_ =
                     std::getenv("OPENEF2000_V1_STEPGUARD") != nullptr &&
-                    western_ && scenario.difficulty > 4;
+                    western_ && kRuntimeDifficulty > 4;
                 bool stepped_ = false;
                 for (auto r_ = slots_.rbegin(); r_ != slots_.rend(); ++r_) {
                     if (!r_->active) continue;
@@ -3675,6 +3686,15 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         ? static_cast<int>(a.elements.size())
                         : live_element_count(a);
                 std::vector<ClaimSlot> slots_;
+                // `build_request` picks the extra-group count **before** it
+                // builds the slots: at difficulty < 5 the west draws
+                // `rng_step() % 2`, every other case is fixed. `0xf96f0`
+                // draws even when the class has no strike pattern (code 0),
+                // because `type_pattern_side0` returns a zeroed buffer and
+                // the claim simply fails; the draw still advances the stream.
+                int escort_n_ = 1;
+                if (kRuntimeDifficulty < 5 && !east_)
+                    escort_n_ = (rng.next() >> 16) & 1u;
                 auto strike_pat_ = strike_pattern_types(req_side, code);
                 if (strike_pat_.empty()) return slots_;
                 const int strike_need_ =
@@ -3693,13 +3713,9 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                       ww_types(req_side),
                                       std::max(2, mid_need_), std::string(),
                                       true});
-                // At difficulty < 5 (the reference image carries 2 at
-                // `0x123be6`) the west draws the escort count; the east takes
-                // one while the middle stays under four slots.
-                int escort_n_ = 1;
-                if (scenario.difficulty < 5 &&
-                    req_side != std::string("RUSSIAN"))
-                    escort_n_ = (rng.next() >> 16) & 1u;
+                // The east takes one escort slot while the middle stays under
+                // four slots (`sStack_1c + local_30 + 1 < 4`); its count is
+                // fixed 1 because `sStack_1c <= 1` and `local_30 <= 1`.
                 const int esc_need_ =
                     east_ ? ship_selector_v1(0, code, 0, 0)
                           : ship_selector_v0(0, code, 0, 0);
@@ -3750,6 +3766,16 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                         std::string pick_type;
                         std::vector<ClaimSlot> pick_slots;
                         const auto& bases = bases_by_side[side];
+                        // `dispatch_target_tasking` (0xbcbcc) builds the
+                        // request **once per attempt**, before
+                        // `base_select`, and every candidate base is then
+                        // tried against that same (mutated) request. The
+                        // escort coin is drawn here, so building per base
+                        // would consume one draw per candidate instead of
+                        // one per attempt.
+                        auto slots_ = make_request_slots(
+                            side, area, code, air_defence_count(&area));
+                        if (slots_.empty()) continue;
                         for (const GenBase* b : bases) {
                             if (b->port) continue;      // base[0xc] == '1'
                             if (base_roster(b) <= 4) continue;  // base+0x32 > 4
@@ -3796,10 +3822,6 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                                                  ready_at(b, t_));
                                 std::fprintf(stderr, "\n");
                             }
-                            auto slots_ = make_request_slots(
-                                side, area, code,
-                                air_defence_count(&area));
-                            if (slots_.empty()) continue;
                             const bool claimed_ = claim_on(
                                 b, slots_, side_c == 0,
                                 std::getenv(
@@ -3822,6 +3844,12 @@ bool generate_campaign(const Scenario& scenario, const Scenario* previous,
                             }
                         }
                         if (pick == nullptr) continue;  // attempt spent
+                        // `dispatch_target_tasking` draws once after a
+                        // successful base selection, before `emit_package`
+                        // (0xbcbcc: `rng_step()` after `area[0x30]++`). The
+                        // draw advances the shared stream even though this
+                        // ledger does not build the mission here yet.
+                        rng.next();
                         // `emit_package` claims: the slots' airframes are
                         // committed to the base, so the next area sees the
                         // reduced pool (the walk is a ledger, not a list).
